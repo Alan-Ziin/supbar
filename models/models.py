@@ -1,0 +1,37 @@
+from sqlalchemy import Column, Integer, String, ForeignKey, DateTime, Float, Boolean
+from sqlalchemy.orm import declarative_base
+
+Base = declarative_base()
+
+class Client(Base):
+    __tablename__ = "clients"
+
+    id = Column(Integer, primary_key=True, index=True)
+    uuid = Column(String(36), unique=True, index=True)
+
+class Pedido(Base):
+    __tablename__= "pedidos"
+
+    id = Column(Integer, primary_key=True, index=True)
+    client_id = Column(Integer, ForeignKey("clients.id"))
+    status = Column(String(20))
+    created_at = Column(DateTime)
+    status_pagamento = Column(String(20))
+    id_pagamento_externo = Column(String(50))
+
+class ItemPedido(Base):
+    __tablename__= "item_pedido"
+
+    id = Column(Integer, primary_key=True, index=True)
+    pedido_id = Column(Integer, ForeignKey("pedidos.id"))
+    item_cardapio = Column(Integer, ForeignKey("cardapio.id"))
+    quantidade = Column(Integer)
+
+class Cardapio(Base):
+    __tablename__="cardapio"
+
+    id = Column(Integer, primary_key=True, index=True)
+    nome = Column(String(100))
+    preco = Column(Float)
+    tipo = Column(String(50))
+    disponivel = Column(Boolean)

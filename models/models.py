@@ -1,5 +1,6 @@
 from sqlalchemy import Column, Integer, String, ForeignKey, DateTime, Float, Boolean
 from sqlalchemy.orm import declarative_base
+from pydantic import BaseModel, Field
 
 Base = declarative_base()
 
@@ -35,3 +36,17 @@ class Cardapio(Base):
     preco = Column(Float)
     tipo = Column(String(50))
     disponivel = Column(Boolean)
+
+class NovoItem(BaseModel):
+    nome: str
+    preco: float
+    tipo: str
+    disponivel: bool
+
+class ItemCarrinho(BaseModel):
+    item_id: int
+    quantidade: int = Field(gt=0)
+
+class ListaPedido(BaseModel):
+    uuid_client: str
+    itens: list[ItemCarrinho]

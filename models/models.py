@@ -1,5 +1,5 @@
 from sqlalchemy import Column, Integer, String, ForeignKey, DateTime, Float, Boolean
-from sqlalchemy.orm import declarative_base
+from sqlalchemy.orm import declarative_base, relationship
 from pydantic import BaseModel, Field
 
 Base = declarative_base()
@@ -20,6 +20,7 @@ class Pedido(Base):
     status_pagamento = Column(String(20))
     id_pagamento_externo = Column(String(50))
     pago_em = Column(DateTime(timezone=True))
+    itens = relationship("ItemPedido") # dado um pedido, entrega a lista de linhas de item_pedido dele.
 
 class ItemPedido(Base):
     __tablename__= "item_pedido"
@@ -28,6 +29,7 @@ class ItemPedido(Base):
     pedido_id = Column(Integer, ForeignKey("pedidos.id"))
     item_cardapio = Column(Integer, ForeignKey("cardapio.id"))
     quantidade = Column(Integer)
+    produto = relationship("Cardapio") #substitui o session.get(Cardapio, linha.item_cardapio)
 
 class Cardapio(Base):
     __tablename__="cardapio"

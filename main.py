@@ -4,7 +4,7 @@ import os
 from dotenv import load_dotenv
 
 from fastapi import FastAPI, HTTPException
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.orm import sessionmaker, selectinload
 from sqlalchemy import create_engine
 from models.models import Base, Client, Cardapio, NovoItem, ListaPedido, Pedido, ItemPedido
 
@@ -18,7 +18,7 @@ DB_NAME = os.getenv("DB_NAME")
 
 engine = create_engine(
     f"postgresql+psycopg2://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}?client_encoding=utf8",
-    connect_args={"options": "-c timezone=utc"}
+    connect_args={"options": "-c timezone=utc"},
 )
 
 Session = sessionmaker(engine)
@@ -103,19 +103,17 @@ def confirmarPagamento(pedido_id: int):
                 "pago_em": procurarPedido.pago_em}
         
         
-@app.get("/´pedido")
+@app.get("/pedidos")
 def consultarPedidos():
     with Session() as session:
-        procurarPedidosPagos = session.query(Pedido).filter_by(status_pagamento="pago").order_by(Pedido.pago_em).all()
+        procurarPedidosPagos = session.query(Pedido).filter_by(status_pagamento="pago").order_by(Pedido.pago_em).options(
+            selectinload(Pedido.itens).selectinload(ItemPedido.produto)).all()
         
         resultado = []
         for p in procurarPedidosPagos:
-            linhas = session.query(ItemPedido).filter_by(pedido_id=p.id).all()
-
             itens = []
-            for linha in linhas:
-                itens_cardapio = session.get(Cardapio, linha.item_cardapio)
-                itens.append({"nome": itens_cardapio.nome,"quantidade": linha.quantidade})
-            resultado.append({"id": p.id,"pago_em": p.pago_em ,"qtd_linhas": len(linhas),"itens": itens})
+            for linha in p.itens:
+                itens.append({"nome": linha.produto.nome,"quantidade": linha.quantidade})
+            resultado.append({"id": p.id,"pago_em": p.pago_em ,"itens": itens})
 
         return resultado

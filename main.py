@@ -108,7 +108,14 @@ def consultarPedidos():
     with Session() as session:
         procurarPedidosPagos = session.query(Pedido).filter_by(status_pagamento="pago").order_by(Pedido.pago_em).all()
         
-    resultado = []
-    for p in procurarPedidosPagos:
-        resultado.append({"id": p.id, "pago_em": p.pago_em})
-    return resultado
+        resultado = []
+        for p in procurarPedidosPagos:
+            linhas = session.query(ItemPedido).filter_by(pedido_id=p.id).all()
+
+            itens = []
+            for linha in linhas:
+                itens_cardapio = session.get(Cardapio, linha.item_cardapio)
+                itens.append({"nome": itens_cardapio.nome,"quantidade": linha.quantidade})
+            resultado.append({"id": p.id,"pago_em": p.pago_em ,"qtd_linhas": len(linhas),"itens": itens})
+
+        return resultado

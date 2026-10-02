@@ -16,9 +16,10 @@ class Pedido(Base):
     id = Column(Integer, primary_key=True, index=True)
     client_id = Column(Integer, ForeignKey("clients.id"))
     status = Column(String(20))
-    created_at = Column(DateTime)
+    created_at = Column(DateTime(timezone=True))
     status_pagamento = Column(String(20))
     id_pagamento_externo = Column(String(50))
+    pago_em = Column(DateTime(timezone=True))
 
 class ItemPedido(Base):
     __tablename__= "item_pedido"

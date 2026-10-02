@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 import uuid
 import os
 from dotenv import load_dotenv
@@ -6,7 +6,6 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy import create_engine
-from sqlalchemy.future import select
 from models.models import Base, Client, Cardapio, NovoItem, ListaPedido, Pedido, ItemPedido
 
 load_dotenv()  # lê o arquivo .env e carrega as variáveis
@@ -18,7 +17,8 @@ DB_PORT = os.getenv("DB_PORT")
 DB_NAME = os.getenv("DB_NAME")
 
 engine = create_engine(
-    f"postgresql+psycopg2://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}?client_encoding=utf8"
+    f"postgresql+psycopg2://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}?client_encoding=utf8",
+    connect_args={"options": "-c timezone=utc"}
 )
 
 Session = sessionmaker(engine)
@@ -29,7 +29,7 @@ app = FastAPI()
 def criar_cliente():
     my_uuid = str(uuid.uuid4())
 
-    novo_cliente = Client(uuid=my_uuid) # criando um OBJETO PYTHON
+    novo_cliente = Client(uuid=my_uuid)
 
     with Session() as session:
         session.add(novo_cliente) # marca o objeto para ser salvo
@@ -75,7 +75,7 @@ def criar_pedido(pedido: ListaPedido):
             elif not item_existe.disponivel:
                 raise HTTPException(status_code=422, detail=f"O item {item_existe.nome} não está disponivel")
         
-        novo_pedido = Pedido(client_id=cliente.id,status="criado",status_pagamento="aguardando_pagamento",created_at=datetime.now())
+        novo_pedido = Pedido(client_id=cliente.id,status="criado",status_pagamento="aguardando_pagamento",created_at=datetime.now(timezone.utc))
         session.add(novo_pedido)
         session.flush()
         for item in pedido.itens:
@@ -84,3 +84,31 @@ def criar_pedido(pedido: ListaPedido):
         
         session.commit()
         return {"pedido_id": novo_pedido.id} 
+    
+@app.patch("/pedido/{pedido_id}/pago")
+def confirmarPagamento(pedido_id: int):
+    with Session() as session:
+        procurarPedido = session.query(Pedido).filter_by(id=pedido_id).first()
+        if not procurarPedido:
+            raise HTTPException(status_code=404, detail="O ID do pedido não existe")
+        if procurarPedido.status_pagamento == "pago":
+            raise HTTPException(status_code=409, detail="O pedido já está pago")
+        
+        procurarPedido.status_pagamento = "pago"
+        procurarPedido.pago_em = datetime.now(timezone.utc)
+        session.commit()
+        
+        return {"pedido_id": pedido_id,
+                "status_pagamento": procurarPedido.status_pagamento,
+                "pago_em": procurarPedido.pago_em}
+        
+        
+@app.get("/´pedido")
+def consultarPedidos():
+    with Session() as session:
+        procurarPedidosPagos = session.query(Pedido).filter_by(status_pagamento="pago").order_by(Pedido.pago_em).all()
+        
+    resultado = []
+    for p in procurarPedidosPagos:
+        resultado.append({"id": p.id, "pago_em": p.pago_em})
+    return resultado

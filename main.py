@@ -21,6 +21,8 @@ engine = create_engine(
     connect_args={"options": "-c timezone=utc"},
 )
 
+Base.metadata.create_all(engine)
+
 Session = sessionmaker(engine)
 
 app = FastAPI()
@@ -96,6 +98,7 @@ def confirmarPagamento(pedido_id: int):
         
         procurarPedido.status_pagamento = "pago"
         procurarPedido.pago_em = datetime.now(timezone.utc)
+        procurarPedido.codigo_retirada = str(uuid.uuid4())
         session.commit()
         
         return {"pedido_id": pedido_id,

@@ -21,6 +21,7 @@ class Pedido(Base):
     id_pagamento_externo = Column(String(50))
     pago_em = Column(DateTime(timezone=True))
     itens = relationship("ItemPedido") # dado um pedido, entrega a lista de linhas de item_pedido dele.
+    codigo_retirada = Column(String(36), unique=True)
 
 class ItemPedido(Base):
     __tablename__= "item_pedido"

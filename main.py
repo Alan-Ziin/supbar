@@ -117,3 +117,51 @@ def consultarPedidos():
             resultado.append({"id": p.id,"pago_em": p.pago_em ,"itens": itens})
 
         return resultado
+    
+@app.get("/cardapio")
+def consultarCardapio():
+    with Session() as session:
+        consulta = session.query(Cardapio).filter_by(disponivel=True).all()
+        
+        results = []
+        
+        for c in consulta:
+            results.append({"id": c.id,
+                            "nome": c.nome,
+                            "tipo": c.tipo,
+                            "preco": c.preco,
+                            "preco_formatado": f"R$ {c.preco:.2f}".replace(".", ",")})
+            
+        return results
+    
+def prioridade_pedido(p):
+    if p.status == "pronto":
+        return 0
+    if p.status == "em_preparo":
+        return 1
+    if p.status == "entregue":
+        return 4
+    if p.status_pagamento == "pago":
+        return 2
+    return 3
+    
+@app.get("/clientes/{uuid_client}/pedidos")
+def existe_pedidos(uuid_client: str):
+    with Session() as session:
+        cliente = session.query(Client).filter_by(uuid=uuid_client).first()
+        if not cliente:
+            raise HTTPException (status_code=404, detail="O UUID não existe no BD")
+        
+        pedidos = session.query(Pedido).filter_by(client_id=cliente.id).options(
+            selectinload(Pedido.itens).selectinload(ItemPedido.produto)).order_by(Pedido.created_at).all()
+        
+        pedidos = sorted(pedidos, key=prioridade_pedido)
+
+        resultados = []
+        for p in pedidos:
+            itens = []
+            for i in p.itens:
+                itens.append({"nome": i.produto.nome, "quantidade": i.quantidade})
+            resultados.append({"id": p.id, "status": p.status, "status_pagamento": p.status_pagamento, "itens": itens})
+            
+        return resultados

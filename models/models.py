@@ -50,8 +50,8 @@ class NovoItem(BaseModel):
 
 class ItemCarrinho(BaseModel):
     item_id: int
-    quantidade: int = Field(gt=0)
+    quantidade: int = Field(gt=0, le=20)
 
 class ListaPedido(BaseModel):
     uuid_client: str
-    itens: list[ItemCarrinho]
+    itens: list[ItemCarrinho] = Field(min_length=1, max_length=20)

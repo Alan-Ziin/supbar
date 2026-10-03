@@ -13,6 +13,8 @@ from sqlalchemy import create_engine
 
 from models.models import Base, Client, Cardapio, NovoItem, ListaPedido, Pedido, ItemPedido
 
+load_dotenv()  # lê o arquivo .env e carrega as variáveis
+
 BAR_API_KEY = os.getenv("BAR_API_KEY")
 if not BAR_API_KEY:
     raise RuntimeError("BAR_API_KEY não definida no .env")
@@ -22,8 +24,6 @@ cabecalho_chave = APIKeyHeader(name="X-API-Key")
 def exigir_chave_bar(chave: str = Depends(cabecalho_chave)):
     if not secrets.compare_digest(chave.encode(), BAR_API_KEY.encode()):
         raise HTTPException(status_code=401, detail="Chave inválida")
-    
-load_dotenv()  # lê o arquivo .env e carrega as variáveis
 
 DB_USER = os.getenv("DB_USER")
 DB_PASSWORD = os.getenv("DB_PASSWORD")
@@ -154,13 +154,11 @@ def consultarCardapio():
         return results
     
 def prioridade_pedido(p):
-    if p.status == "pronto":
-        return 0
-    if p.status == "em_preparo":
-        return 1
-    if p.status == "entregue":
+    if p.status == "retirado":
         return 4
     if p.status_pagamento == "pago":
+        return 1
+    if p.status_pagamento == "aguardando_pagamento":
         return 2
     return 3
     
@@ -184,3 +182,32 @@ def existe_pedidos(uuid_client: str):
             resultados.append({"id": p.id, "status": p.status, "status_pagamento": p.status_pagamento, "itens": itens, "codigo_retirada": p.codigo_retirada})
             
         return resultados
+
+@app.get("/retirada/{codigo}", dependencies=[Depends(exigir_chave_bar)])
+def scanear_codigo(codigo: str):
+    with Session() as session:
+        pedido = session.query(Pedido).filter_by(codigo_retirada=codigo).options(
+            selectinload(Pedido.itens).selectinload(ItemPedido.produto)).first()
+        if not pedido:
+            raise HTTPException(status_code=404, detail="Falha de autenticação. Não é um QRCODE válido.")
+        if pedido.status == "retirado":
+            raise HTTPException(status_code=409, detail="O pedido já foi retirado")
+        itens = []
+        for i in pedido.itens:
+            itens.append({"nome": i.produto.nome, "quantidade": i.quantidade})
+        return {"id": pedido.id, "status": pedido.status, "itens": itens}
+
+@app.post("/retirada/{codigo}", dependencies=[Depends(exigir_chave_bar)])
+def confirmar_retirada(codigo: str):
+    with Session() as session:
+        pedido = session.query(Pedido).filter_by(codigo_retirada=codigo).with_for_update().first()
+        if not pedido:
+            raise HTTPException(status_code=404, detail="Falha de autenticação. Não é um QRCODE válido.")
+        if pedido.status == "retirado":
+            raise HTTPException(status_code=409, detail="O pedido já foi retirado")
+
+        pedido.status = "retirado"
+        pedido.retirado_em = datetime.now(timezone.utc)
+        session.commit()
+
+        return {"id":pedido.id,"status": pedido.status}

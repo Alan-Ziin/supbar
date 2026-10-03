@@ -4,7 +4,7 @@
 - [X] Proteger rotas do bar com chave secreta (header + .env): POST /cardapio, rotas de scan, painel
 - [ ] Remover/bloquear o PATCH /pedido/{id}/pago simulado; trocar por webhook que valida a assinatura do gateway
 - [ ] Código de retirada: nunca em rota que lista vários clientes; uso único (409 no segundo uso)
-- [ ] Impedir uso duplo do QR com trava na linha (with_for_update)
+- [X] Impedir uso duplo do QR com trava na linha (with_for_update)
 
 ## Dados do cliente
 - [ ] Servidor calcula preço e total (nunca confiar no que o celular manda)

@@ -1,13 +1,28 @@
-from datetime import datetime, timezone
+import secrets
 import uuid
 import os
-from dotenv import load_dotenv
 
-from fastapi import FastAPI, HTTPException
+from dotenv import load_dotenv
+from datetime import datetime, timezone
+
+from fastapi import FastAPI, HTTPException, Depends
+from fastapi.security import APIKeyHeader
+
 from sqlalchemy.orm import sessionmaker, selectinload
 from sqlalchemy import create_engine
+
 from models.models import Base, Client, Cardapio, NovoItem, ListaPedido, Pedido, ItemPedido
 
+BAR_API_KEY = os.getenv("BAR_API_KEY")
+if not BAR_API_KEY:
+    raise RuntimeError("BAR_API_KEY não definida no .env")
+
+cabecalho_chave = APIKeyHeader(name="X-API-Key")
+
+def exigir_chave_bar(chave: str = Depends(cabecalho_chave)):
+    if not secrets.compare_digest(chave.encode(), BAR_API_KEY.encode()):
+        raise HTTPException(status_code=401, detail="Chave inválida")
+    
 load_dotenv()  # lê o arquivo .env e carrega as variáveis
 
 DB_USER = os.getenv("DB_USER")
@@ -49,7 +64,7 @@ def consultar_uuid(uuid_client):
         else:
             raise HTTPException(status_code=404, detail="UUID não encontrado")
 
-@app.post("/cardapio")
+@app.post("/cardapio", dependencies=[Depends(exigir_chave_bar)])
 def criar_item(item: NovoItem):
     novo_item = Cardapio(
                         nome=item.nome,
@@ -86,11 +101,12 @@ def criar_pedido(pedido: ListaPedido):
         
         session.commit()
         return {"pedido_id": novo_pedido.id} 
-    
-@app.patch("/pedido/{pedido_id}/pago")
+
+# TODO(seguranca): rota simulada, remover; vira webhook que valida a assinatura do gateway
+@app.patch("/pedido/{pedido_id}/pago", dependencies=[Depends(exigir_chave_bar)])
 def confirmarPagamento(pedido_id: int):
     with Session() as session:
-        procurarPedido = session.query(Pedido).filter_by(id=pedido_id).first()
+        procurarPedido = session.query(Pedido).filter_by(id=pedido_id).with_for_update().first()
         if not procurarPedido:
             raise HTTPException(status_code=404, detail="O ID do pedido não existe")
         if procurarPedido.status_pagamento == "pago":
@@ -106,7 +122,7 @@ def confirmarPagamento(pedido_id: int):
                 "pago_em": procurarPedido.pago_em}
         
         
-@app.get("/pedidos")
+@app.get("/pedidos", dependencies=[Depends(exigir_chave_bar)])
 def consultarPedidos():
     with Session() as session:
         procurarPedidosPagos = session.query(Pedido).filter_by(status_pagamento="pago").order_by(Pedido.pago_em).options(
@@ -165,6 +181,6 @@ def existe_pedidos(uuid_client: str):
             itens = []
             for i in p.itens:
                 itens.append({"nome": i.produto.nome, "quantidade": i.quantidade})
-            resultados.append({"id": p.id, "status": p.status, "status_pagamento": p.status_pagamento, "itens": itens})
+            resultados.append({"id": p.id, "status": p.status, "status_pagamento": p.status_pagamento, "itens": itens, "codigo_retirada": p.codigo_retirada})
             
         return resultados

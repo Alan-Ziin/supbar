@@ -9,6 +9,7 @@ from fastapi import FastAPI, HTTPException, Depends
 from fastapi.security import APIKeyHeader
 
 from sqlalchemy.orm import sessionmaker, selectinload
+from sqlalchemy.engine import URL
 from sqlalchemy import create_engine
 
 from models.models import Base, Client, Cardapio, NovoItem, ListaPedido, Pedido, ItemPedido
@@ -31,15 +32,20 @@ DB_HOST = os.getenv("DB_HOST")
 DB_PORT = os.getenv("DB_PORT")
 DB_NAME = os.getenv("DB_NAME")
 
-engine = create_engine(
-    f"postgresql+psycopg2://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}?client_encoding=utf8",
-    connect_args={"options": "-c timezone=utc"},
+url_banco = URL.create(
+    "postgresql+psycopg2",
+    username=DB_USER,
+    password=DB_PASSWORD,
+    host=DB_HOST,
+    port=int(DB_PORT),
+    database=DB_NAME,
+    query={"client_encoding": "utf8"},
 )
+engine = create_engine(url_banco, connect_args={"options": "-c timezone=utc"})
+
 
 Base.metadata.create_all(engine)
-
 Session = sessionmaker(engine)
-
 app = FastAPI()
 
 @app.post("/clientes")

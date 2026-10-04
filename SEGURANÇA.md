@@ -22,3 +22,4 @@
 - [ ] Desligar /docs em produção
 - [ ] Preço em Numeric (ou centavos), não Float
 - [X] Monta a URL do banco com URL.create
+- [ ] Chave do bar nunca no código do React; tablet pede a chave numa tela de login

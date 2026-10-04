@@ -4,6 +4,15 @@ function App() {
   const [itens, setItens] = useState([])
 
   useEffect(() => {
+    const uuidSalvo = localStorage.getItem("uuid_cliente")
+    if (uuidSalvo) return
+
+    fetch('/api/clientes', { method: 'POST' })
+    .then((resposta) => resposta.json())
+    .then((dados) => localStorage.setItem('uuid_cliente', dados.uuid))
+  }, [])
+
+  useEffect(() => {
     fetch('/api/cardapio')
       .then((resposta) => resposta.json())
       .then((dados) => setItens(dados))

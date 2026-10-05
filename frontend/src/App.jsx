@@ -47,7 +47,7 @@ function App() {
   async function finalizarPedido() {
     const uuid = localStorage.getItem('uuid_cliente')
     if (!uuid) {
-      setMensagem('Ainda estamos te identificando, tente de novo.')
+      setMensagem('Ainda estamos te identificando, tente recarregar a página.')
       return
     }
 

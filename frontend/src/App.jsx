@@ -1,3 +1,4 @@
+import MeusPedidos from './MeusPedidos'
 import { useState, useEffect } from 'react'
 
 function App() {
@@ -109,6 +110,7 @@ function App() {
         {enviando ? 'Enviando...' : 'Finalizar pedido'}
       </button>
       {mensagem && <p>{mensagem}</p>}
+      <MeusPedidos />
     </div>
   )
 }

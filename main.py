@@ -185,10 +185,8 @@ def existe_pedidos(uuid_client: str):
             itens = []
             for i in p.itens:
                 itens.append({"nome": i.produto.nome, "quantidade": i.quantidade})
-            if p.status != "retirado" and p.status_pagamento == "pago":
-                resultados.append({"id": p.id, "status": p.status, "status_pagamento": p.status_pagamento, "itens": itens, "codigo_retirada": p.codigo_retirada})
-            else:
-                resultados.append({"id": p.id, "status": p.status, "status_pagamento": p.status_pagamento, "itens": itens})
+            codigo = p.codigo_retirada if (p.status != "retirado" and p.status_pagamento == "pago") else None
+            resultados.append({"id": p.id, "status": p.status, "status_pagamento": p.status_pagamento, "itens": itens, "codigo_retirada": codigo})
         return resultados
 
 @app.get("/retirada/{codigo}", dependencies=[Depends(exigir_chave_bar)])

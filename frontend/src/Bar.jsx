@@ -1,19 +1,23 @@
 import { useState } from 'react'
 import { Scanner } from '@yudiel/react-qr-scanner'
 
-
 function Bar() {
-    
   const [chave, setChave] = useState(sessionStorage.getItem('chave_bar') || '')
   const [digitada, setDigitada] = useState('')
   const [erroLogin, setErroLogin] = useState('')
   const [erroCamera, setErroCamera] = useState('')
+
   const [pedido, setPedido] = useState(null)
+  const [codigoLido, setCodigoLido] = useState('')
   const [aviso, setAviso] = useState('')
   const [consultando, setConsultando] = useState(false)
 
+  const [confirmando, setConfirmando] = useState(false)
+  const [retirando, setRetirando] = useState(false)
+  const [concluido, setConcluido] = useState(false)
+
   async function entrar(evento) {
-    evento.preventDefault() // impede a página de recarregar ao enviar o formulário
+    evento.preventDefault()
     setErroLogin('')
     try {
       const resposta = await fetch('/api/bar/verificar', {
@@ -31,16 +35,18 @@ function Bar() {
     }
   }
 
+  function limparLeitura() {
+    setPedido(null)
+    setCodigoLido('')
+    setAviso('')
+    setConfirmando(false)
+    setConcluido(false)
+  }
+
   function sair() {
     sessionStorage.removeItem('chave_bar')
     setChave('')
-    setPedido(null)
-    setAviso('')
-  }
-
-  function lerOutro() {
-    setPedido(null)
-    setAviso('')
+    limparLeitura()
   }
 
   async function lerCodigo(codigosDetectados) {
@@ -54,6 +60,7 @@ function Bar() {
       })
       if (resposta.ok) {
         setPedido(await resposta.json())
+        setCodigoLido(codigo)
       } else if (resposta.status === 404) {
         setAviso('QR inválido.')
       } else if (resposta.status === 409) {
@@ -67,6 +74,34 @@ function Bar() {
       setAviso('Sem conexão com o servidor.')
     } finally {
       setConsultando(false)
+    }
+  }
+
+  async function confirmarRetirada() {
+    setRetirando(true)
+    try {
+      const resposta = await fetch(`/api/retirada/${encodeURIComponent(codigoLido)}`, {
+        method: 'POST',
+        headers: { 'X-API-Key': chave },
+      })
+      if (resposta.ok) {
+        setConcluido(true)
+      } else if (resposta.status === 409) {
+        setPedido(null)
+        setAviso('Esse pedido já foi retirado.')
+      } else if (resposta.status === 404) {
+        setPedido(null)
+        setAviso('QR inválido.')
+      } else if (resposta.status === 401 || resposta.status === 403) {
+        sair()
+      } else {
+        setAviso('Erro ao confirmar a retirada.')
+      }
+    } catch {
+      setAviso('Sem conexão com o servidor. Tente de novo.')
+    } finally {
+      setRetirando(false)
+      setConfirmando(false)
     }
   }
 
@@ -90,7 +125,7 @@ function Bar() {
     )
   }
 
-  // tela 2: scanner
+  // tela 2: scanner, itens e confirmação
   return (
     <div>
       <h1>Retirada de pedidos</h1>
@@ -103,15 +138,42 @@ function Bar() {
           constraints={{ facingMode: 'environment' }}
         />
       )}
-
       {erroCamera && <p>Erro da câmera: {erroCamera}</p>}
-
       {consultando && <p>Consultando...</p>}
       {aviso && <p>{aviso}</p>}
+
       {pedido && (
-        <p>Pedido #{pedido.id} lido: {pedido.itens.length} item(ns).</p>
+        <div>
+          <h2>Pedido #{pedido.id}</h2>
+          <ul>
+            {pedido.itens.map((item, indice) => (
+              <li key={indice}>
+                {item.quantidade}x {item.nome}
+              </li>
+            ))}
+          </ul>
+
+          {concluido && <p>Pedido retirado!</p>}
+
+          {!concluido && !confirmando && (
+            <button onClick={() => setConfirmando(true)}>Confirmar retirada</button>
+          )}
+
+          {!concluido && confirmando && (
+            <div>
+              <p>Tem certeza que deseja retirar o pedido #{pedido.id}?</p>
+              <button onClick={confirmarRetirada} disabled={retirando}>
+                {retirando ? 'Confirmando...' : 'Sim, retirar'}
+              </button>
+              <button onClick={() => setConfirmando(false)} disabled={retirando}>
+                Cancelar
+              </button>
+            </div>
+          )}
+        </div>
       )}
-      {(pedido || aviso) && <button onClick={lerOutro}>Ler outro QR</button>}
+
+      {(pedido || aviso) && <button onClick={limparLeitura}>Ler outro QR</button>}
     </div>
   )
 }

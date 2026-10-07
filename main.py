@@ -217,3 +217,7 @@ def confirmar_retirada(codigo: str):
         session.commit()
 
         return {"id":pedido.id,"status": pedido.status}
+
+@app.get("/bar/verificar", dependencies=[Depends(exigir_chave_bar)])
+def verificar_chave():
+    return {"ok": True}

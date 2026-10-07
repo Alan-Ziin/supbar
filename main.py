@@ -11,6 +11,7 @@ from fastapi.security import APIKeyHeader
 from sqlalchemy.orm import sessionmaker, selectinload
 from sqlalchemy.engine import URL
 from sqlalchemy import create_engine
+from decimal import Decimal
 
 from models.models import Base, Client, Cardapio, NovoItem, ListaPedido, Pedido, ItemPedido
 
@@ -90,23 +91,39 @@ def criar_pedido(pedido: ListaPedido):
         cliente = session.query(Client).filter_by(uuid=pedido.uuid_client).first()
         if not cliente:
             raise HTTPException(status_code=404, detail="UUID não encontrado")
-        
+
+        total = Decimal("0")
+        cardapio_por_id = {}
         for item in pedido.itens:
             item_existe = session.get(Cardapio, item.item_id)
             if not item_existe:
-                raise HTTPException(status_code=404, detail=f"O item não existe")
+                raise HTTPException(status_code=404, detail="O item não existe")
             elif not item_existe.disponivel:
                 raise HTTPException(status_code=422, detail=f"O item {item_existe.nome} não está disponivel")
-        
-        novo_pedido = Pedido(client_id=cliente.id,status="criado",status_pagamento="aguardando_pagamento",created_at=datetime.now(timezone.utc))
+            cardapio_por_id[item.item_id] = item_existe
+            total += item_existe.preco * item.quantidade
+
+        novo_pedido = Pedido(
+            client_id=cliente.id,
+            status="criado",
+            status_pagamento="aguardando_pagamento",
+            created_at=datetime.now(timezone.utc),
+            total=total,
+        )
         session.add(novo_pedido)
         session.flush()
+
         for item in pedido.itens:
-            itemLista = ItemPedido(pedido_id=novo_pedido.id, item_cardapio=item.item_id, quantidade=item.quantidade)   
-            session.add(itemLista)
-        
+            produto = cardapio_por_id[item.item_id]
+            session.add(ItemPedido(
+                pedido_id=novo_pedido.id,
+                item_cardapio=item.item_id,
+                quantidade=item.quantidade,
+                preco_unitario=produto.preco,
+            ))
+
         session.commit()
-        return {"pedido_id": novo_pedido.id} 
+        return {"pedido_id": novo_pedido.id, "total": str(total)}
 
 # TODO(seguranca): rota simulada, remover; vira webhook que valida a assinatura do gateway
 @app.patch("/pedido/{pedido_id}/pago", dependencies=[Depends(exigir_chave_bar)])
@@ -184,9 +201,9 @@ def existe_pedidos(uuid_client: str):
         for p in pedidos:
             itens = []
             for i in p.itens:
-                itens.append({"nome": i.produto.nome, "quantidade": i.quantidade})
+                itens.append({"nome": i.produto.nome, "quantidade": i.quantidade, "preco_unitario": i.preco_unitario})
             codigo = p.codigo_retirada if (p.status != "retirado" and p.status_pagamento == "pago") else None
-            resultados.append({"id": p.id, "status": p.status, "status_pagamento": p.status_pagamento, "itens": itens, "codigo_retirada": codigo})
+            resultados.append({"id": p.id, "status": p.status, "status_pagamento": p.status_pagamento, "total": p.total, "itens": itens, "codigo_retirada": codigo})
         return resultados
 
 @app.get("/retirada/{codigo}", dependencies=[Depends(exigir_chave_bar)])

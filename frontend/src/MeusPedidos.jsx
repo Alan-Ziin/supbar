@@ -47,8 +47,10 @@ function MeusPedidos() {
           </ul>
 
           {pedido.codigo_retirada && (
-            <QRCodeSVG value={pedido.codigo_retirada} size={200} />
-          )}
+            <div style={{ background: 'white', padding: 24, display: 'inline-block' }}>
+              <QRCodeSVG value={pedido.codigo_retirada} size={260} level="M" />
+            </div>
+            )}
         </div>
       ))}
     </div>

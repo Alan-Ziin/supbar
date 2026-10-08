@@ -50,6 +50,7 @@ class NovoItem(BaseModel):
     preco: Decimal = Field(gt=0, max_digits=8, decimal_places=2)
     tipo: str
     disponivel: bool
+    
 
 class ItemCarrinho(BaseModel):
     item_id: int

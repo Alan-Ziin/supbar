@@ -14,6 +14,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import sessionmaker, selectinload
 from sqlalchemy.engine import URL
 from sqlalchemy import create_engine
+from decimal import Decimal
 
 from models.models import Base, Client, Cardapio, NovoItem, ListaPedido, Pedido, ItemPedido
 
@@ -243,7 +244,6 @@ def confirmar_retirada(codigo: str):
 @app.get("/bar/verificar", dependencies=[Depends(exigir_chave_bar)])
 def verificar_chave():
     return {"ok": True}
-
 
 def criar_order_pix(pedido_id: int, total: Decimal) -> dict:
     valor = f"{total:.2f}"

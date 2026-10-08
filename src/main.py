@@ -307,9 +307,65 @@ def gerar_pix(pedido_id: int, corpo: PagarPix):
         pedido.id_pagamento_externo = dados["id"]
         session.commit()
 
-    pagamento = dados["transactions"]["payments"][0]["payment_method"]
+    pagamento = dados["transactions"]["payments"][0]
+    metodo = pagamento.get("payment_method", {})
+    
+    if "qr_code" not in metodo:
+        return {"qr_code": None, "status_order": dados.get("status")}
     return {
-        "qr_code": pagamento["qr_code"],
-        "qr_code_base64": pagamento["qr_code_base64"],
-        "ticket_url": pagamento["ticket_url"],
+        "qr_code": metodo["qr_code"],
+        "qr_code_base64": metodo.get("qr_code_base64"),
+        "ticket_url": metodo.get("ticket_url"),
+        "status_order": dados.get("status"),
     }
+
+def consultar_order(order_id: str) -> dict:
+    resposta = requests.get(
+        f"https://api.mercadopago.com/v1/orders/{order_id}",
+        headers={"Authorization": f"Bearer {MP_ACCESS_TOKEN}"},
+        timeout=15,
+    )
+    if resposta.status_code != 200:
+        print("Erro Mercado Pago:", resposta.status_code)  # só o status, o corpo fica de fora
+        raise HTTPException(status_code=502, detail="Não foi possível consultar o pagamento agora.")
+    return resposta.json()
+
+@app.post("/pedido/{pedido_id}/confirmar-pagamento")
+def confirmar_pagamento_pix(pedido_id: int, corpo: PagarPix):
+    with Session() as session:
+        cliente = session.query(Client).filter_by(uuid=corpo.uuid_client).first()
+        pedido = None
+        if cliente:
+            pedido = session.query(Pedido).filter_by(id=pedido_id, client_id=cliente.id).first()
+        if not pedido:
+            raise HTTPException(status_code=404, detail="Pedido não encontrado")
+
+        if pedido.status_pagamento == "pago":
+            return {"status_pagamento": "pago"}
+        if pedido.id_pagamento_externo is None:
+            raise HTTPException(status_code=409, detail="Gere o Pix primeiro.")
+
+        id_pedido = pedido.id
+        total = pedido.total
+        id_order = pedido.id_pagamento_externo
+
+    dados = consultar_order(id_order)
+    print("status MP:", dados.get("status"), dados.get("status_detail"))  # temporário
+
+    pago = (
+        dados.get("status") == "processed"
+        and Decimal(dados["total_amount"]) == total
+        and dados.get("external_reference") == str(id_pedido)
+    )
+    if not pago:
+        return {"status_pagamento": "aguardando_pagamento"}
+
+    with Session() as session:
+        pedido = session.query(Pedido).filter_by(id=id_pedido).with_for_update().first()
+        if pedido.status_pagamento != "pago":
+            pedido.status_pagamento = "pago"
+            pedido.pago_em = datetime.now(timezone.utc)
+            pedido.codigo_retirada = str(uuid.uuid4())
+            session.commit()
+
+    return {"status_pagamento": "pago"}

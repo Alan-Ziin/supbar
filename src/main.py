@@ -131,25 +131,6 @@ def criar_pedido(pedido: ListaPedido):
 
         session.commit()
         return {"pedido_id": novo_pedido.id, "total": str(total)}
-
-@app.patch("/pedido/{pedido_id}/pago", dependencies=[Depends(exigir_chave_bar)])
-def confirmarPagamento(pedido_id: int):
-    with Session() as session:
-        procurarPedido = session.query(Pedido).filter_by(id=pedido_id).with_for_update().first()
-        if not procurarPedido:
-            raise HTTPException(status_code=404, detail="O ID do pedido não existe")
-        if procurarPedido.status_pagamento == "pago":
-            raise HTTPException(status_code=409, detail="O pedido já está pago")
-        
-        procurarPedido.status_pagamento = "pago"
-        procurarPedido.pago_em = datetime.now(timezone.utc)
-        procurarPedido.codigo_retirada = str(uuid.uuid4())
-        session.commit()
-        
-        return {"pedido_id": pedido_id,
-                "status_pagamento": procurarPedido.status_pagamento,
-                "pago_em": procurarPedido.pago_em}
-        
         
 @app.get("/pedidos", dependencies=[Depends(exigir_chave_bar)])
 def consultarPedidos():

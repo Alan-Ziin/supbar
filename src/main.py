@@ -2,12 +2,15 @@ import secrets
 import uuid
 import os
 
+from decimal import Decimal
 from dotenv import load_dotenv
 from datetime import datetime, timezone
 
 from fastapi import FastAPI, HTTPException, Depends
 from fastapi.security import APIKeyHeader
+import requests
 
+from pydantic import BaseModel
 from sqlalchemy.orm import sessionmaker, selectinload
 from sqlalchemy.engine import URL
 from sqlalchemy import create_engine
@@ -19,6 +22,10 @@ load_dotenv()  # lê o arquivo .env e carrega as variáveis
 BAR_API_KEY = os.getenv("BAR_API_KEY")
 if not BAR_API_KEY:
     raise RuntimeError("BAR_API_KEY não definida no .env")
+
+MP_ACCESS_TOKEN = os.getenv("MP_ACCESS_TOKEN")
+MP_MODO_TESTE = os.getenv("MP_MODO_TESTE") == "1"
+MP_EMAIL_PAGADOR = os.getenv("MP_EMAIL_PAGADOR", "test@testuser.com")
 
 cabecalho_chave = APIKeyHeader(name="X-API-Key")
 
@@ -90,25 +97,40 @@ def criar_pedido(pedido: ListaPedido):
         cliente = session.query(Client).filter_by(uuid=pedido.uuid_client).first()
         if not cliente:
             raise HTTPException(status_code=404, detail="UUID não encontrado")
-        
+
+        total = Decimal("0")
+        cardapio_por_id = {}
         for item in pedido.itens:
             item_existe = session.get(Cardapio, item.item_id)
             if not item_existe:
-                raise HTTPException(status_code=404, detail=f"O item não existe")
+                raise HTTPException(status_code=404, detail="O item não existe")
             elif not item_existe.disponivel:
                 raise HTTPException(status_code=422, detail=f"O item {item_existe.nome} não está disponivel")
-        
-        novo_pedido = Pedido(client_id=cliente.id,status="criado",status_pagamento="aguardando_pagamento",created_at=datetime.now(timezone.utc))
+            cardapio_por_id[item.item_id] = item_existe
+            total += item_existe.preco * item.quantidade
+
+        novo_pedido = Pedido(
+            client_id=cliente.id,
+            status="criado",
+            status_pagamento="aguardando_pagamento",
+            created_at=datetime.now(timezone.utc),
+            total=total,
+        )
         session.add(novo_pedido)
         session.flush()
-        for item in pedido.itens:
-            itemLista = ItemPedido(pedido_id=novo_pedido.id, item_cardapio=item.item_id, quantidade=item.quantidade)   
-            session.add(itemLista)
-        
-        session.commit()
-        return {"pedido_id": novo_pedido.id} 
 
-# TODO(seguranca): rota simulada, remover; vira webhook que valida a assinatura do gateway
+        for item in pedido.itens:
+            produto = cardapio_por_id[item.item_id]
+            session.add(ItemPedido(
+                pedido_id=novo_pedido.id,
+                item_cardapio=item.item_id,
+                quantidade=item.quantidade,
+                preco_unitario=produto.preco,
+            ))
+
+        session.commit()
+        return {"pedido_id": novo_pedido.id, "total": str(total)}
+
 @app.patch("/pedido/{pedido_id}/pago", dependencies=[Depends(exigir_chave_bar)])
 def confirmarPagamento(pedido_id: int):
     with Session() as session:
@@ -184,9 +206,9 @@ def existe_pedidos(uuid_client: str):
         for p in pedidos:
             itens = []
             for i in p.itens:
-                itens.append({"nome": i.produto.nome, "quantidade": i.quantidade})
+                itens.append({"nome": i.produto.nome, "quantidade": i.quantidade, "preco_unitario": i.preco_unitario})
             codigo = p.codigo_retirada if (p.status != "retirado" and p.status_pagamento == "pago") else None
-            resultados.append({"id": p.id, "status": p.status, "status_pagamento": p.status_pagamento, "itens": itens, "codigo_retirada": codigo})
+            resultados.append({"id": p.id, "status": p.status, "status_pagamento": p.status_pagamento, "total": p.total, "itens": itens, "codigo_retirada": codigo})
         return resultados
 
 @app.get("/retirada/{codigo}", dependencies=[Depends(exigir_chave_bar)])
@@ -217,3 +239,77 @@ def confirmar_retirada(codigo: str):
         session.commit()
 
         return {"id":pedido.id,"status": pedido.status}
+    
+@app.get("/bar/verificar", dependencies=[Depends(exigir_chave_bar)])
+def verificar_chave():
+    return {"ok": True}
+
+
+def criar_order_pix(pedido_id: int, total: Decimal) -> dict:
+    valor = f"{total:.2f}"
+    corpo = {
+        "type": "online",
+        "total_amount": valor,
+        "external_reference": str(pedido_id),
+        "processing_mode": "automatic",
+        "transactions": {
+            "payments": [{
+                "amount": valor,
+                "payment_method": {"id": "pix", "type": "bank_transfer"},
+                "expiration_time": "PT30M",
+            }]
+        },
+        "payer": {"email": MP_EMAIL_PAGADOR},
+    }
+    if MP_MODO_TESTE:
+        corpo["payer"]["first_name"] = "APRO"
+
+    resposta = requests.post(
+        "https://api.mercadopago.com/v1/orders",
+        json=corpo,
+        headers={
+            "Authorization": f"Bearer {MP_ACCESS_TOKEN}",
+            "X-Idempotency-Key": f"pedido-{pedido_id}",
+        },
+        timeout=15,
+    )
+    if resposta.status_code not in (200, 201):
+        # TODO(seguranca): esse corpo é só pro log do servidor, nunca volta pro cliente
+        print("Erro Mercado Pago:", resposta.status_code, resposta.text)
+        raise HTTPException(status_code=502, detail="Não foi possível gerar o Pix agora.")
+    return resposta.json()
+
+class PagarPix(BaseModel):
+    uuid_client: str
+
+@app.post("/pedido/{pedido_id}/pix")
+def gerar_pix(pedido_id: int, corpo: PagarPix):
+    with Session() as session:
+        cliente = session.query(Client).filter_by(uuid=corpo.uuid_client).first()
+        pedido = None
+        if cliente:
+            pedido = session.query(Pedido).filter_by(id=pedido_id, client_id=cliente.id).first()
+        if not pedido:
+            raise HTTPException(status_code=404, detail="Pedido não encontrado")
+
+        if pedido.status_pagamento == "pago":
+            raise HTTPException(status_code=409, detail="O pedido já foi pago.")
+        if pedido.total is None:
+            raise HTTPException(status_code=422, detail="O pedido não tem valor total.")
+
+        id_pedido = pedido.id
+        total = pedido.total
+
+    dados = criar_order_pix(id_pedido, total)
+
+    with Session() as session:
+        pedido = session.get(Pedido, id_pedido)
+        pedido.id_pagamento_externo = dados["id"]
+        session.commit()
+
+    pagamento = dados["transactions"]["payments"][0]["payment_method"]
+    return {
+        "qr_code": pagamento["qr_code"],
+        "qr_code_base64": pagamento["qr_code_base64"],
+        "ticket_url": pagamento["ticket_url"],
+    }

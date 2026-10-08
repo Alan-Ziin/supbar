@@ -101,6 +101,7 @@ function Bar() {
           onScan={lerCodigo}
           onError={(erro) => setErroCamera(String(erro?.message || erro))}
           constraints={{ facingMode: 'environment' }}
+          formats={['qr_code']}
         />
       )}
 

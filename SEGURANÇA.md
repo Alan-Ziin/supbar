@@ -5,6 +5,7 @@
 - [ ] Remover/bloquear o PATCH /pedido/{id}/pago simulado; trocar por webhook que valida a assinatura do gateway
 - [X] Código de retirada: nunca em rota que lista vários clientes; uso único (409 no segundo uso)
 - [X] Impedir uso duplo do QR com trava na linha (with_for_update)
+- [ ] Pedido só vira "pago" depois de consultar a order no Mercado Pago e conferir o valor
 
 ## Dados do cliente
 - [ ] Servidor calcula preço e total (nunca confiar no que o celular manda)
@@ -23,3 +24,4 @@
 - [ ] Preço em Numeric (ou centavos), não Float
 - [X] Monta a URL do banco com URL.create
 - [ ] Chave do bar nunca no código do React; tablet pede a chave numa tela de login
+- [ ] MP Access Token só no .env do servidor (nunca no React, no Git ou em chat); gerar outro se vazar

@@ -177,6 +177,26 @@ class WebhookTests(unittest.TestCase):
             self.assertEqual(self.notify().status_code, 503)
             gateway.assert_not_called()
 
+    def test_diagnostic_logs_metadata_without_secret_or_signature(self):
+        headers = self.headers(secret='wrong')
+        with self.assertLogs('src.webhook', level='WARNING') as logs:
+            self.assertEqual(self.notify(headers=headers).status_code, 401)
+        output = '\n'.join(logs.output)
+        self.assertIn("x-request-id='req-test'", output)
+        self.assertIn('segredo_com_espacos=False', output)
+        self.assertNotIn('local-test-secret', output)
+        self.assertNotIn(headers['x-signature'], output)
+        self.assertNotIn(headers['x-signature'].split('v1=')[1], output)
+
+    def test_diagnostic_variant_cannot_authorize_unsigned_request_id(self):
+        manifest = f'id:{self.order_id.lower()};ts:1700000000;'
+        signature = hmac.new(b'local-test-secret', manifest.encode(), hashlib.sha256).hexdigest()
+        headers = {'x-request-id': 'req-test', 'x-signature': f'ts=1700000000,v1={signature}'}
+        with self.assertLogs('src.webhook', level='WARNING') as logs, patch.object(self.main, 'consultar_order') as gateway:
+            self.assertEqual(self.notify(headers=headers).status_code, 401)
+            gateway.assert_not_called()
+        self.assertIn('sem_request_id_confere=True', '\n'.join(logs.output))
+
     def test_new_pix_persists_order_and_accepts_processed_gateway_response(self):
         with self.main.Session() as session:
             session.get(self.main.Pedido, self.pedido_id).id_pagamento_externo = None

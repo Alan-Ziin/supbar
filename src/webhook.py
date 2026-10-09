@@ -39,6 +39,13 @@ def validar_assinatura(assinatura, requisicao_id, order_id, segredo):
         original = f"id:{order_id};request-id:{requisicao_id};ts:{timestamps[0]};"
         calculada_original = hmac.new(segredo.encode(), original.encode(), hashlib.sha256).hexdigest()
         validas = [valor for valor in campos.get("v1", []) if re.fullmatch(r"[0-9a-f]{64}", valor)]
+        # Metadados para investigar normalização e headers alterados por proxies.
+        # As variantes abaixo são somente diagnóstico: não autorizam a notificação.
+        sem_request_id = f"id:{order_id.lower()};ts:{timestamps[0]};"
+        calculada_sem_request_id = hmac.new(segredo.encode(), sem_request_id.encode(), hashlib.sha256).hexdigest()
         logger.warning("Webhook rejeitado: HMAC divergente; v1_formato_valido=%s id_original_confere=%s",
                        bool(validas), any(hmac.compare_digest(calculada_original, valor) for valor in validas))
+        logger.warning("Webhook diagnóstico: x-request-id=%r segredo_com_espacos=%s sem_request_id_confere=%s",
+                       requisicao_id[:128], segredo != segredo.strip(),
+                       any(hmac.compare_digest(calculada_sem_request_id, valor) for valor in validas))
         raise HTTPException(status_code=401, detail="Assinatura inválida")

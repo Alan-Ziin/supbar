@@ -6,7 +6,7 @@ from decimal import Decimal
 from dotenv import load_dotenv
 from datetime import datetime, timezone
 
-from fastapi import FastAPI, HTTPException, Depends
+from fastapi import FastAPI, HTTPException, Depends, Request
 from fastapi.security import APIKeyHeader
 import requests
 
@@ -15,6 +15,10 @@ from sqlalchemy.orm import sessionmaker, selectinload
 from sqlalchemy.engine import URL
 from sqlalchemy import create_engine
 from decimal import Decimal
+
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.util import get_remote_address
+from slowapi.errors import RateLimitExceeded
 
 from models.models import Base, Client, Cardapio, NovoItem, ListaPedido, Pedido, ItemPedido
 
@@ -51,13 +55,17 @@ url_banco = URL.create(
 )
 engine = create_engine(url_banco, connect_args={"options": "-c timezone=utc"})
 
-
 Base.metadata.create_all(engine)
 Session = sessionmaker(engine)
 app = FastAPI()
 
+limiter = Limiter(key_func=get_remote_address)
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
 @app.post("/clientes")
-def criar_cliente():
+@limiter.limit("20/minute")
+def criar_cliente(request: Request):
     my_uuid = str(uuid.uuid4())
 
     novo_cliente = Client(uuid=my_uuid)
@@ -93,7 +101,8 @@ def criar_item(item: NovoItem):
         return {"id": novo_item.id}
 
 @app.post("/pedido")
-def criar_pedido(pedido: ListaPedido):
+@limiter.limit("20/minute")
+def criar_pedido(pedido: ListaPedido, request: Request):
     with Session() as session:
         cliente = session.query(Client).filter_by(uuid=pedido.uuid_client).first()
         if not cliente:
@@ -264,7 +273,8 @@ class PagarPix(BaseModel):
     uuid_client: str
 
 @app.post("/pedido/{pedido_id}/pix")
-def gerar_pix(pedido_id: int, corpo: PagarPix):
+@limiter.limit("20/minute")
+def gerar_pix(pedido_id: int, corpo: PagarPix, request: Request):
     with Session() as session:
         cliente = session.query(Client).filter_by(uuid=corpo.uuid_client).first()
         pedido = None
@@ -312,7 +322,8 @@ def consultar_order(order_id: str) -> dict:
     return resposta.json()
 
 @app.post("/pedido/{pedido_id}/confirmar-pagamento")
-def confirmar_pagamento_pix(pedido_id: int, corpo: PagarPix):
+@limiter.limit("40/minute")
+def confirmar_pagamento_pix(pedido_id: int, corpo: PagarPix, request: Request):
     with Session() as session:
         cliente = session.query(Client).filter_by(uuid=corpo.uuid_client).first()
         pedido = None

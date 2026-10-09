@@ -366,6 +366,11 @@ def confirmar_pagamento_pix(pedido_id: int, corpo: PagarPix, request: Request):
 async def receber_webhook(request: Request):
     notificacao = await request.json()
 
+    assinatura = request.headers.get("x-signature")
+    requisicao_id = request.headers.get("x-request-id")
+
+    print("Assinatura recebida:", bool(assinatura))
+    print("ID da requisição recebido:", bool(requisicao_id))
     print("Evento recebido:", notificacao.get("type"))
 
     return {"received": True}

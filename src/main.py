@@ -361,3 +361,11 @@ def confirmar_pagamento_pix(pedido_id: int, corpo: PagarPix, request: Request):
             session.commit()
 
     return {"status_pagamento": "pago"}
+
+@app.post("/webhooks/mercadopago")
+async def receber_webhook(request: Request):
+    notificacao = await request.json()
+
+    print("Evento recebido:", notificacao.get("type"))
+
+    return {"received": True}

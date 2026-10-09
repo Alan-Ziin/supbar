@@ -1,0 +1,46 @@
+# Pix e webhook
+
+## Render / Mercado Pago
+
+- Configure `MP_ACCESS_TOKEN` e `MP_WEBHOOK_SECRET` somente no backend do Render.
+- Para sandbox, mantenha `MP_MODO_TESTE=1` e o e-mail de teste em `MP_EMAIL_PAGADOR`.
+- No painel do Mercado Pago, selecione **Order (Mercado Pago)** e a URL de teste
+  `https://supbar.onrender.com/webhooks/mercadopago`.
+- Envie as alterações ao GitHub e aguarde o deploy da API e do Static Site.
+- Gere um novo pedido e Pix. Confira a atualização para pago e o QR de retirada.
+- O simulador verifica a entrega; seu ID fictício pode resultar em 502 ao consultar
+  a Orders API. A validação completa precisa de uma order verdadeira do sandbox.
+
+## Comportamento
+
+- `data.id` da query da URL, `x-request-id` e `ts` de `x-signature` formam o manifesto
+  HMAC-SHA256. A assinatura é comparada usando `MP_WEBHOOK_SECRET`.
+- O backend consulta a Orders API autenticada: nunca usa o status ou o valor do
+  corpo da notificação para liberar um pedido.
+- Confirmação exige ID da ordem, referência do pedido, status `processed` e
+  `total_amount` igual ao total calculado no banco.
+- Notificações repetidas preservam o código e horário da aprovação; a trava do
+  PostgreSQL impede duas aprovações simultâneas de gerarem códigos diferentes.
+- Falhas temporárias retornam 502/503 para permitir nova entrega do Mercado Pago.
+- A criação do Pix reutiliza a ordem existente. Se a própria resposta autenticada
+  de criação já vier processada (sandbox), aplica as mesmas verificações.
+- O React continua lendo os pedidos do banco a cada 5 segundos. O endpoint antigo
+  `confirmar-pagamento` permanece compatível, consultando somente o banco.
+- Expiração/reemissão de cobrança é uma etapa futura: ordem existente não é
+  substituída automaticamente. Cartão, estorno e preparação de infraestrutura
+  para a festa não fazem parte desta alteração.
+
+## Testes locais
+
+```bash
+venv/bin/pip install -r requirements-dev.txt
+venv/bin/python -m unittest discover -s tests -v
+cd frontend
+npm run build
+```
+
+Os testes criam e removem um banco isolado `supbar_test_*` no PostgreSQL local;
+o usuário precisa poder criar bancos. Padrões: host `127.0.0.1`, porta `5432`,
+usuário `supbar`. Para ajustar, use `TEST_DB_HOST`, `TEST_DB_PORT`, `TEST_DB_USER`
+e `TEST_DB_PASSWORD`. As chamadas ao Mercado Pago são substituídas por respostas
+de teste; nenhum pagamento é criado e nenhuma credencial real é necessária.

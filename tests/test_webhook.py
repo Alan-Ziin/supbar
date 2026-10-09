@@ -63,7 +63,7 @@ class WebhookTests(unittest.TestCase):
 
     def headers(self, order_id=None, secret='local-test-secret'):
         order_id = order_id or self.order_id
-        manifest = f'id:{order_id.lower()};request-id:req-test;ts:1700000000;'
+        manifest = f'id:{order_id};request-id:req-test;ts:1700000000;'
         signature = hmac.new(secret.encode(), manifest.encode(), hashlib.sha256).hexdigest()
         return {'x-request-id': 'req-test', 'x-signature': f'ts=1700000000,v1={signature}'}
 
@@ -189,7 +189,7 @@ class WebhookTests(unittest.TestCase):
         self.assertNotIn(headers['x-signature'].split('v1=')[1], output)
 
     def test_diagnostic_variant_cannot_authorize_unsigned_request_id(self):
-        manifest = f'id:{self.order_id.lower()};ts:1700000000;'
+        manifest = f'id:{self.order_id};ts:1700000000;'
         signature = hmac.new(b'local-test-secret', manifest.encode(), hashlib.sha256).hexdigest()
         headers = {'x-request-id': 'req-test', 'x-signature': f'ts=1700000000,v1={signature}'}
         with self.assertLogs('src.webhook', level='WARNING') as logs, patch.object(self.main, 'consultar_order') as gateway:

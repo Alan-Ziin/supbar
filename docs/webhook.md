@@ -15,6 +15,8 @@
 
 - `data.id` da query da URL, `x-request-id` e `ts` de `x-signature` formam o manifesto
   HMAC-SHA256. A assinatura é comparada usando `MP_WEBHOOK_SECRET`.
+- O manifesto preserva as maiúsculas/minúsculas de `data.id`, conforme o
+  [validador do SDK oficial](https://github.com/mercadopago/sdk-nodejs/blob/59a1f91e7c072cbda4e394267b24e7383ea3b1f3/src/utils/webhook/index.ts).
 - O backend consulta a Orders API autenticada: nunca usa o status ou o valor do
   corpo da notificação para liberar um pedido.
 - Confirmação exige ID da ordem, referência do pedido, status `processed` e

@@ -24,27 +24,27 @@ def validar_assinatura(assinatura, requisicao_id, order_id, segredo):
     for parte in assinatura.split(","):
         nome, separador, valor = parte.strip().partition("=")
         if separador:
-            campos.setdefault(nome, []).append(valor)
+            campos.setdefault(nome.strip().lower(), []).append(valor.strip())
     timestamps = campos.get("ts", [])
     if len(timestamps) != 1 or not timestamps[0].isdigit():
         logger.warning("Webhook rejeitado: campo ts ausente, duplicado ou inválido")
         raise HTTPException(status_code=401, detail="Notificação inválida")
 
-    # data.id vem da query da URL; IDs alfanuméricos usam minúsculas no manifesto.
-    manifesto = f"id:{order_id.lower()};request-id:{requisicao_id};ts:{timestamps[0]};"
+    # O SDK oficial preserva data.id no manifesto (inclusive IDs ORD em maiúsculas).
+    manifesto = f"id:{order_id};request-id:{requisicao_id.strip()};ts:{timestamps[0]};"
     calculada = hmac.new(segredo.encode(), manifesto.encode(), hashlib.sha256).hexdigest()
     if not any(re.fullmatch(r"[0-9a-f]{64}", valor) and hmac.compare_digest(calculada, valor)
                for valor in campos.get("v1", [])):
         # Diagnóstico de normalização: nunca registra segredo, assinatura ou manifesto.
-        original = f"id:{order_id};request-id:{requisicao_id};ts:{timestamps[0]};"
-        calculada_original = hmac.new(segredo.encode(), original.encode(), hashlib.sha256).hexdigest()
+        minusculas = f"id:{order_id.lower()};request-id:{requisicao_id.strip()};ts:{timestamps[0]};"
+        calculada_minusculas = hmac.new(segredo.encode(), minusculas.encode(), hashlib.sha256).hexdigest()
         validas = [valor for valor in campos.get("v1", []) if re.fullmatch(r"[0-9a-f]{64}", valor)]
         # Metadados para investigar normalização e headers alterados por proxies.
         # As variantes abaixo são somente diagnóstico: não autorizam a notificação.
-        sem_request_id = f"id:{order_id.lower()};ts:{timestamps[0]};"
+        sem_request_id = f"id:{order_id};ts:{timestamps[0]};"
         calculada_sem_request_id = hmac.new(segredo.encode(), sem_request_id.encode(), hashlib.sha256).hexdigest()
-        logger.warning("Webhook rejeitado: HMAC divergente; v1_formato_valido=%s id_original_confere=%s",
-                       bool(validas), any(hmac.compare_digest(calculada_original, valor) for valor in validas))
+        logger.warning("Webhook rejeitado: HMAC divergente; v1_formato_valido=%s id_minusculas_confere=%s",
+                       bool(validas), any(hmac.compare_digest(calculada_minusculas, valor) for valor in validas))
         logger.warning("Webhook diagnóstico: x-request-id=%r segredo_com_espacos=%s sem_request_id_confere=%s",
                        requisicao_id[:128], segredo != segredo.strip(),
                        any(hmac.compare_digest(calculada_sem_request_id, valor) for valor in validas))

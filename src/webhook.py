@@ -1,18 +1,23 @@
 """Validação HMAC das notificações do Mercado Pago."""
 import hashlib
 import hmac
+import logging
 import re
 
 from fastapi import HTTPException
 
 ORDER_ID = re.compile(r"^[A-Za-z0-9_-]{1,100}$")
+logger = logging.getLogger(__name__)
 
 
 def validar_assinatura(assinatura, requisicao_id, order_id, segredo):
     if not segredo:
+        logger.warning("Webhook rejeitado: MP_WEBHOOK_SECRET ausente")
         raise HTTPException(status_code=503, detail="Webhook não configurado")
     if (not assinatura or not requisicao_id or not order_id
             or not ORDER_ID.fullmatch(order_id)):
+        logger.warning("Webhook rejeitado: assinatura_presente=%s request_id_presente=%s id_valido=%s",
+                       bool(assinatura), bool(requisicao_id), bool(order_id and ORDER_ID.fullmatch(order_id)))
         raise HTTPException(status_code=401, detail="Notificação inválida")
 
     campos = {}
@@ -22,6 +27,7 @@ def validar_assinatura(assinatura, requisicao_id, order_id, segredo):
             campos.setdefault(nome, []).append(valor)
     timestamps = campos.get("ts", [])
     if len(timestamps) != 1 or not timestamps[0].isdigit():
+        logger.warning("Webhook rejeitado: campo ts ausente, duplicado ou inválido")
         raise HTTPException(status_code=401, detail="Notificação inválida")
 
     # data.id vem da query da URL; IDs alfanuméricos usam minúsculas no manifesto.
@@ -29,4 +35,10 @@ def validar_assinatura(assinatura, requisicao_id, order_id, segredo):
     calculada = hmac.new(segredo.encode(), manifesto.encode(), hashlib.sha256).hexdigest()
     if not any(re.fullmatch(r"[0-9a-f]{64}", valor) and hmac.compare_digest(calculada, valor)
                for valor in campos.get("v1", [])):
+        # Diagnóstico de normalização: nunca registra segredo, assinatura ou manifesto.
+        original = f"id:{order_id};request-id:{requisicao_id};ts:{timestamps[0]};"
+        calculada_original = hmac.new(segredo.encode(), original.encode(), hashlib.sha256).hexdigest()
+        validas = [valor for valor in campos.get("v1", []) if re.fullmatch(r"[0-9a-f]{64}", valor)]
+        logger.warning("Webhook rejeitado: HMAC divergente; v1_formato_valido=%s id_original_confere=%s",
+                       bool(validas), any(hmac.compare_digest(calculada_original, valor) for valor in validas))
         raise HTTPException(status_code=401, detail="Assinatura inválida")

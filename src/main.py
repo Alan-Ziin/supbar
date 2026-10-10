@@ -269,9 +269,11 @@ def criar_order_pix(pedido_id: int, total: Decimal) -> dict:
             },
             timeout=15,
         )
-    except requests.RequestException:
+    except requests.RequestException as error:
+        logging.getLogger(__name__).warning("Mercado Pago: operacao=criar_order falha_rede=%s", type(error).__name__)
         raise HTTPException(status_code=502, detail="Não foi possível gerar o Pix agora.")
     if resposta.status_code not in (200, 201):
+        registrar_erro_mp(resposta, "criar_order")
         raise HTTPException(status_code=502, detail="Não foi possível gerar o Pix agora.")
     return ler_order(resposta)
 
@@ -307,6 +309,10 @@ def gerar_pix(pedido_id: int, corpo: PagarPix, request: Request):
         pagamento = dados["transactions"]["payments"][0]
         metodo = pagamento.get("payment_method", {})
     except (KeyError, IndexError, TypeError, AttributeError):
+        logging.getLogger(__name__).warning("Mercado Pago: operacao=extrair_pix estrutura_payments_invalida=True")
+        raise HTTPException(status_code=502, detail="Resposta de pagamento inválida.")
+    if not isinstance(metodo, dict):
+        logging.getLogger(__name__).warning("Mercado Pago: operacao=extrair_pix payment_method_invalido=True")
         raise HTTPException(status_code=502, detail="Resposta de pagamento inválida.")
     
     if "qr_code" not in metodo:
@@ -329,21 +335,51 @@ def consultar_order(order_id: str) -> dict:
             headers={"Authorization": f"Bearer {MP_ACCESS_TOKEN}"},
             timeout=15,
         )
-    except requests.RequestException:
+    except requests.RequestException as error:
+        logging.getLogger(__name__).warning("Mercado Pago: operacao=consultar_order falha_rede=%s", type(error).__name__)
         raise HTTPException(status_code=502, detail="Não foi possível consultar o pagamento agora.")
     if resposta.status_code != 200:
+        registrar_erro_mp(resposta, "consultar_order")
         raise HTTPException(status_code=502, detail="Não foi possível consultar o pagamento agora.")
     return ler_order(resposta)
+
+
+def registrar_erro_mp(resposta, operacao):
+    # Somente códigos conhecidos: nunca registrar mensagens, corpo ou credenciais.
+    conhecidos = {
+        "unauthorized", "forbidden", "invalid_access_token", "invalid_token",
+        "invalid_credentials", "invalid_request", "bad_request", "validation_error",
+        "empty_required_header", "invalid_header", "invalid_idempotency_key",
+        "idempotency_key_already_used", "idempotency_validation_error",
+        "invalid_payer_email", "invalid_amount", "not_found", "order_not_found",
+        "too_many_requests", "rate_limit_exceeded", "internal_error", "internal_server_error",
+    }
+    codigos = []
+    try:
+        dados = resposta.json()
+        if isinstance(dados, dict):
+            candidatos = [dados.get("error"), dados.get("code")]
+            for nome in ("errors", "cause"):
+                lista = dados.get(nome, [])
+                if isinstance(lista, list):
+                    candidatos.extend(item.get("code") for item in lista if isinstance(item, dict))
+            codigos = sorted({codigo for codigo in candidatos if isinstance(codigo, str) and codigo in conhecidos})
+    except ValueError:
+        pass
+    logging.getLogger(__name__).warning("Mercado Pago: operacao=%s status_http=%s codigos=%s",
+                                       operacao, resposta.status_code, ",".join(codigos) or "nao-identificado")
 
 
 def ler_order(resposta):
     try:
         dados = resposta.json()
-        if not isinstance(dados, dict) or not isinstance(dados.get("id"), str) or not ORDER_ID.fullmatch(dados["id"]):
-            raise ValueError()
-        return dados
     except ValueError:
+        logging.getLogger(__name__).warning("Mercado Pago: operacao=ler_order json_invalido=True")
         raise HTTPException(status_code=502, detail="Resposta de pagamento inválida.")
+    if not isinstance(dados, dict) or not isinstance(dados.get("id"), str) or not ORDER_ID.fullmatch(dados["id"]):
+        logging.getLogger(__name__).warning("Mercado Pago: operacao=ler_order id_invalido=True")
+        raise HTTPException(status_code=502, detail="Resposta de pagamento inválida.")
+    return dados
 
 
 def marcar_pago(pedido, dados):

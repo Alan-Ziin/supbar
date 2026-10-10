@@ -201,6 +201,32 @@ class WebhookTests(unittest.TestCase):
         with patch.object(self.main.requests, 'get', return_value=response):
             self.assertEqual(self.notify().status_code, 502)
 
+    def test_pix_gateway_rejection_logs_status_without_response_body(self):
+        with self.main.Session() as session:
+            session.get(self.main.Pedido, self.pedido_id).id_pagamento_externo = None
+            session.commit()
+        response = Mock(status_code=401)
+        response.json.return_value = {'error': 'unauthorized', 'message': 'never-log-this',
+                                      'cause': [{'code': 'private-test-token'}]}
+        with patch.object(self.main.requests, 'post', return_value=response), self.assertLogs('src.main', level='WARNING') as logs:
+            result = self.client.post(f'/pedido/{self.pedido_id}/pix', json={'uuid_client': self.uuid})
+            self.assertEqual(result.status_code, 502)
+        output = '\n'.join(logs.output)
+        self.assertIn('operacao=criar_order status_http=401 codigos=unauthorized', output)
+        self.assertNotIn('never-log-this', output)
+        self.assertNotIn('private-test-token', output)
+        self.assertNotIn('local-test-only', output)
+        with self.main.Session() as session:
+            self.assertIsNone(session.get(self.main.Pedido, self.pedido_id).id_pagamento_externo)
+
+    def test_pix_reopen_logs_gateway_http_error(self):
+        response = Mock(status_code=429)
+        response.json.return_value = {'error': 'too_many_requests'}
+        with patch.object(self.main.requests, 'get', return_value=response), self.assertLogs('src.main', level='WARNING') as logs:
+            result = self.client.post(f'/pedido/{self.pedido_id}/pix', json={'uuid_client': self.uuid})
+            self.assertEqual(result.status_code, 502)
+        self.assertIn('operacao=consultar_order status_http=429', '\n'.join(logs.output))
+
     def test_missing_webhook_secret_fails_closed(self):
         with patch.object(self.main, 'MP_WEBHOOK_SECRET', None), patch.object(self.main, 'consultar_order') as gateway:
             self.assertEqual(self.notify().status_code, 503)

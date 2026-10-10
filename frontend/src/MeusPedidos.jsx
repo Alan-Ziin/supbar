@@ -12,8 +12,6 @@ function PagarComPix({ pedidoId }) {
   const [erro, setErro] = useState('')
   const [carregando, setCarregando] = useState(false)
   const [copiado, setCopiado] = useState(false)
-  const [verificando, setVerificando] = useState(false)
-  const [avisoPagamento, setAvisoPagamento] = useState('')
 
   function opcoes() {
     return {
@@ -41,6 +39,15 @@ function PagarComPix({ pedidoId }) {
     }
   }
 
+  // enquanto o Pix está na tela, pergunta ao servidor se já foi pago
+  useEffect(() => {
+    if (!pix) return
+    const timer = setInterval(() => {
+      fetch(`/api/pedido/${pedidoId}/confirmar-pagamento`, opcoes()).catch(() => {})
+    }, 4000)
+    return () => clearInterval(timer)
+  }, [pix, pedidoId])
+
   async function copiar() {
     try {
       await navigator.clipboard.writeText(pix.qr_code)
@@ -49,37 +56,6 @@ function PagarComPix({ pedidoId }) {
       setErro('Não consegui copiar. Selecione o código e copie manualmente.')
     }
   }
-
-  async function verificarPagamento() {
-    setVerificando(true)
-    setErro('')
-    setAvisoPagamento('')
-    try {
-      const resposta = await fetch(`/api/pedido/${pedidoId}/confirmar-pagamento`, opcoes())
-      const dados = await resposta.json()
-      if (!resposta.ok) {
-        setErro(typeof dados.detail === 'string' ? dados.detail : 'Não foi possível verificar o pagamento.')
-      } else {
-        setAvisoPagamento(dados.status_pagamento === 'pago'
-          ? 'Pagamento confirmado! O QR de retirada aparecerá em instantes.'
-          : 'Pagamento ainda não confirmado. Aguarde e tente novamente.')
-      }
-    } catch {
-      setErro('Sem conexão com o servidor. Tente novamente.')
-    } finally {
-      setVerificando(false)
-    }
-  }
-
-  const verificacao = (
-    <div>
-      <button onClick={verificarPagamento} disabled={verificando}>
-        {verificando ? 'Verificando...' : 'Verificar pagamento'}
-      </button>
-      {avisoPagamento && <p role="status">{avisoPagamento}</p>}
-      {erro && <p role="alert">{erro}</p>}
-    </div>
-  )
 
   if (!pix) {
     return (
@@ -93,7 +69,7 @@ function PagarComPix({ pedidoId }) {
   }
 
   if (!pix.qr_code) {
-    return <div><p>Processando pagamento...</p>{verificacao}</div>
+    return <p>Processando pagamento...</p>
   }
 
   return (
@@ -105,7 +81,7 @@ function PagarComPix({ pedidoId }) {
       <p>
         <button onClick={copiar}>{copiado ? 'Copiado!' : 'Copiar código Pix'}</button>
       </p>
-      {verificacao}
+      {erro && <p>{erro}</p>}
     </div>
   )
 }

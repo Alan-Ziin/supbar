@@ -1,5 +1,6 @@
 import MeusPedidos from './MeusPedidos'
 import { useState, useEffect } from 'react'
+import { API_URL } from './api'
 
 function App() {
   const [itens, setItens] = useState([])
@@ -19,7 +20,7 @@ function App() {
 
   // carrega o cardápio
   useEffect(() => {
-    fetch('/api/cardapio')
+    fetch(`${API_URL}/cardapio`)
       .then((resposta) => resposta.json())
       .then((dados) => setItens(dados))
   }, [])

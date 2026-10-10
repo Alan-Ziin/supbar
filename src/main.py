@@ -1,6 +1,5 @@
 import hashlib
 import hmac
-import secrets
 import uuid
 
 from datetime import datetime, timezone
@@ -9,13 +8,13 @@ from decimal import Decimal
 import requests
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.security import APIKeyHeader
 from pydantic import BaseModel
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
 from sqlalchemy.orm import selectinload
 from starlette.concurrency import run_in_threadpool
+from src.seguranca import exigir_chave_bar
 
 from models.models import (
     Cardapio,
@@ -36,12 +35,6 @@ from src.config import (
 )
 from src.database import Session, inicializar_banco
 inicializar_banco()
-
-cabecalho_chave = APIKeyHeader(name="X-API-Key")
-
-def exigir_chave_bar(chave: str = Depends(cabecalho_chave)):
-    if not secrets.compare_digest(chave.encode(), BAR_API_KEY.encode()):
-        raise HTTPException(status_code=401, detail="Chave inválida")
 
 app = FastAPI(
     docs_url=None if PRODUCAO else "/docs",
@@ -70,7 +63,7 @@ def criar_cliente(request: Request):
 
     with Session() as session:
         session.add(novo_cliente) # marca o objeto para ser salvo
-        session.commit() # grava no banco
+        session.commit() # grava no bancod
 
     return {"uuid": my_uuid}
 

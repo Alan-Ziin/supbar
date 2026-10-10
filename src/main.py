@@ -1,6 +1,8 @@
 import secrets
 import uuid
 import os
+import hashlib
+import hmac
 
 from decimal import Decimal
 from dotenv import load_dotenv
@@ -25,6 +27,7 @@ from models.models import Base, Client, Cardapio, NovoItem, ListaPedido, Pedido,
 
 load_dotenv()  # lê o arquivo .env e carrega as variáveis
 
+MP_WEBHOOK_SECRET = os.getenv("MP_WEBHOOK_SECRET")
 BAR_API_KEY = os.getenv("BAR_API_KEY")
 if not BAR_API_KEY:
     raise RuntimeError("BAR_API_KEY não definida no .env")
@@ -410,13 +413,59 @@ def confirmar_pagamento_pix(pedido_id: int, corpo: PagarPix, request: Request):
 
 @app.post("/webhooks/mercadopago")
 async def receber_webhook(request: Request):
-    notificacao = await request.json()
+    if not MP_WEBHOOK_SECRET:
+        raise HTTPException(
+            status_code=503,
+            detail="Webhook não configurado",
+        )
 
-    assinatura = request.headers.get("x-signature")
+    assinatura = request.headers.get("x-signature", "")
     requisicao_id = request.headers.get("x-request-id")
+    data_id = request.query_params.get("data.id")
 
-    print("Assinatura recebida:", bool(assinatura))
-    print("ID da requisição recebido:", bool(requisicao_id))
-    print("Evento recebido:", notificacao.get("type"))
+    partes = {}
+    for parte in assinatura.split(","):
+        chave, separador, valor = parte.strip().partition("=")
+        if separador:
+            partes[chave] = valor.strip()
 
+    ts = partes.get("ts")
+    recebido = partes.get("v1")
+
+    if not all((requisicao_id, data_id, ts, recebido)):
+        raise HTTPException(
+            status_code=401,
+            detail="Assinatura ausente ou incompleta",
+        )
+
+    if (
+        not ts.isascii()
+        or not ts.isdigit()
+        or len(recebido) != 64
+        or any(c not in "0123456789abcdefABCDEF" for c in recebido)
+    ):
+        raise HTTPException(
+            status_code=401,
+            detail="Formato de assinatura inválido",
+        )
+
+    mensagem = (
+        f"id:{data_id.lower()};"
+        f"request-id:{requisicao_id};"
+        f"ts:{ts};"
+    )
+
+    esperado = hmac.new(
+        MP_WEBHOOK_SECRET.encode("utf-8"),
+        mensagem.encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+
+    if not hmac.compare_digest(esperado, recebido.lower()):
+        raise HTTPException(
+            status_code=401,
+            detail="Assinatura inválida",
+        )
+
+    print("Webhook Mercado Pago: assinatura validada")
     return {"received": True}

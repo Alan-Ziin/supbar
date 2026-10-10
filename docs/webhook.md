@@ -26,11 +26,37 @@
 - Falhas temporárias retornam 502/503 para permitir nova entrega do Mercado Pago.
 - A criação do Pix reutiliza a ordem existente. Se a própria resposta autenticada
   de criação já vier processada (sandbox), aplica as mesmas verificações.
-- O React continua lendo os pedidos do banco a cada 5 segundos. O endpoint antigo
-  `confirmar-pagamento` permanece compatível, consultando somente o banco.
+- O React continua lendo os pedidos do banco a cada 5 segundos. O botão
+  **Verificar pagamento** chama `confirmar-pagamento` por solicitação do cliente:
+  consulta a Orders API autenticada, valida proprietário, ordem, valor, referência
+  e status antes de aprovar. Usa a mesma trava e verificações do webhook.
+  Não há consulta automática ao Mercado Pago a cada 4 segundos.
 - Expiração/reemissão de cobrança é uma etapa futura: ordem existente não é
   substituída automaticamente. Cartão, estorno e preparação de infraestrutura
   para a festa não fazem parte desta alteração.
+
+## Pendência das notificações automáticas no sandbox
+
+As notificações automáticas recebidas no Render continuam com HMAC divergente.
+O teste controlado e o simulador do Mercado Pago com uma ordem real passaram;
+isso não comprova que a entrega automática está resolvida. Os logs já confirmaram
+mesma aplicação, `live_mode=false`, igualdade dos IDs do corpo e query e headers
+únicos. As alternativas diagnosticadas de manifesto também não coincidiram.
+Não desative a assinatura nem aprove pagamentos com base no corpo recebido.
+
+Para solicitar investigação ao suporte Mercado Pago, envie:
+
+> Orders API, Pix sandbox: `order.processed` automática falha na validação HMAC,
+> mas a simulação manual com a mesma order passa. A chave foi renovada, atualizada
+> no backend e aceita pelo simulador e por um POST controlado. O manifesto segue
+> o SDK oficial (`id:<data.id>;request-id:<x-request-id>;ts:<ts>;`). Os IDs do corpo
+> e query coincidem e não há headers duplicados. Favor verificar a chave e o
+> manifesto usados nas entregas automáticas. Seguem application_id, order ID,
+> horário e x-request-id de uma entrega rejeitada.
+
+Preencha com uma entrega recente, sem incluir tokens, chave secreta ou senhas.
+O botão de verificação permite continuar os testes com consulta autenticada;
+a liberação automática por webhook ainda precisa de validação real.
 
 ## Testes locais
 

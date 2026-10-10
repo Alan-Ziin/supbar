@@ -369,11 +369,17 @@ def confirmar_pagamento_pix(pedido_id: int, corpo: PagarPix, request: Request):
         cliente = session.query(Client).filter_by(uuid=corpo.uuid_client).first()
         pedido = None
         if cliente:
-            pedido = session.query(Pedido).filter_by(id=pedido_id, client_id=cliente.id).first()
+            pedido = session.query(Pedido).filter_by(id=pedido_id, client_id=cliente.id).with_for_update().first()
         if not pedido:
             raise HTTPException(status_code=404, detail="Pedido não encontrado")
 
-        # Compatibilidade com o frontend antigo: consulta apenas o banco local.
+        # Recuperação manual: verifica a ordem na API autenticada, como o webhook.
+        if pedido.status_pagamento != "pago":
+            if not pedido.id_pagamento_externo:
+                raise HTTPException(status_code=409, detail="Gere o Pix primeiro.")
+            dados = consultar_order(pedido.id_pagamento_externo)
+            marcar_pago(pedido, dados)
+            session.commit()
         return {"status_pagamento": pedido.status_pagamento}
 
 @app.post("/webhooks/mercadopago")

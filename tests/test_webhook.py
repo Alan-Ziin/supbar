@@ -150,13 +150,42 @@ class WebhookTests(unittest.TestCase):
         with patch.object(self.main, 'consultar_order', return_value=self.data()):
             self.assertEqual(self.notify().status_code, 503)
 
-    def test_old_confirmation_endpoint_only_reads_local_database(self):
-        with patch.object(self.main, 'consultar_order') as gateway:
+    def test_manual_confirmation_uses_gateway_and_preserves_paid_qr(self):
+        with patch.object(self.main, 'consultar_order', return_value=self.data()) as gateway:
             result = self.client.post(f'/pedido/{self.pedido_id}/confirmar-pagamento',
                                       json={'uuid_client': self.uuid})
             self.assertEqual(result.status_code, 200)
-            self.assertEqual(result.json()['status_pagamento'], 'aguardando_pagamento')
+            self.assertEqual(result.json()['status_pagamento'], 'pago')
+            gateway.assert_called_once_with(self.order_id)
+        original = self.state()
+        self.assertIsNotNone(original[1])
+        with patch.object(self.main, 'consultar_order') as gateway:
+            self.assertEqual(self.client.post(f'/pedido/{self.pedido_id}/confirmar-pagamento',
+                json={'uuid_client': self.uuid}).status_code, 200)
             gateway.assert_not_called()
+        self.assertEqual(self.state(), original)
+
+    def test_manual_confirmation_rejects_wrong_owner(self):
+        with patch.object(self.main, 'consultar_order') as gateway:
+            result = self.client.post(f'/pedido/{self.pedido_id}/confirmar-pagamento',
+                                      json={'uuid_client': str(uuid.uuid4())})
+            self.assertEqual(result.status_code, 404)
+            gateway.assert_not_called()
+
+    def test_manual_confirmation_never_approves_wrong_amount_reference_or_status(self):
+        for changes in ({'total_amount': '9.00'}, {'external_reference': '999999999'},
+                        {'status': 'created'}, {'id': 'OTHER'}):
+            with self.subTest(changes=changes), patch.object(self.main, 'consultar_order', return_value=self.data(**changes)):
+                result = self.client.post(f'/pedido/{self.pedido_id}/confirmar-pagamento', json={'uuid_client': self.uuid})
+                self.assertEqual(result.status_code, 200)
+                self.assertEqual(result.json()['status_pagamento'], 'aguardando_pagamento')
+                self.assertEqual(self.state()[0], 'aguardando_pagamento')
+
+    def test_manual_confirmation_gateway_timeout_keeps_order_pending(self):
+        with patch.object(self.main.requests, 'get', side_effect=self.main.requests.Timeout):
+            result = self.client.post(f'/pedido/{self.pedido_id}/confirmar-pagamento', json={'uuid_client': self.uuid})
+            self.assertEqual(result.status_code, 502)
+        self.assertEqual(self.state()[0], 'aguardando_pagamento')
 
     def test_reopening_pix_reuses_existing_order(self):
         data = self.data(status='created', transactions={'payments': [{'payment_method': {'qr_code': 'test-pix'}}]})

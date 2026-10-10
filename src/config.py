@@ -1,0 +1,26 @@
+import os
+
+from dotenv import load_dotenv
+
+load_dotenv()
+
+BAR_API_KEY = os.getenv("BAR_API_KEY")
+if not BAR_API_KEY:
+    raise RuntimeError("BAR_API_KEY não definida no ambiente")
+
+MP_ACCESS_TOKEN = os.getenv("MP_ACCESS_TOKEN")
+MP_WEBHOOK_SECRET = os.getenv("MP_WEBHOOK_SECRET")
+MP_MODO_TESTE = os.getenv("MP_MODO_TESTE") == "1"
+MP_EMAIL_PAGADOR = os.getenv(
+    "MP_EMAIL_PAGADOR",
+    "test@testuser.com",
+)
+
+DB_USER = os.getenv("DB_USER")
+DB_PASSWORD = os.getenv("DB_PASSWORD")
+DB_HOST = os.getenv("DB_HOST")
+DB_PORT = os.getenv("DB_PORT")
+DB_NAME = os.getenv("DB_NAME")
+
+FRONTEND_URL = os.environ["FRONTEND_URL"]
+PRODUCAO = os.getenv("APP_ENV") == "production"

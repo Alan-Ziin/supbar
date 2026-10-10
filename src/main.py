@@ -1,42 +1,41 @@
-import secrets
-import uuid
-import os
 import hashlib
 import hmac
+import secrets
+import uuid
 
-from decimal import Decimal
-from dotenv import load_dotenv
 from datetime import datetime, timezone
-
-from fastapi import FastAPI, HTTPException, Depends, Request
-from fastapi.security import APIKeyHeader
-from fastapi.middleware.cors import CORSMiddleware
-import requests
-
-from pydantic import BaseModel
-from sqlalchemy.orm import sessionmaker, selectinload
-from sqlalchemy.engine import URL
-from sqlalchemy import create_engine, text
 from decimal import Decimal
 
+import requests
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.security import APIKeyHeader
+from pydantic import BaseModel
 from slowapi import Limiter, _rate_limit_exceeded_handler
-from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
-
+from slowapi.util import get_remote_address
+from sqlalchemy.orm import selectinload
 from starlette.concurrency import run_in_threadpool
 
-from models.models import Base, Client, Cardapio, NovoItem, ListaPedido, Pedido, ItemPedido
-
-load_dotenv()  # lê o arquivo .env e carrega as variáveis
-
-MP_WEBHOOK_SECRET = os.getenv("MP_WEBHOOK_SECRET")
-BAR_API_KEY = os.getenv("BAR_API_KEY")
-if not BAR_API_KEY:
-    raise RuntimeError("BAR_API_KEY não definida no .env")
-
-MP_ACCESS_TOKEN = os.getenv("MP_ACCESS_TOKEN")
-MP_MODO_TESTE = os.getenv("MP_MODO_TESTE") == "1"
-MP_EMAIL_PAGADOR = os.getenv("MP_EMAIL_PAGADOR", "test@testuser.com")
+from models.models import (
+    Cardapio,
+    Client,
+    ItemPedido,
+    ListaPedido,
+    NovoItem,
+    Pedido,
+)
+from src.config import (
+    BAR_API_KEY,
+    FRONTEND_URL,
+    MP_ACCESS_TOKEN,
+    MP_EMAIL_PAGADOR,
+    MP_MODO_TESTE,
+    MP_WEBHOOK_SECRET,
+    PRODUCAO,
+)
+from src.database import Session, inicializar_banco
+inicializar_banco()
 
 cabecalho_chave = APIKeyHeader(name="X-API-Key")
 
@@ -44,35 +43,10 @@ def exigir_chave_bar(chave: str = Depends(cabecalho_chave)):
     if not secrets.compare_digest(chave.encode(), BAR_API_KEY.encode()):
         raise HTTPException(status_code=401, detail="Chave inválida")
 
-DB_USER = os.getenv("DB_USER")
-DB_PASSWORD = os.getenv("DB_PASSWORD")
-DB_HOST = os.getenv("DB_HOST")
-DB_PORT = os.getenv("DB_PORT")
-DB_NAME = os.getenv("DB_NAME")
-
-url_banco = URL.create(
-    "postgresql+psycopg2",
-    username=DB_USER,
-    password=DB_PASSWORD,
-    host=DB_HOST,
-    port=int(DB_PORT),
-    database=DB_NAME,
-    query={"client_encoding": "utf8"},
-)
-engine = create_engine(url_banco, connect_args={"options": "-c timezone=utc"})
-
-Base.metadata.create_all(engine)
-# create_all não adiciona colunas em tabelas existentes. Preserva os dados antigos.
-with engine.begin() as conexao:
-    conexao.execute(text("ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS chave_idempotencia_pix VARCHAR(50)"))
-Session = sessionmaker(engine)
-
-producao = os.getenv("APP_ENV") == "production"
-
 app = FastAPI(
-    docs_url=None if producao else "/docs",
-    redoc_url=None if producao else "/redoc",
-    openapi_url=None if producao else "/openapi.json",
+    docs_url=None if PRODUCAO else "/docs",
+    redoc_url=None if PRODUCAO else "/redoc",
+    openapi_url=None if PRODUCAO else "/openapi.json",
 )
 
 limiter = Limiter(key_func=get_remote_address)
@@ -81,7 +55,7 @@ app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[os.environ["FRONTEND_URL"]],
+    allow_origins=[FRONTEND_URL],
     allow_credentials=False,
     allow_methods=["GET", "POST"],
     allow_headers=["Content-Type", "X-API-Key"],

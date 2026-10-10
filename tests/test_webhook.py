@@ -188,6 +188,19 @@ class WebhookTests(unittest.TestCase):
         self.assertNotIn(headers['x-signature'], output)
         self.assertNotIn(headers['x-signature'].split('v1=')[1], output)
 
+    def test_controlled_diagnostic_authenticates_without_gateway_or_payment_changes(self):
+        from scripts.diagnosticar_webhook import montar_requisicao
+        original = self.state()
+        request_id, request = montar_requisicao('local-test-secret')
+        self.assertIn(request_id, dict(request.header_items()).values())
+        with patch.object(self.main, 'consultar_order') as gateway:
+            result = self.client.post('/webhooks/mercadopago?data.id=DIAGNOSTICO',
+                                      headers=dict(request.header_items()), content=request.data)
+            self.assertEqual(result.status_code, 200)
+            self.assertEqual(result.json(), {'received': True, 'ignored': True})
+            gateway.assert_not_called()
+        self.assertEqual(self.state(), original)
+
     def test_diagnostic_variant_cannot_authorize_unsigned_request_id(self):
         manifest = f'id:{self.order_id};ts:1700000000;'
         signature = hmac.new(b'local-test-secret', manifest.encode(), hashlib.sha256).hexdigest()

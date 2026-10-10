@@ -34,6 +34,20 @@
 
 ## Testes locais
 
+Para investigar HMAC divergente no Render, execute no seu terminal:
+
+```bash
+python scripts/diagnosticar_webhook.py
+```
+
+Cole a assinatura secreta no prompt oculto (não em comandos, arquivos ou chat).
+O script usa somente bibliotecas padrão do Python e envia um evento diagnóstico
+assinado que a API ignora após autenticar. Não cria cobranças nem altera pedidos.
+HTTP 200 confirma que a chave digitada e o formato são aceitos pelo serviço.
+Em HTTP 401, compare o ID enviado com `x-request-id` dos logs: IDs diferentes
+indicam alteração por um intermediário; IDs iguais exigem conferir a chave ativa
+no backend. O script não testa uma notificação verdadeira do Mercado Pago.
+
 ```bash
 venv/bin/pip install -r requirements-dev.txt
 venv/bin/python -m unittest discover -s tests -v

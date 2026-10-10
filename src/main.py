@@ -433,6 +433,14 @@ async def receber_webhook(request: Request):
     recebido = partes.get("v1")
 
     if not all((requisicao_id, data_id, ts, recebido)):
+        print(
+                "Webhook: campos presentes",
+                {
+                    "request_id": bool(requisicao_id),
+                    "data_id": bool(data_id),
+                    "ts": bool(ts),
+                    "v1": bool(recebido),
+                })
         raise HTTPException(
             status_code=401,
             detail="Assinatura ausente ou incompleta",
@@ -444,6 +452,7 @@ async def receber_webhook(request: Request):
         or len(recebido) != 64
         or any(c not in "0123456789abcdefABCDEF" for c in recebido)
     ):
+        print("Webhook: formato de assinatura inválido")
         raise HTTPException(
             status_code=401,
             detail="Formato de assinatura inválido",
@@ -462,6 +471,7 @@ async def receber_webhook(request: Request):
     ).hexdigest()
 
     if not hmac.compare_digest(esperado, recebido.lower()):
+        print("Webhook: assinatura não confere")
         raise HTTPException(
             status_code=401,
             detail="Assinatura inválida",

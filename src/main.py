@@ -6,9 +6,9 @@ from decimal import Decimal
 from dotenv import load_dotenv
 from datetime import datetime, timezone
 
-from fastapi import FastAPI, HTTPException, Depends, Request
+from fastapi import FastAPI, HTTPException, Depends, Request, requests
 from fastapi.security import APIKeyHeader
-import requests
+from fastapi.middleware.cors import CORSMiddleware
 
 from pydantic import BaseModel
 from sqlalchemy.orm import sessionmaker, selectinload
@@ -65,6 +65,14 @@ app = FastAPI()
 limiter = Limiter(key_func=get_remote_address)
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[os.environ["FRONTEND_URL"]],
+    allow_credentials=False,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type", "X-API-Key"],
+)
 
 @app.post("/clientes")
 @limiter.limit("20/minute")

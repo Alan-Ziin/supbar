@@ -40,15 +40,6 @@ function PagarComPix({ pedidoId }) {
     }
   }
 
-  // enquanto o Pix está na tela, pergunta ao servidor se já foi pago
-  useEffect(() => {
-    if (!pix) return
-    const timer = setInterval(() => {
-      fetch(`${API_URL}/pedido/${pedidoId}/confirmar-pagamento`, opcoes()).catch(() => {})
-    }, 4000)
-    return () => clearInterval(timer)
-  }, [pix, pedidoId])
-
   async function copiar() {
     try {
       await navigator.clipboard.writeText(pix.qr_code)

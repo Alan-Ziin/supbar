@@ -14,7 +14,8 @@ from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
 from sqlalchemy.orm import selectinload
 from starlette.concurrency import run_in_threadpool
-from src.seguranca import exigir_chave_bar
+
+from src.routers.bar import router as bar_router
 
 from models.models import (
     Cardapio,
@@ -25,7 +26,6 @@ from models.models import (
     Pedido,
 )
 from src.config import (
-    BAR_API_KEY,
     FRONTEND_URL,
     MP_ACCESS_TOKEN,
     MP_EMAIL_PAGADOR,
@@ -53,6 +53,7 @@ app.add_middleware(
     allow_methods=["GET", "POST"],
     allow_headers=["Content-Type", "X-API-Key"],
 )
+app.include_router(bar_router)
 
 @app.post("/clientes")
 @limiter.limit("20/minute")
@@ -76,20 +77,6 @@ def consultar_uuid(uuid_client):
             return {"client.uuid": uuid_client}
         else:
             raise HTTPException(status_code=404, detail="UUID não encontrado")
-
-@app.post("/cardapio", dependencies=[Depends(exigir_chave_bar)])
-def criar_item(item: NovoItem):
-    novo_item = Cardapio(
-                        nome=item.nome,
-                        preco=item.preco,
-                        tipo=item.tipo,
-                        disponivel=item.disponivel
-                        )
-
-    with Session() as session:
-        session.add(novo_item)
-        session.commit()
-        return {"id": novo_item.id}
 
 @app.post("/pedido")
 @limiter.limit("20/minute")
@@ -132,20 +119,7 @@ def criar_pedido(pedido: ListaPedido, request: Request):
         session.commit()
         return {"pedido_id": novo_pedido.id, "total": str(total)}
         
-@app.get("/pedidos", dependencies=[Depends(exigir_chave_bar)])
-def consultarPedidos():
-    with Session() as session:
-        procurarPedidosPagos = session.query(Pedido).filter_by(status_pagamento="pago").order_by(Pedido.pago_em).options(
-            selectinload(Pedido.itens).selectinload(ItemPedido.produto)).all()
-        
-        resultado = []
-        for p in procurarPedidosPagos:
-            itens = []
-            for linha in p.itens:
-                itens.append({"nome": linha.produto.nome,"quantidade": linha.quantidade})
-            resultado.append({"id": p.id,"pago_em": p.pago_em ,"itens": itens})
 
-        return resultado
     
 @app.get("/cardapio")
 def consultarCardapio():
@@ -193,42 +167,8 @@ def existe_pedidos(uuid_client: str):
             resultados.append({"id": p.id, "status": p.status, "status_pagamento": p.status_pagamento, "total": p.total, "itens": itens, "codigo_retirada": codigo})
         return resultados
 
-@app.get("/retirada/{codigo}", dependencies=[Depends(exigir_chave_bar)])
-def scanear_codigo(codigo: str):
-    with Session() as session:
-        pedido = session.query(Pedido).filter_by(codigo_retirada=codigo).options(
-            selectinload(Pedido.itens).selectinload(ItemPedido.produto)).first()
-        if not pedido:
-            raise HTTPException(status_code=404, detail="Falha de autenticação. Não é um QRCODE válido.")
-        if pedido.status == "retirado":
-            raise HTTPException(status_code=409, detail="O pedido já foi retirado")
-        itens = []
-        for i in pedido.itens:
-            itens.append({"nome": i.produto.nome, "quantidade": i.quantidade})
-        return {"id": pedido.id, "status": pedido.status, "itens": itens}
-
-@app.post("/retirada/{codigo}", dependencies=[Depends(exigir_chave_bar)])
-def confirmar_retirada(codigo: str):
-    with Session() as session:
-        pedido = session.query(Pedido).filter_by(codigo_retirada=codigo).with_for_update().first()
-        if not pedido:
-            raise HTTPException(status_code=404, detail="Falha de autenticação. Não é um QRCODE válido.")
-        if pedido.status == "retirado":
-            raise HTTPException(status_code=409, detail="O pedido já foi retirado")
-
-        pedido.status = "retirado"
-        pedido.retirado_em = datetime.now(timezone.utc)
-        session.commit()
-
-        return {"id":pedido.id,"status": pedido.status}
-    
-@app.get("/bar/verificar", dependencies=[Depends(exigir_chave_bar)])
-def verificar_chave():
-    return {"ok": True}
-
 class ChavePixInconsistente(Exception):
     pass
-
 
 def criar_order_pix(pedido_id: int, total: Decimal, chave_idempotencia: str) -> dict:
     valor = f"{total:.2f}"

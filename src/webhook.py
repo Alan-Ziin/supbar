@@ -35,10 +35,18 @@ def validar_assinatura(assinatura, request_id, order_id, segredo):
         logger.warning("Webhook rejeitado: motivo=assinatura_malformada")
         raise HTTPException(status_code=401, detail="Notificação inválida")
 
-    # Mesmo manifesto do SDK oficial: preserva as maiúsculas/minúsculas de data.id.
-    manifesto = f"id:{order_id};request-id:{request_id.strip()};ts:{timestamps[0]};"
-    calculada = hmac.new(segredo.encode(), manifesto.encode(), hashlib.sha256).hexdigest()
-    if not any(hmac.compare_digest(calculada, valor) for valor in validas):
-        # Apenas um identificador público para correlacionar a entrega no painel.
-        logger.warning("Webhook rejeitado: motivo=HMAC_divergente request_id=%r", request_id[:128])
-        raise HTTPException(status_code=401, detail="Assinatura inválida")
+    # Mantém o formato do SDK e aceita a normalização do ID para minúsculas.
+    # Ambos exigem HMAC válido com o segredo; o recurso consultado mantém o ID original.
+    ids_assinados = [("original", order_id)]
+    if order_id.lower() != order_id:
+        ids_assinados.append(("minusculas", order_id.lower()))
+    for formato, id_assinado in ids_assinados:
+        manifesto = f"id:{id_assinado};request-id:{request_id.strip()};ts:{timestamps[0]};"
+        calculada = hmac.new(segredo.encode(), manifesto.encode(), hashlib.sha256).hexdigest()
+        if any(hmac.compare_digest(calculada, valor) for valor in validas):
+            return formato
+
+    # Identificador público e formatos tentados; nenhum segredo ou hash recebido.
+    logger.warning("Webhook rejeitado: motivo=HMAC_divergente request_id=%r formatos_id=%s",
+                   request_id[:128], ",".join(formato for formato, _ in ids_assinados))
+    raise HTTPException(status_code=401, detail="Assinatura inválida")

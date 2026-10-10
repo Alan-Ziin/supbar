@@ -473,7 +473,7 @@ def receber_webhook(request: Request, notificacao: dict = Body(...)):
     if len(ids) != 1 or len(assinaturas) != 1 or len(request_ids) != 1:
         raise HTTPException(status_code=401, detail="Notificação ausente ou ambígua")
     order_id = ids[0]
-    validar_assinatura(assinaturas[0], request_ids[0], order_id, MP_WEBHOOK_SECRET)
+    formato_id = validar_assinatura(assinaturas[0], request_ids[0], order_id, MP_WEBHOOK_SECRET)
     tipo = notificacao.get("type")
     if tipo != "order":
         return {"received": True, "ignored": True}
@@ -501,5 +501,5 @@ def receber_webhook(request: Request, notificacao: dict = Body(...)):
             return {"received": True, "ignored": True}
         alterado = marcar_pago(pedido, dados)
         session.commit()
-        print(f"Webhook verificado: pedido={pedido.id} pago={pedido.status_pagamento == 'pago'} alterado={alterado}")
+        print(f"Webhook verificado: pedido={pedido.id} pago={pedido.status_pagamento == 'pago'} alterado={alterado} formato_id={formato_id}")
     return {"received": True}

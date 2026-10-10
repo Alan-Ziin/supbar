@@ -62,8 +62,11 @@ Valide o meio de pagamento disponível no sandbox antes de usar dinheiro real.
 - Segredo ausente retorna 503; assinatura inválida, 401; falha no Mercado Pago,
   502. Notificação anterior à gravação da ordem retorna 503 para permitir reentrega.
 
-O manifesto HMAC é `id:<data.id>;request-id:<x-request-id>;ts:<ts>;`, preservando
-maiúsculas/minúsculas conforme o [validador do SDK oficial](https://github.com/mercadopago/sdk-nodejs/blob/59a1f91e7c072cbda4e394267b24e7383ea3b1f3/src/utils/webhook/index.ts).
+O manifesto HMAC é `id:<data.id>;request-id:<x-request-id>;ts:<ts>;`. Confere o
+ID original, conforme o [validador do SDK oficial](https://github.com/mercadopago/sdk-nodejs/blob/59a1f91e7c072cbda4e394267b24e7383ea3b1f3/src/utils/webhook/index.ts),
+e também o ID normalizado para minúsculas. Os dois formatos exigem uma assinatura
+válida com o segredo configurado. O ID da consulta autenticada permanece original.
+O log de aprovação informa `formato_id=original` ou `formato_id=minusculas`.
 A query e os headers devem conter um único ID e uma única assinatura.
 O ID do corpo deve coincidir com o ID assinado. Os logs não exibem tokens,
 assinaturas recebidas ou chave secreta.

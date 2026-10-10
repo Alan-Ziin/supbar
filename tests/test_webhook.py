@@ -118,13 +118,21 @@ class WebhookTests(unittest.TestCase):
             read.assert_not_called()
 
     def test_signature_preserves_order_id_case_and_accepts_header_whitespace(self):
-        with patch.object(self.main.requests, "get", return_value=self.response()) as read:
-            self.assertEqual(self.notify(headers=self.headers(order_id=self.order_id.lower())).status_code, 401)
-            read.assert_not_called()
+        with patch.object(self.main.requests, "get", return_value=self.response()):
             signature = self.headers()["x-signature"].split("v1=")[1]
             headers = {"x-signature": f" V1 = {signature} , ts = 1700000000 ", "x-request-id": " req-test "}
             self.assertEqual(self.notify(headers=headers).status_code, 200)
         self.assertEqual(self.state()[0], "pago")
+
+    def test_lowercase_signature_still_consults_original_order_id(self):
+        headers = self.headers(order_id=self.order_id.lower())
+        with patch.object(self.main.requests, "get", return_value=self.response()) as read:
+            self.assertEqual(self.notify(headers=headers).status_code, 200)
+            self.assertEqual(read.call_args.args[0], "https://api.mercadopago.com/v1/orders/" + self.order_id)
+        self.assertEqual(self.state()[0], "pago")
+        with patch.object(self.main.requests, "get") as read:
+            self.assertEqual(self.notify(headers=self.headers(order_id=self.order_id.lower(), secret="wrong")).status_code, 401)
+            read.assert_not_called()
 
     def test_body_cannot_replace_signed_resource_or_order_type(self):
         with patch.object(self.main.requests, "get") as read:

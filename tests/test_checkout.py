@@ -255,6 +255,21 @@ class CheckoutTests(unittest.TestCase):
         self.assertEqual(str(uuid.UUID(stored["code"])), stored["code"])
         self.assertIsNotNone(stored["paid_at"])
 
+    def test_lowercase_signature_requires_matching_body_and_checks_original_resource(self):
+        self.started()
+        manifest = f"id:{self.order_id.lower()};request-id:req-checkout;ts:1700000000;"
+        digest = hmac.new(b"checkout-local-secret", manifest.encode(), hashlib.sha256).hexdigest()
+        headers = {"x-request-id": "req-checkout", "x-signature": f"ts=1700000000,v1={digest}"}
+        with patch.object(self.main.requests, "get") as read:
+            self.assertEqual(self.notify(headers=headers, json={"type": "order",
+                "data": {"id": self.order_id.lower()}}).status_code, 400)
+            read.assert_not_called()
+        self.assertIsNone(self.state()["code"])
+        with patch.object(self.main.requests, "get", return_value=self.response(self.paid())) as read:
+            self.assertEqual(self.notify(headers=headers).status_code, 200)
+            self.assertEqual(read.call_args.args[0], "https://api.mercadopago.com/v1/orders/" + self.order_id)
+        self.assertEqual(self.state()["status"], "pago")
+
     def test_forged_signature_or_changed_body_id_never_calls_gateway(self):
         self.started()
         with patch.object(self.main.requests, "get") as read:

@@ -210,6 +210,27 @@ class WebhookTests(unittest.TestCase):
             gateway.assert_not_called()
         self.assertIn('sem_request_id_confere=True', '\n'.join(logs.output))
 
+    def test_reference_signature_is_diagnostic_only(self):
+        reference = str(self.pedido_id)
+        manifest = f'id:{reference};request-id:req-test;ts:1700000000;'
+        signature = hmac.new(b'local-test-secret', manifest.encode(), hashlib.sha256).hexdigest()
+        with self.assertLogs('src.webhook', level='WARNING') as logs, patch.object(self.main, 'consultar_order') as gateway:
+            result = self.notify(query={'data.id': self.order_id, 'data.external_reference': reference},
+                headers={'x-request-id': 'req-test', 'x-signature': f'ts=1700000000,v1={signature}'})
+            self.assertEqual(result.status_code, 401)
+            gateway.assert_not_called()
+        self.assertIn('referencia_confere=True', '\n'.join(logs.output))
+
+    def test_automatic_notification_origin_is_logged_without_payload_dump(self):
+        body = {'application_id': '697434144150437', 'live_mode': False,
+                'type': 'order', 'data': {'id': self.order_id, 'private_field': 'never-log-this'}}
+        with self.assertLogs('src.main', level='WARNING') as logs:
+            self.assertEqual(self.notify(headers=self.headers(secret='wrong'), body=body).status_code, 401)
+        output = '\n'.join(logs.output)
+        self.assertIn('application_id=697434144150437 live_mode=False id_corpo_igual=True', output)
+        self.assertIn('request_id_headers=1 signature_headers=1', output)
+        self.assertNotIn('never-log-this', output)
+
     def test_new_pix_persists_order_and_accepts_processed_gateway_response(self):
         with self.main.Session() as session:
             session.get(self.main.Pedido, self.pedido_id).id_pagamento_externo = None

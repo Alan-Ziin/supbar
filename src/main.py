@@ -1,6 +1,7 @@
 import secrets
 import uuid
 import os
+import logging
 
 from decimal import Decimal
 from dotenv import load_dotenv
@@ -381,8 +382,26 @@ def receber_webhook(request: Request, notificacao: dict = Body(...)):
     if len(ids) != 1:
         raise HTTPException(status_code=401, detail="Identificador da notificação ausente ou ambíguo")
     order_id = ids[0]
-    validar_assinatura(request.headers.get("x-signature"),
-                      request.headers.get("x-request-id"), order_id, MP_WEBHOOK_SECRET)
+    try:
+        validar_assinatura(request.headers.get("x-signature"),
+                          request.headers.get("x-request-id"), order_id, MP_WEBHOOK_SECRET,
+                          referencia=request.query_params.get("data.external_reference"))
+    except HTTPException as error:
+        if error.status_code == 401:
+            # Somente metadados não secretos; nunca registrar o corpo ou os headers completos.
+            application_id = str(notificacao.get("application_id", ""))
+            if not application_id.isascii() or not application_id.isdigit() or len(application_id) > 20:
+                application_id = "ausente-ou-invalido"
+            corpo = notificacao.get("data")
+            id_corpo_igual = isinstance(corpo, dict) and str(corpo.get("id", "")) == order_id
+            live_mode = notificacao.get("live_mode")
+            if not isinstance(live_mode, bool):
+                live_mode = None
+            logging.getLogger(__name__).warning(
+                "Webhook origem: application_id=%s live_mode=%s id_corpo_igual=%s request_id_headers=%s signature_headers=%s",
+                application_id, live_mode, id_corpo_igual,
+                len(request.headers.getlist("x-request-id")), len(request.headers.getlist("x-signature")))
+        raise
     if notificacao.get("type") != "order":
         return {"received": True, "ignored": True}
     dados_evento = notificacao.get("data")

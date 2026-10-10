@@ -10,7 +10,7 @@ ORDER_ID = re.compile(r"^[A-Za-z0-9_-]{1,100}$")
 logger = logging.getLogger(__name__)
 
 
-def validar_assinatura(assinatura, requisicao_id, order_id, segredo):
+def validar_assinatura(assinatura, requisicao_id, order_id, segredo, *, referencia=None):
     if not segredo:
         logger.warning("Webhook rejeitado: MP_WEBHOOK_SECRET ausente")
         raise HTTPException(status_code=503, detail="Webhook não configurado")
@@ -48,4 +48,13 @@ def validar_assinatura(assinatura, requisicao_id, order_id, segredo):
         logger.warning("Webhook diagnóstico: x-request-id=%r segredo_com_espacos=%s sem_request_id_confere=%s",
                        requisicao_id[:128], segredo != segredo.strip(),
                        any(hmac.compare_digest(calculada_sem_request_id, valor) for valor in validas))
+        sem_id = f"request-id:{requisicao_id.strip()};ts:{timestamps[0]};"
+        hash_sem_id = hmac.new(segredo.encode(), sem_id.encode(), hashlib.sha256).hexdigest()
+        referencia_confere = False
+        if isinstance(referencia, str) and re.fullmatch(r"[0-9]{1,10}", referencia):
+            com_referencia = f"id:{referencia};request-id:{requisicao_id.strip()};ts:{timestamps[0]};"
+            hash_referencia = hmac.new(segredo.encode(), com_referencia.encode(), hashlib.sha256).hexdigest()
+            referencia_confere = any(hmac.compare_digest(hash_referencia, valor) for valor in validas)
+        logger.warning("Webhook formato: referencia_confere=%s sem_id_confere=%s",
+                       referencia_confere, any(hmac.compare_digest(hash_sem_id, valor) for valor in validas))
         raise HTTPException(status_code=401, detail="Assinatura inválida")

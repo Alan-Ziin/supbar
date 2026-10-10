@@ -13,7 +13,7 @@ import requests
 from pydantic import BaseModel
 from sqlalchemy.orm import sessionmaker, selectinload
 from sqlalchemy.engine import URL
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from decimal import Decimal
 
 from slowapi import Limiter, _rate_limit_exceeded_handler
@@ -56,6 +56,9 @@ url_banco = URL.create(
 engine = create_engine(url_banco, connect_args={"options": "-c timezone=utc"})
 
 Base.metadata.create_all(engine)
+# create_all não adiciona colunas em tabelas existentes. Preserva os dados antigos.
+with engine.begin() as conexao:
+    conexao.execute(text("ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS chave_idempotencia_pix VARCHAR(50)"))
 Session = sessionmaker(engine)
 app = FastAPI()
 
@@ -235,7 +238,11 @@ def confirmar_retirada(codigo: str):
 def verificar_chave():
     return {"ok": True}
 
-def criar_order_pix(pedido_id: int, total: Decimal) -> dict:
+class ChavePixInconsistente(Exception):
+    pass
+
+
+def criar_order_pix(pedido_id: int, total: Decimal, chave_idempotencia: str) -> dict:
     valor = f"{total:.2f}"
     corpo = {
         "type": "online",
@@ -254,18 +261,29 @@ def criar_order_pix(pedido_id: int, total: Decimal) -> dict:
     if MP_MODO_TESTE:
         corpo["payer"]["first_name"] = "APRO"
 
-    resposta = requests.post(
-        "https://api.mercadopago.com/v1/orders",
-        json=corpo,
-        headers={
-            "Authorization": f"Bearer {MP_ACCESS_TOKEN}",
-            "X-Idempotency-Key": f"pedido-{pedido_id}",
-        },
-        timeout=15,
-    )
+    try:
+        resposta = requests.post(
+            "https://api.mercadopago.com/v1/orders",
+            json=corpo,
+            headers={
+                "Authorization": f"Bearer {MP_ACCESS_TOKEN}",
+                "X-Idempotency-Key": chave_idempotencia,
+            },
+            timeout=15,
+        )
+    except requests.RequestException:
+        raise HTTPException(status_code=502, detail="Não foi possível gerar o Pix agora.")
     if resposta.status_code not in (200, 201):
-        # TODO(seguranca): esse corpo é só pro log do servidor, nunca volta pro cliente
-        print("Erro Mercado Pago:", resposta.status_code, resposta.text)
+        if resposta.status_code == 409:
+            try:
+                erro = resposta.json()
+            except ValueError:
+                erro = {}
+            erros = erro.get("errors", []) if isinstance(erro, dict) else []
+            if isinstance(erros, list) and any(isinstance(item, dict) and
+                    item.get("code") == "order_inconsistent_state" for item in erros):
+                raise ChavePixInconsistente
+        print("Erro Mercado Pago:", resposta.status_code)
         raise HTTPException(status_code=502, detail="Não foi possível gerar o Pix agora.")
     return resposta.json()
 
@@ -279,7 +297,7 @@ def gerar_pix(pedido_id: int, corpo: PagarPix, request: Request):
         cliente = session.query(Client).filter_by(uuid=corpo.uuid_client).first()
         pedido = None
         if cliente:
-            pedido = session.query(Pedido).filter_by(id=pedido_id, client_id=cliente.id).first()
+            pedido = session.query(Pedido).filter_by(id=pedido_id, client_id=cliente.id).with_for_update().first()
         if not pedido:
             raise HTTPException(status_code=404, detail="Pedido não encontrado")
 
@@ -288,14 +306,33 @@ def gerar_pix(pedido_id: int, corpo: PagarPix, request: Request):
         if pedido.total is None:
             raise HTTPException(status_code=422, detail="O pedido não tem valor total.")
 
-        id_pedido = pedido.id
-        total = pedido.total
+        chave_antiga = f"pedido-{pedido.id}"
+        if not pedido.id_pagamento_externo and not pedido.chave_idempotencia_pix:
+            # Pedidos anteriores à migração mantêm a chave usada originalmente.
+            pedido.chave_idempotencia_pix = chave_antiga
+            session.commit()
+            session.refresh(pedido, with_for_update=True)
 
-    dados = criar_order_pix(id_pedido, total)
-
-    with Session() as session:
-        pedido = session.get(Pedido, id_pedido)
-        pedido.id_pagamento_externo = dados["id"]
+        for tentativa in range(2):
+            if pedido.status_pagamento == "pago":
+                raise HTTPException(status_code=409, detail="O pedido já foi pago.")
+            if pedido.id_pagamento_externo:
+                dados = consultar_order(pedido.id_pagamento_externo)
+                break
+            try:
+                dados = criar_order_pix(pedido.id, pedido.total, pedido.chave_idempotencia_pix)
+            except ChavePixInconsistente:
+                # Troca a chave antiga somente quando o MP pede explicitamente.
+                if tentativa != 0 or pedido.chave_idempotencia_pix != chave_antiga:
+                    print("Erro Mercado Pago: 409 order_inconsistent_state")
+                    raise HTTPException(status_code=502, detail="Não foi possível gerar o Pix agora.")
+                pedido.chave_idempotencia_pix = str(uuid.uuid4())
+                # Salva ANTES da chamada externa, inclusive se ela der timeout.
+                session.commit()
+                session.refresh(pedido, with_for_update=True)
+                continue
+            pedido.id_pagamento_externo = dados["id"]
+            break
         session.commit()
 
     pagamento = dados["transactions"]["payments"][0]

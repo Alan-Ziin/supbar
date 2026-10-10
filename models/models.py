@@ -2,6 +2,7 @@ from sqlalchemy import Column, Integer, String, ForeignKey, DateTime, Numeric, B
 from sqlalchemy.orm import declarative_base, relationship
 from pydantic import BaseModel, Field
 from decimal import Decimal
+import uuid
 
 Base = declarative_base()
 
@@ -20,6 +21,7 @@ class Pedido(Base):
     created_at = Column(DateTime(timezone=True))
     status_pagamento = Column(String(20))
     id_pagamento_externo = Column(String(50))
+    chave_idempotencia_pix = Column(String(50), default=lambda: str(uuid.uuid4()))
     pago_em = Column(DateTime(timezone=True))
     itens = relationship("ItemPedido") # dado um pedido, entrega a lista de linhas de item_pedido dele.
     codigo_retirada = Column(String(36), unique=True)

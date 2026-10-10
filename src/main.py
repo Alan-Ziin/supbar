@@ -66,7 +66,14 @@ Base.metadata.create_all(engine)
 with engine.begin() as conexao:
     conexao.execute(text("ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS chave_idempotencia_pix VARCHAR(50)"))
 Session = sessionmaker(engine)
-app = FastAPI()
+
+producao = os.getenv("APP_ENV") == "production"
+
+app = FastAPI(
+    docs_url=None if producao else "/docs",
+    redoc_url=None if producao else "/redoc",
+    openapi_url=None if producao else "/openapi.json",
+)
 
 limiter = Limiter(key_func=get_remote_address)
 app.state.limiter = limiter

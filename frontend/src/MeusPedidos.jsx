@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
+import { API_URL } from './api'
 
 function textoSituacao(pedido) {
   if (pedido.status === 'retirado') return 'Retirado'
@@ -25,7 +26,7 @@ function PagarComPix({ pedidoId }) {
     setCarregando(true)
     setErro('')
     try {
-      const resposta = await fetch(`/api/pedido/${pedidoId}/pix`, opcoes())
+      const resposta = await fetch(`${API_URL}/pedido/${pedidoId}/pix`, opcoes())
       const dados = await resposta.json()
       if (resposta.ok) {
         setPix(dados)
@@ -43,7 +44,7 @@ function PagarComPix({ pedidoId }) {
   useEffect(() => {
     if (!pix) return
     const timer = setInterval(() => {
-      fetch(`/api/pedido/${pedidoId}/confirmar-pagamento`, opcoes()).catch(() => {})
+      fetch(`${API_URL}/pedido/${pedidoId}/confirmar-pagamento`, opcoes()).catch(() => {})
     }, 4000)
     return () => clearInterval(timer)
   }, [pix, pedidoId])
@@ -94,7 +95,7 @@ function MeusPedidos() {
       const uuid = localStorage.getItem('uuid_cliente')
       if (!uuid) return
 
-      fetch(`/api/clientes/${uuid}/pedidos`)
+      fetch(`${API_URL}/clientes/${uuid}/pedidos`)
         .then((resposta) => (resposta.ok ? resposta.json() : null))
         .then((dados) => {
           if (dados) setPedidos(dados)

@@ -13,7 +13,7 @@ function App() {
     const uuidSalvo = localStorage.getItem('uuid_cliente')
     if (uuidSalvo) return
 
-    fetch('/api/clientes', { method: 'POST' })
+    fetch(`${API_URL}/clientes`, { method: 'POST' })
       .then((resposta) => resposta.json())
       .then((dados) => localStorage.setItem('uuid_cliente', dados.uuid))
   }, [])
@@ -60,7 +60,7 @@ function App() {
     setEnviando(true)
     setMensagem('')
     try {
-      const resposta = await fetch('/api/pedido', {
+      const resposta = await fetch(`${API_URL}/pedido`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ uuid_client: uuid, itens: itensPedido }),

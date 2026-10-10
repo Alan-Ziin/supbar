@@ -22,8 +22,6 @@ class Pedido(Base):
     status_pagamento = Column(String(20))
     id_pagamento_externo = Column(String(50))
     chave_idempotencia_pix = Column(String(50), default=lambda: str(uuid.uuid4()))
-    referencia_checkout = Column(String(36), unique=True, index=True, default=lambda: str(uuid.uuid4()))
-    checkout_iniciado = Column(Boolean, default=False)
     pago_em = Column(DateTime(timezone=True))
     itens = relationship("ItemPedido") # dado um pedido, entrega a lista de linhas de item_pedido dele.
     codigo_retirada = Column(String(36), unique=True)

@@ -2,6 +2,7 @@ import secrets
 import uuid
 import os
 import logging
+import re
 
 from decimal import Decimal
 from dotenv import load_dotenv
@@ -345,25 +346,27 @@ def consultar_order(order_id: str) -> dict:
 
 
 def registrar_erro_mp(resposta, operacao):
-    # Somente códigos conhecidos: nunca registrar mensagens, corpo ou credenciais.
-    conhecidos = {
-        "unauthorized", "forbidden", "invalid_access_token", "invalid_token",
-        "invalid_credentials", "invalid_request", "bad_request", "validation_error",
-        "empty_required_header", "invalid_header", "invalid_idempotency_key",
-        "idempotency_key_already_used", "idempotency_validation_error",
-        "invalid_payer_email", "invalid_amount", "not_found", "order_not_found",
-        "too_many_requests", "rate_limit_exceeded", "internal_error", "internal_server_error",
-    }
+    # Códigos curtos de erro, sem mensagens, corpo, URLs ou valores de credenciais.
+    protegidos = {valor for valor in (MP_ACCESS_TOKEN, MP_WEBHOOK_SECRET, BAR_API_KEY,
+                  os.getenv("DB_PASSWORD")) if valor}
     codigos = []
     try:
         dados = resposta.json()
-        if isinstance(dados, dict):
-            candidatos = [dados.get("error"), dados.get("code")]
+        objetos = [dados] if isinstance(dados, dict) else dados if isinstance(dados, list) else []
+        candidatos = []
+        for objeto in objetos:
+            if not isinstance(objeto, dict):
+                continue
+            candidatos.extend(objeto.get(nome) for nome in ("error", "code", "error_code"))
             for nome in ("errors", "cause"):
-                lista = dados.get(nome, [])
+                lista = objeto.get(nome, [])
                 if isinstance(lista, list):
-                    candidatos.extend(item.get("code") for item in lista if isinstance(item, dict))
-            codigos = sorted({codigo for codigo in candidatos if isinstance(codigo, str) and codigo in conhecidos})
+                    for item in lista:
+                        if isinstance(item, dict):
+                            candidatos.extend(item.get(campo) for campo in ("code", "error_code"))
+        codigos = sorted({codigo for codigo in candidatos if isinstance(codigo, str)
+                          and codigo not in protegidos
+                          and re.fullmatch(r"[a-z][a-z0-9_]{0,47}", codigo)})[:5]
     except ValueError:
         pass
     logging.getLogger(__name__).warning("Mercado Pago: operacao=%s status_http=%s codigos=%s",

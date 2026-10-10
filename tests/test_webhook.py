@@ -227,6 +227,23 @@ class WebhookTests(unittest.TestCase):
             self.assertEqual(result.status_code, 502)
         self.assertIn('operacao=consultar_order status_http=429', '\n'.join(logs.output))
 
+    def test_gateway_conflict_code_is_not_hidden_by_old_allowlist(self):
+        for payload in ([{'code': 'idempotency_conflict', 'message': 'do-not-print'}],
+                        {'errors': [{'error_code': 'idempotency_conflict'}]}):
+            with self.subTest(payload=payload), self.assertLogs('src.main', level='WARNING') as logs:
+                response = Mock(status_code=409)
+                response.json.return_value = payload
+                self.main.registrar_erro_mp(response, 'criar_order')
+            self.assertIn('status_http=409 codigos=idempotency_conflict', '\n'.join(logs.output))
+            self.assertNotIn('do-not-print', '\n'.join(logs.output))
+
+    def test_gateway_log_never_exposes_configured_secret_even_as_error_code(self):
+        response = Mock(status_code=409)
+        response.json.return_value = {'code': 'private_test_secret'}
+        with patch.object(self.main, 'MP_ACCESS_TOKEN', 'private_test_secret'), self.assertLogs('src.main', level='WARNING') as logs:
+            self.main.registrar_erro_mp(response, 'criar_order')
+        self.assertNotIn('private_test_secret', '\n'.join(logs.output))
+
     def test_missing_webhook_secret_fails_closed(self):
         with patch.object(self.main, 'MP_WEBHOOK_SECRET', None), patch.object(self.main, 'consultar_order') as gateway:
             self.assertEqual(self.notify().status_code, 503)

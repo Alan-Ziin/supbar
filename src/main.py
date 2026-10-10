@@ -6,7 +6,7 @@ from decimal import Decimal
 from dotenv import load_dotenv
 from datetime import datetime, timezone
 
-from fastapi import FastAPI, HTTPException, Depends, Request
+from fastapi import FastAPI, HTTPException, Depends, Request, Body
 from fastapi.security import APIKeyHeader
 import requests
 
@@ -14,13 +14,14 @@ from pydantic import BaseModel
 from sqlalchemy.orm import sessionmaker, selectinload
 from sqlalchemy.engine import URL
 from sqlalchemy import create_engine, text
-from decimal import Decimal
 
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
 
 from models.models import Base, Client, Cardapio, NovoItem, ListaPedido, Pedido, ItemPedido
+from src.webhook import ORDER_ID, validar_assinatura
+from src.checkout import criar_checkout, ler_checkout, checkout_pago
 
 load_dotenv()  # lê o arquivo .env e carrega as variáveis
 
@@ -31,6 +32,8 @@ if not BAR_API_KEY:
 MP_ACCESS_TOKEN = os.getenv("MP_ACCESS_TOKEN")
 MP_MODO_TESTE = os.getenv("MP_MODO_TESTE") == "1"
 MP_EMAIL_PAGADOR = os.getenv("MP_EMAIL_PAGADOR", "test@testuser.com")
+MP_WEBHOOK_SECRET = os.getenv("MP_WEBHOOK_SECRET")
+FRONTEND_URL = os.getenv("FRONTEND_URL", "")
 
 cabecalho_chave = APIKeyHeader(name="X-API-Key")
 
@@ -59,6 +62,9 @@ Base.metadata.create_all(engine)
 # create_all não adiciona colunas em tabelas existentes. Preserva os dados antigos.
 with engine.begin() as conexao:
     conexao.execute(text("ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS chave_idempotencia_pix VARCHAR(50)"))
+    conexao.execute(text("ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS referencia_checkout VARCHAR(36), "
+                         "ADD COLUMN IF NOT EXISTS checkout_iniciado BOOLEAN"))
+    conexao.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_pedidos_referencia_checkout ON pedidos (referencia_checkout)"))
 Session = sessionmaker(engine)
 app = FastAPI()
 
@@ -202,7 +208,9 @@ def existe_pedidos(uuid_client: str):
             for i in p.itens:
                 itens.append({"nome": i.produto.nome, "quantidade": i.quantidade, "preco_unitario": i.preco_unitario})
             codigo = p.codigo_retirada if (p.status != "retirado" and p.status_pagamento == "pago") else None
-            resultados.append({"id": p.id, "status": p.status, "status_pagamento": p.status_pagamento, "total": p.total, "itens": itens, "codigo_retirada": codigo})
+            resultados.append({"id": p.id, "status": p.status, "status_pagamento": p.status_pagamento, "total": p.total, "itens": itens, "codigo_retirada": codigo,
+                               "checkout_iniciado": bool(p.checkout_iniciado),
+                               "pix_iniciado": bool(p.id_pagamento_externo and not p.checkout_iniciado)})
         return resultados
 
 @app.get("/retirada/{codigo}", dependencies=[Depends(exigir_chave_bar)])
@@ -290,6 +298,43 @@ def criar_order_pix(pedido_id: int, total: Decimal, chave_idempotencia: str) -> 
 class PagarPix(BaseModel):
     uuid_client: str
 
+@app.post("/pedido/{pedido_id}/checkout")
+@limiter.limit("20/minute")
+def gerar_checkout(pedido_id: int, corpo: PagarPix, request: Request):
+    with Session() as session:
+        cliente = session.query(Client).filter_by(uuid=corpo.uuid_client).first()
+        pedido = None
+        if cliente:
+            pedido = session.query(Pedido).filter_by(id=pedido_id, client_id=cliente.id).with_for_update().first()
+        if not pedido:
+            raise HTTPException(status_code=404, detail="Pedido não encontrado")
+        if pedido.status_pagamento == "pago":
+            raise HTTPException(status_code=409, detail="O pedido já foi pago.")
+        if pedido.total is None or pedido.total <= 0:
+            raise HTTPException(status_code=422, detail="O pedido não tem valor total válido.")
+        if pedido.id_pagamento_externo and not pedido.checkout_iniciado:
+            raise HTTPException(status_code=409, detail="Este pedido já tem um Pix gerado. Crie um novo pedido para pagar no checkout.")
+        if not pedido.checkout_iniciado:
+            if not pedido.referencia_checkout:
+                pedido.referencia_checkout = str(uuid.uuid4())
+            pedido.checkout_iniciado = True
+            # Identidade e modalidade persistem mesmo se a chamada externa der timeout.
+            session.commit()
+            session.refresh(pedido, with_for_update=True)
+        if pedido.status_pagamento == "pago":
+            raise HTTPException(status_code=409, detail="O pedido já foi pago.")
+        if pedido.id_pagamento_externo:
+            dados = consultar_order(pedido.id_pagamento_externo)
+        else:
+            dados = criar_checkout(pedido.id, pedido.total, pedido.referencia_checkout,
+                                   FRONTEND_URL, MP_ACCESS_TOKEN)
+        order_id, checkout_url = ler_checkout(dados, pedido)
+        pedido.id_pagamento_externo = order_id
+        if marcar_pago(pedido, dados):
+            print(f"Pagamento confirmado: pedido={pedido.id} via=consulta_checkout")
+        session.commit()
+        return {"checkout_url": checkout_url}
+
 @app.post("/pedido/{pedido_id}/pix")
 @limiter.limit("20/minute")
 def gerar_pix(pedido_id: int, corpo: PagarPix, request: Request):
@@ -305,6 +350,8 @@ def gerar_pix(pedido_id: int, corpo: PagarPix, request: Request):
             raise HTTPException(status_code=409, detail="O pedido já foi pago.")
         if pedido.total is None:
             raise HTTPException(status_code=422, detail="O pedido não tem valor total.")
+        if pedido.checkout_iniciado:
+            raise HTTPException(status_code=409, detail="Este pedido já tem checkout iniciado. Continue o pagamento no Mercado Pago.")
 
         chave_antiga = f"pedido-{pedido.id}"
         if not pedido.id_pagamento_externo and not pedido.chave_idempotencia_pix:
@@ -316,6 +363,8 @@ def gerar_pix(pedido_id: int, corpo: PagarPix, request: Request):
         for tentativa in range(2):
             if pedido.status_pagamento == "pago":
                 raise HTTPException(status_code=409, detail="O pedido já foi pago.")
+            if pedido.checkout_iniciado:
+                raise HTTPException(status_code=409, detail="Este pedido já tem checkout iniciado. Continue o pagamento no Mercado Pago.")
             if pedido.id_pagamento_externo:
                 dados = consultar_order(pedido.id_pagamento_externo)
                 break
@@ -348,15 +397,50 @@ def gerar_pix(pedido_id: int, corpo: PagarPix, request: Request):
     }
 
 def consultar_order(order_id: str) -> dict:
-    resposta = requests.get(
-        f"https://api.mercadopago.com/v1/orders/{order_id}",
-        headers={"Authorization": f"Bearer {MP_ACCESS_TOKEN}"},
-        timeout=15,
-    )
+    if not MP_ACCESS_TOKEN:
+        raise HTTPException(status_code=503, detail="Pagamento não configurado.")
+    if not ORDER_ID.fullmatch(order_id):
+        raise HTTPException(status_code=422, detail="Identificador de pagamento inválido.")
+    try:
+        resposta = requests.get(
+            f"https://api.mercadopago.com/v1/orders/{order_id}",
+            headers={"Authorization": f"Bearer {MP_ACCESS_TOKEN}"},
+            timeout=15,
+        )
+    except requests.RequestException:
+        raise HTTPException(status_code=502, detail="Não foi possível consultar o pagamento agora.")
     if resposta.status_code != 200:
         print("Erro Mercado Pago:", resposta.status_code)  # só o status, o corpo fica de fora
         raise HTTPException(status_code=502, detail="Não foi possível consultar o pagamento agora.")
-    return resposta.json()
+    try:
+        dados = resposta.json()
+    except ValueError:
+        raise HTTPException(status_code=502, detail="Resposta de pagamento inválida.")
+    if not isinstance(dados, dict) or dados.get("id") != order_id:
+        raise HTTPException(status_code=502, detail="Resposta de pagamento inválida.")
+    return dados
+
+
+def marcar_pago(pedido, dados):
+    """Usa somente a resposta autenticada do Mercado Pago, sob trava do pedido."""
+    try:
+        referencia = pedido.referencia_checkout if pedido.checkout_iniciado else str(pedido.id)
+        pago = (
+            dados.get("id") == pedido.id_pagamento_externo
+            and dados.get("status") == "processed"
+            and dados.get("external_reference") == referencia
+            and Decimal(str(dados["total_amount"])) == pedido.total
+            and (not pedido.checkout_iniciado or checkout_pago(pedido, dados))
+        )
+    except (KeyError, TypeError, ValueError, ArithmeticError):
+        pago = False
+    if pago and pedido.status_pagamento != "pago":
+        pedido.status_pagamento = "pago"
+        pedido.pago_em = datetime.now(timezone.utc)
+        pedido.codigo_retirada = str(uuid.uuid4())
+        return True
+    return False
+
 
 @app.post("/pedido/{pedido_id}/confirmar-pagamento")
 @limiter.limit("40/minute")
@@ -365,49 +449,57 @@ def confirmar_pagamento_pix(pedido_id: int, corpo: PagarPix, request: Request):
         cliente = session.query(Client).filter_by(uuid=corpo.uuid_client).first()
         pedido = None
         if cliente:
-            pedido = session.query(Pedido).filter_by(id=pedido_id, client_id=cliente.id).first()
+            pedido = session.query(Pedido).filter_by(id=pedido_id, client_id=cliente.id).with_for_update().first()
         if not pedido:
             raise HTTPException(status_code=404, detail="Pedido não encontrado")
 
         if pedido.status_pagamento == "pago":
             return {"status_pagamento": "pago"}
         if pedido.id_pagamento_externo is None:
-            raise HTTPException(status_code=409, detail="Gere o Pix primeiro.")
+            raise HTTPException(status_code=409, detail="Inicie o pagamento primeiro.")
 
-        id_pedido = pedido.id
-        total = pedido.total
-        id_order = pedido.id_pagamento_externo
-
-    dados = consultar_order(id_order)
-    print("status MP:", dados.get("status"), dados.get("status_detail"))  # temporário
-
-    pago = (
-        dados.get("status") == "processed"
-        and Decimal(dados["total_amount"]) == total
-        and dados.get("external_reference") == str(id_pedido)
-    )
-    if not pago:
-        return {"status_pagamento": "aguardando_pagamento"}
-
-    with Session() as session:
-        pedido = session.query(Pedido).filter_by(id=id_pedido).with_for_update().first()
-        if pedido.status_pagamento != "pago":
-            pedido.status_pagamento = "pago"
-            pedido.pago_em = datetime.now(timezone.utc)
-            pedido.codigo_retirada = str(uuid.uuid4())
-            session.commit()
-
-    return {"status_pagamento": "pago"}
+        dados = consultar_order(pedido.id_pagamento_externo)
+        if marcar_pago(pedido, dados):
+            via = "consulta_checkout" if pedido.checkout_iniciado else "consulta"
+            print(f"Pagamento confirmado: pedido={pedido.id} via={via}")
+        session.commit()
+        return {"status_pagamento": pedido.status_pagamento}
 
 @app.post("/webhooks/mercadopago")
-async def receber_webhook(request: Request):
-    notificacao = await request.json()
+def receber_webhook(request: Request, notificacao: dict = Body(...)):
+    ids = request.query_params.getlist("data.id")
+    assinaturas = request.headers.getlist("x-signature")
+    request_ids = request.headers.getlist("x-request-id")
+    if len(ids) != 1 or len(assinaturas) != 1 or len(request_ids) != 1:
+        raise HTTPException(status_code=401, detail="Notificação ausente ou ambígua")
+    order_id = ids[0]
+    validar_assinatura(assinaturas[0], request_ids[0], order_id, MP_WEBHOOK_SECRET)
+    tipo = notificacao.get("type")
+    if tipo != "order":
+        return {"received": True, "ignored": True}
+    dados_evento = notificacao.get("data")
+    if not isinstance(dados_evento, dict) or str(dados_evento.get("id")) != order_id:
+        raise HTTPException(status_code=400, detail="Identificador divergente")
 
-    assinatura = request.headers.get("x-signature")
-    requisicao_id = request.headers.get("x-request-id")
-
-    print("Assinatura recebida:", bool(assinatura))
-    print("ID da requisição recebido:", bool(requisicao_id))
-    print("Evento recebido:", notificacao.get("type"))
-
+    # Status, valor e referência vêm da API autenticada, nunca do corpo recebido.
+    dados = consultar_order(order_id)
+    referencia = dados.get("external_reference")
+    if not isinstance(referencia, str):
+        return {"received": True, "ignored": True}
+    with Session() as session:
+        if len(referencia) == 36:
+            pedido = session.query(Pedido).filter_by(referencia_checkout=referencia, checkout_iniciado=True).with_for_update().first()
+        elif referencia.isascii() and referencia.isdigit() and len(referencia) <= 10:
+            pedido = session.query(Pedido).filter_by(id=int(referencia)).with_for_update().first()
+        else:
+            return {"received": True, "ignored": True}
+        if not pedido:
+            return {"received": True, "ignored": True}
+        if not pedido.id_pagamento_externo:
+            raise HTTPException(status_code=503, detail="Ordem ainda não registrada; tente novamente")
+        if pedido.id_pagamento_externo != order_id:
+            return {"received": True, "ignored": True}
+        alterado = marcar_pago(pedido, dados)
+        session.commit()
+        print(f"Webhook verificado: pedido={pedido.id} pago={pedido.status_pagamento == 'pago'} alterado={alterado}")
     return {"received": True}

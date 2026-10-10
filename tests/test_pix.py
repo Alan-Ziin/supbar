@@ -42,6 +42,7 @@ class PixTests(unittest.TestCase):
             "DB_NAME": cls.database, "BAR_API_KEY": "pix-local-only",
             "MP_ACCESS_TOKEN": "pix-local-only", "MP_MODO_TESTE": "1",
             "MP_EMAIL_PAGADOR": "test@testuser.com",
+            "MP_WEBHOOK_SECRET": "pix-local-webhook-only",
         })
         cls.environment.start()
 
@@ -51,7 +52,8 @@ class PixTests(unittest.TestCase):
             username=connection["user"], password=connection["password"]))
         Base.metadata.create_all(old_engine)
         with old_engine.begin() as database:
-            database.execute(text("ALTER TABLE pedidos DROP COLUMN chave_idempotencia_pix"))
+            database.execute(text("ALTER TABLE pedidos DROP COLUMN chave_idempotencia_pix, "
+                                  "DROP COLUMN referencia_checkout, DROP COLUMN checkout_iniciado"))
             client_id = database.execute(text("INSERT INTO clients (uuid) VALUES (:uuid) RETURNING id"),
                 {"uuid": str(uuid.uuid4())}).scalar_one()
             cls.migrated_order = database.execute(text(
@@ -59,7 +61,8 @@ class PixTests(unittest.TestCase):
                 "VALUES (:client_id, 12.50, 'criado', 'aguardando_pagamento') RETURNING id"),
                 {"client_id": client_id}).scalar_one()
         old_engine.dispose()
-        cls.main = importlib.import_module("src.main")
+        cls.main = (importlib.reload(sys.modules["src.main"]) if "src.main" in sys.modules
+                    else importlib.import_module("src.main"))
 
     @classmethod
     def tearDownClass(cls):
@@ -122,6 +125,8 @@ class PixTests(unittest.TestCase):
             order = session.get(self.main.Pedido, self.migrated_order)
             self.assertEqual(order.total, Decimal("12.50"))
             self.assertIsNone(order.chave_idempotencia_pix)
+            self.assertIsNone(order.referencia_checkout)
+            self.assertIsNone(order.checkout_iniciado)
         startup = subprocess.run([sys.executable, "-c", "import src.main"],
             capture_output=True, text=True, timeout=15)
         self.assertEqual(startup.returncode, 0, startup.stderr)

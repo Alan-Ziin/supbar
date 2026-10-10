@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Scanner } from '@yudiel/react-qr-scanner'
+import { API_URL } from './api'
 
 function Bar() {
   const [chave, setChave] = useState(sessionStorage.getItem('chave_bar') || '')
@@ -20,7 +21,7 @@ function Bar() {
     evento.preventDefault()
     setErroLogin('')
     try {
-      const resposta = await fetch('/api/bar/verificar', {
+      const resposta = await fetch(`${API_URL}/bar/verificar`, {
         headers: { 'X-API-Key': digitada },
       })
       if (resposta.ok) {
@@ -55,7 +56,7 @@ function Bar() {
 
     setConsultando(true)
     try {
-      const resposta = await fetch(`/api/retirada/${encodeURIComponent(codigo)}`, {
+      const resposta = await fetch(`${API_URL}/retirada/${encodeURIComponent(codigo)}`, {
         headers: { 'X-API-Key': chave },
       })
       if (resposta.ok) {

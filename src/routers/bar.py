@@ -35,8 +35,8 @@ def consultarPedidos():
         for p in procurarPedidosPagos:
             itens = []
             for linha in p.itens:
-                itens.routerend({"nome": linha.produto.nome,"quantidade": linha.quantidade})
-            resultado.routerend({"id": p.id,"pago_em": p.pago_em ,"itens": itens})
+                itens.append({"nome": linha.produto.nome,"quantidade": linha.quantidade})
+            resultado.append({"id": p.id,"pago_em": p.pago_em ,"itens": itens})
 
         return resultado
     
@@ -51,7 +51,7 @@ def scanear_codigo(codigo: str):
             raise HTTPException(status_code=409, detail="O pedido já foi retirado")
         itens = []
         for i in pedido.itens:
-            itens.routerend({"nome": i.produto.nome, "quantidade": i.quantidade})
+            itens.append({"nome": i.produto.nome, "quantidade": i.quantidade})
         return {"id": pedido.id, "status": pedido.status, "itens": itens}
     
 @router.post("/retirada/{codigo}")

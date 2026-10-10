@@ -6,9 +6,10 @@ from decimal import Decimal
 from dotenv import load_dotenv
 from datetime import datetime, timezone
 
-from fastapi import FastAPI, HTTPException, Depends, Request, requests
+from fastapi import FastAPI, HTTPException, Depends, Request
 from fastapi.security import APIKeyHeader
 from fastapi.middleware.cors import CORSMiddleware
+import requests
 
 from pydantic import BaseModel
 from sqlalchemy.orm import sessionmaker, selectinload

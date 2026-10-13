@@ -114,15 +114,15 @@ def criar_order_checkout(
             erro = {}
 
         if isinstance(erro, dict):
-            print("Checkout MP — descrição:", item.get("message"))
-            print("Checkout MP — campo:", item.get("path"))
-            print("Checkout MP — detalhes:", item.get("details"))
-            print("Checkout MP — código:", erro.get("error"))
             erros = erro.get("errors", [])
             if isinstance(erros, list):
                 for item in erros:
                     if isinstance(item, dict):
                         print("Checkout MP — detalhe:", item.get("code"))
+                        print("Checkout MP — descrição:", item.get("message"))
+                        print("Checkout MP — campo:", item.get("path"))
+                        print("Checkout MP — detalhes:", item.get("details"))
+                        print("Checkout MP — código:", erro.get("error"))
         raise HTTPException(
             status_code=502,
             detail="Não foi possível criar o checkout agora.",

@@ -20,6 +20,7 @@ from src.pagamento_mp import (
     ChavePixInconsistente,
     consultar_order,
     criar_order_pix,
+    criar_order_checkout
 )
 
 router = APIRouter()
@@ -234,3 +235,77 @@ def confirmar_pagamento_pix(pedido_id: int, corpo: PagarPix, request: Request):
             session.commit()
 
     return {"status_pagamento": "pago"}
+
+class PagarCheckout(BaseModel):
+    uuid_client: str
+
+
+@router.post("/pedido/{pedido_id}/checkout")
+@limiter.limit("20/minute")
+def gerar_checkout(
+    pedido_id: int,
+    corpo: PagarCheckout,
+    request: Request,
+):
+    with Session() as session:
+        cliente = session.query(Client).filter_by(
+            uuid=corpo.uuid_client
+        ).first()
+
+        pedido = None
+        if cliente:
+            pedido = session.query(Pedido).filter_by(
+                id=pedido_id,
+                client_id=cliente.id,
+            ).with_for_update().first()
+
+        if not pedido:
+            raise HTTPException(
+                status_code=404,
+                detail="Pedido não encontrado",
+            )
+
+        if pedido.status_pagamento == "pago":
+            raise HTTPException(
+                status_code=409,
+                detail="O pedido já foi pago.",
+            )
+
+        if pedido.total is None or pedido.total <= 0:
+            raise HTTPException(
+                status_code=422,
+                detail="O pedido não tem valor válido.",
+            )
+
+        if pedido.id_pagamento_externo:
+            dados = consultar_order(pedido.id_pagamento_externo)
+
+            if dados.get("processing_mode") != "automatic":
+                raise HTTPException(
+                    status_code=409,
+                    detail="Este pedido já possui um checkout. Continue pelo link de pagamento.",
+                )
+        else:
+            # Chave estável e diferente da usada para gerar Pix.
+            chave = str(uuid.uuid5(
+                uuid.NAMESPACE_URL,
+                f"supbar:checkout:{pedido.id}:{pedido.chave_idempotencia_pix}",
+            ))
+
+            dados = criar_order_checkout(
+                pedido.id,
+                pedido.total,
+                chave,
+            )
+
+            pedido.id_pagamento_externo = dados["id"]
+            session.commit()
+
+        checkout_url = dados.get("checkout_url")
+        if not checkout_url:
+            raise HTTPException(
+                status_code=502,
+                detail="Link do checkout indisponível.",
+            )
+
+        return {"checkout_url": checkout_url}

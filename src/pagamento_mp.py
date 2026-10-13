@@ -67,3 +67,68 @@ def consultar_order(order_id: str) -> dict:
         print("Erro Mercado Pago:", resposta.status_code)  # só o status, o corpo fica de fora
         raise HTTPException(status_code=502, detail="Não foi possível consultar o pagamento agora.")
     return resposta.json()
+
+def criar_order_checkout(
+    pedido_id: int,
+    total: Decimal,
+    chave_idempotencia: str,
+) -> dict:
+    valor = f"{total:.2f}"
+
+    corpo = {
+        "type": "online",
+        "processing_mode": "manual",
+        "total_amount": valor,
+        "external_reference": str(pedido_id),
+        "description": f"Pedido SUPBAR #{pedido_id}",
+        "items": [{
+            "title": f"Pedido SUPBAR #{pedido_id}",
+            "quantity": 1,
+            "unit_price": valor,
+            "unit_measure": "unit",
+            "total_amount": valor,
+        }],
+    }
+
+    try:
+        resposta = requests.post(
+            "https://api.mercadopago.com/v1/orders",
+            json=corpo,
+            headers={
+                "Authorization": f"Bearer {MP_ACCESS_TOKEN}",
+                "X-Idempotency-Key": chave_idempotencia,
+            },
+            timeout=15,
+        )
+    except requests.RequestException:
+        raise HTTPException(
+            status_code=502,
+            detail="Não foi possível criar o checkout agora.",
+        )
+
+    if resposta.status_code not in (200, 201):
+        print("Erro checkout Mercado Pago:", resposta.status_code)
+        raise HTTPException(
+            status_code=502,
+            detail="Não foi possível criar o checkout agora.",
+        )
+
+    try:
+        dados = resposta.json()
+    except ValueError:
+        raise HTTPException(
+            status_code=502,
+            detail="Resposta inválida do Mercado Pago.",
+        )
+
+    if (
+        not isinstance(dados, dict)
+        or not dados.get("id")
+        or not dados.get("checkout_url")
+    ):
+        raise HTTPException(
+            status_code=502,
+            detail="Mercado Pago não retornou o link do checkout.",
+        )
+
+    return dados

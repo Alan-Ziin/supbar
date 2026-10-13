@@ -114,6 +114,9 @@ def criar_order_checkout(
             erro = {}
 
         if isinstance(erro, dict):
+            print("Checkout MP — descrição:", item.get("message"))
+            print("Checkout MP — campo:", item.get("path"))
+            print("Checkout MP — detalhes:", item.get("details"))
             print("Checkout MP — código:", erro.get("error"))
             erros = erro.get("errors", [])
             if isinstance(erros, list):

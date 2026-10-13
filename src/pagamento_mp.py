@@ -75,7 +75,8 @@ def criar_order_checkout(
     chave_idempotencia: str,
 ) -> dict:
     valor = f"{total:.2f}"
-
+    url_retorno = FRONTEND_URL.rstrip("/") + "/"
+    
     corpo = {
         "type": "online",
         "processing_mode": "manual",

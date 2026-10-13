@@ -4,6 +4,7 @@ import requests
 from fastapi import HTTPException
 
 from src.config import (
+    FRONTEND_URL,
     MP_ACCESS_TOKEN,
     MP_EMAIL_PAGADOR,
     MP_MODO_TESTE,
@@ -85,6 +86,14 @@ def criar_order_checkout(
             "title": f"Pedido SUPBAR #{pedido_id}",
             "quantity": 1,
             "unit_price": valor,
+            "config": {
+            "online": {
+                "success_url": url_retorno,
+                "failure_url": url_retorno,
+                "pending_url": url_retorno,
+                "auto_return": "approved",
+            },
+        },
         }],
     }
 

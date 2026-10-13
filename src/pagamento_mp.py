@@ -108,6 +108,18 @@ def criar_order_checkout(
 
     if resposta.status_code not in (200, 201):
         print("Erro checkout Mercado Pago:", resposta.status_code)
+        try:
+            erro = resposta.json()
+        except ValueError:
+            erro = {}
+
+        if isinstance(erro, dict):
+            print("Checkout MP — código:", erro.get("error"))
+            erros = erro.get("errors", [])
+            if isinstance(erros, list):
+                for item in erros:
+                    if isinstance(item, dict):
+                        print("Checkout MP — detalhe:", item.get("code"))
         raise HTTPException(
             status_code=502,
             detail="Não foi possível criar o checkout agora.",

@@ -78,6 +78,65 @@ function PagarComPix({ pedidoId }) {
   )
 }
 
+function PagarComCartao({ pedidoId }) {
+  const [erro, setErro] = useState('')
+  const [carregando, setCarregando] = useState(false)
+
+  async function pagar() {
+    const uuid = localStorage.getItem('uuid_cliente')
+
+    if (!uuid) {
+      setErro('Cliente não identificado. Atualize a página.')
+      return
+    }
+
+    setCarregando(true)
+    setErro('')
+
+    try {
+      const resposta = await fetch(
+        `${API_URL}/pedido/${pedidoId}/checkout`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ uuid_client: uuid }),
+        }
+      )
+
+      const dados = await resposta.json()
+
+      if (!resposta.ok) {
+        setErro(
+          typeof dados.detail === 'string'
+            ? dados.detail
+            : 'Não foi possível abrir o checkout.'
+        )
+        return
+      }
+
+      if (!dados.checkout_url) {
+        setErro('O servidor não retornou o link de pagamento.')
+        return
+      }
+
+      window.location.assign(dados.checkout_url)
+    } catch {
+      setErro('Não foi possível abrir o checkout. Tente novamente.')
+    } finally {
+      setCarregando(false)
+    }
+  }
+
+  return (
+    <div>
+      <button onClick={pagar} disabled={carregando}>
+        {carregando ? 'Abrindo checkout...' : 'Pagar com cartão'}
+      </button>
+      {erro && <p role="alert">{erro}</p>}
+    </div>
+  )
+}
+
 function MeusPedidos() {
   const [pedidos, setPedidos] = useState([])
 
@@ -109,9 +168,13 @@ function MeusPedidos() {
           <h3>Pedido #{pedido.id}</h3>
           <p>{textoSituacao(pedido)}</p>
           
-          {pedido.status_pagamento === 'aguardando_pagamento' && (
-          <PagarComPix pedidoId={pedido.id} />
-          )}
+          {pedido.status !== 'retirado' &&
+            pedido.status_pagamento === 'aguardando_pagamento' && (
+              <div>
+                <PagarComPix pedidoId={ped  ido.id} />
+                <PagarComCartao pedidoId={pedido.id} />
+              </div>
+            )}
 
           <ul>
             {pedido.itens.map((item, indice) => (

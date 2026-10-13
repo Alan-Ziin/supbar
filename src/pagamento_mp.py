@@ -85,8 +85,6 @@ def criar_order_checkout(
             "title": f"Pedido SUPBAR #{pedido_id}",
             "quantity": 1,
             "unit_price": valor,
-            "unit_measure": "unit",
-            "total_amount": valor,
         }],
     }
 

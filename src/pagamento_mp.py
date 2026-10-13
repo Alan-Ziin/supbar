@@ -87,7 +87,8 @@ def criar_order_checkout(
             "title": f"Pedido SUPBAR #{pedido_id}",
             "quantity": 1,
             "unit_price": valor,
-            "config": {
+        }],
+        "config": {
             "online": {
                 "success_url": url_retorno,
                 "failure_url": url_retorno,
@@ -95,9 +96,8 @@ def criar_order_checkout(
                 "auto_return": "approved",
             },
         },
-        }],
     }
-
+    
     try:
         resposta = requests.post(
             "https://api.mercadopago.com/v1/orders",

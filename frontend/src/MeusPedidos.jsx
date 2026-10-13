@@ -171,7 +171,7 @@ function MeusPedidos() {
           {pedido.status !== 'retirado' &&
             pedido.status_pagamento === 'aguardando_pagamento' && (
               <div>
-                <PagarComPix pedidoId={ped  ido.id} />
+                <PagarComPix pedidoId={pedido.id} />
                 <PagarComCartao pedidoId={pedido.id} />
               </div>
             )}

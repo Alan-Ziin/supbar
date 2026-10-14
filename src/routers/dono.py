@@ -26,3 +26,19 @@ def criar_item(item: NovoItem):
         session.add(novo_item)
         session.commit()
         return {"id": novo_item.id}
+
+@router.get("/cardapio")
+def listar_itens():
+    with Session() as session:
+        itens = session.query(Cardapio).order_by(Cardapio.id).all()
+
+        return [
+            {
+                "id": item.id,
+                "nome": item.nome,
+                "preco": str(item.preco),
+                "tipo": item.tipo,
+                "disponivel": item.disponivel,
+            }
+            for item in itens
+        ]

@@ -3,27 +3,13 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import selectinload
 
-from models.models import Cardapio, ItemPedido, NovoItem, Pedido
+from models.models import ItemPedido, Pedido
 from src.database import Session
 from src.seguranca import exigir_chave_bar
 
 router = APIRouter(
     dependencies=[Depends(exigir_chave_bar)]
 )
-
-@router.post("/cardapio")
-def criar_item(item: NovoItem):
-    novo_item = Cardapio(
-                        nome=item.nome,
-                        preco=item.preco,
-                        tipo=item.tipo,
-                        disponivel=item.disponivel
-                        )
-
-    with Session() as session:
-        session.add(novo_item)
-        session.commit()
-        return {"id": novo_item.id}
     
 @router.get("/pedidos")
 def consultarPedidos():

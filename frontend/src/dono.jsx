@@ -1,5 +1,88 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { API_URL } from './api'
+
+function ListaProdutos({ chave, versao }) {
+  const [produtos, setProdutos] = useState([])
+  const [carregando, setCarregando] = useState(true)
+  const [erro, setErro] = useState('')
+  const [atualizacao, setAtualizacao] = useState(0)
+
+  useEffect(() => {
+    const controller = new AbortController()
+
+    async function carregar() {
+      setCarregando(true)
+      setErro('')
+
+      try {
+        const resposta = await fetch(`${API_URL}/dono/cardapio`, {
+          headers: { 'X-API-Key': chave },
+          signal: controller.signal,
+        })
+
+        if (!resposta.ok) {
+          throw new Error('Não foi possível carregar os produtos.')
+        }
+
+        const dados = await resposta.json()
+
+        if (!controller.signal.aborted) {
+          setProdutos(dados)
+        }
+      } catch (erro) {
+        if (!controller.signal.aborted) {
+          setErro(erro.message || 'Não foi possível carregar os produtos.')
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setCarregando(false)
+        }
+      }
+    }
+
+    carregar()
+    return () => controller.abort()
+  }, [chave, versao, atualizacao])
+
+  return (
+    <section>
+      <h2>Produtos cadastrados</h2>
+
+      <button
+        type="button"
+        disabled={carregando}
+        onClick={() => setAtualizacao((valor) => valor + 1)}
+      >
+        Atualizar lista
+      </button>
+
+      {carregando ? (
+        <p>Carregando produtos...</p>
+      ) : erro ? (
+        <p role="alert">{erro}</p>
+      ) : produtos.length === 0 ? (
+        <p>Nenhum produto cadastrado.</p>
+      ) : (
+        <ul>
+          {produtos.map((produto) => (
+            <li key={produto.id}>
+              <strong>{produto.nome}</strong>
+              {' — '}
+              {Number(produto.preco).toLocaleString('pt-BR', {
+                style: 'currency',
+                currency: 'BRL',
+              })}
+              {' — '}
+              {produto.tipo}
+              {' — '}
+              {produto.disponivel ? 'Disponível' : 'Indisponível'}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
 
 function Dono() {
   const [chaveDigitada, setChaveDigitada] = useState('')
@@ -11,6 +94,7 @@ function Dono() {
   const [carregando, setCarregando] = useState(false)
   const [erro, setErro] = useState('')
   const [mensagem, setMensagem] = useState('')
+  const [versaoLista, setVersaoLista] = useState(0)
 
   async function entrar(evento) {
     evento.preventDefault()
@@ -81,6 +165,7 @@ function Dono() {
       }
 
       setMensagem(`Produto cadastrado! Código: ${dados.id}`)
+      setVersaoLista((valor) => valor + 1)
       setNome('')
       setPreco('')
       setTipo('')
@@ -171,7 +256,7 @@ function Dono() {
             >
                 <option value="">Selecione uma categoria</option>
                 <option value="Bebidas">Bebidas</option>
-                <option value="Comidas">Comidas</option>
+                <option value="Combos">Combos</option>
                 <option value="Outros">Outros</option>
             </select>
             </p>
@@ -195,6 +280,7 @@ function Dono() {
 
       {erro && <p role="alert">{erro}</p>}
       {mensagem && <p role="status">{mensagem}</p>}
+      <ListaProdutos chave={chave} versao={versaoLista} />
     </main>
   )
 }

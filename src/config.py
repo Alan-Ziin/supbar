@@ -8,6 +8,8 @@ BAR_API_KEY = os.getenv("BAR_API_KEY")
 if not BAR_API_KEY:
     raise RuntimeError("BAR_API_KEY não definida no ambiente")
 
+DONO_API_KEY = os.getenv("DONO_API_KEY")
+
 MP_ACCESS_TOKEN = os.getenv("MP_ACCESS_TOKEN")
 MP_WEBHOOK_SECRET = os.getenv("MP_WEBHOOK_SECRET")
 MP_MODO_TESTE = os.getenv("MP_MODO_TESTE") == "1"

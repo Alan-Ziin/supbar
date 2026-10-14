@@ -9,6 +9,7 @@ from src.limites import limiter
 from src.routers.bar import router as bar_router
 from src.routers.cliente import router as cliente_router
 from src.routers.webhook import router as webhook_router
+from src.routers.dono import router as dono_router
 
 inicializar_banco()
 
@@ -35,3 +36,4 @@ app.add_middleware(
 app.include_router(bar_router)
 app.include_router(cliente_router)
 app.include_router(webhook_router)
+app.include_router(dono_router)

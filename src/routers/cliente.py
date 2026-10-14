@@ -280,10 +280,36 @@ def gerar_checkout(
         if pedido.id_pagamento_externo:
             dados = consultar_order(pedido.id_pagamento_externo)
 
-            if dados.get("processing_mode") != "automatic":
+            # Preserva o acesso ao Pix direto dos pedidos antigos.
+            if dados.get("processing_mode") == "automatic":
+                pagamentos = dados.get("transactions", {}).get("payments", [])
+
+                metodo = next(
+                    (
+                        pagamento.get("payment_method", {})
+                        for pagamento in pagamentos
+                        if pagamento.get("payment_method", {}).get("id") == "pix"
+                    ),
+                    None,
+                )
+
+                if metodo is None:
+                    raise HTTPException(
+                        status_code=409,
+                        detail="Este pagamento não pode ser aberto pelo checkout.",
+                    )
+
+                return {
+                    "tipo_pagamento": "pix",
+                    "qr_code": metodo.get("qr_code"),
+                    "qr_code_base64": metodo.get("qr_code_base64"),
+                    "status_order": dados.get("status"),
+                }
+
+            if dados.get("processing_mode") != "manual":
                 raise HTTPException(
                     status_code=409,
-                    detail="Este pedido já possui um checkout. Continue pelo link de pagamento.",
+                    detail="Tipo de pagamento não reconhecido.",
                 )
         else:
             # Chave estável e diferente da usada para gerar Pix.

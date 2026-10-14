@@ -8,8 +8,8 @@ function textoSituacao(pedido) {
   return 'Aguardando pagamento'
 }
 
-function PagarComPix({ pedidoId }) {
-  const [pix, setPix] = useState(null)
+function PagarComPix({ pedidoId, pixInicial = null }) {
+  const [pix, setPix] = useState(pixInicial)
   const [erro, setErro] = useState('')
   const [carregando, setCarregando] = useState(false)
   const [copiado, setCopiado] = useState(false)
@@ -78,9 +78,10 @@ function PagarComPix({ pedidoId }) {
   )
 }
 
-function PagarComCartao({ pedidoId }) {
+function PagarPedido({ pedidoId }) {
   const [erro, setErro] = useState('')
   const [carregando, setCarregando] = useState(false)
+  const [pixAntigo, setPixAntigo] = useState(null)
 
   async function pagar() {
     const uuid = localStorage.getItem('uuid_cliente')
@@ -114,6 +115,11 @@ function PagarComCartao({ pedidoId }) {
         return
       }
 
+      if (dados.tipo_pagamento === 'pix') {
+        setPixAntigo(dados)
+        return
+      }
+
       if (!dados.checkout_url) {
         setErro('O servidor não retornou o link de pagamento.')
         return
@@ -125,12 +131,19 @@ function PagarComCartao({ pedidoId }) {
     } finally {
       setCarregando(false)
     }
-  }
-
+    }
+      if (pixAntigo) {
+      return (
+        <PagarComPix
+          pedidoId={pedidoId}
+          pixInicial={pixAntigo}
+        />
+      )
+    }
   return (
     <div>
       <button onClick={pagar} disabled={carregando}>
-        {carregando ? 'Abrindo checkout...' : 'Pagar com cartão'}
+        {carregando ? 'Abrindo pagamento...' : 'Pagar pedido'}
       </button>
       {erro && <p role="alert">{erro}</p>}
     </div>
@@ -171,8 +184,7 @@ function MeusPedidos() {
           {pedido.status !== 'retirado' &&
             pedido.status_pagamento === 'aguardando_pagamento' && (
               <div>
-                <PagarComPix pedidoId={pedido.id} />
-                <PagarComCartao pedidoId={pedido.id} />
+                <PagarPedido pedidoId={pedido.id} />
               </div>
             )}
 

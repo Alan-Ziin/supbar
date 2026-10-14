@@ -1,18 +1,38 @@
-import { useState, useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { API_URL } from './api'
 
-function ListaProdutos({ chave, versao }) {
+const categorias = ['Bebidas', 'Combos', 'Outros']
+
+function formularioVazio() {
+  return {
+    nome: '',
+    preco: '',
+    tipo: '',
+    disponivel: true,
+  }
+}
+
+function Dono() {
+  const [chaveDigitada, setChaveDigitada] = useState('')
+  const [chave, setChave] = useState('')
   const [produtos, setProdutos] = useState([])
-  const [carregando, setCarregando] = useState(true)
+  const [formulario, setFormulario] = useState(formularioVazio)
+  const [editandoId, setEditandoId] = useState(null)
+  const [ocupado, setOcupado] = useState(false)
+  const [carregandoLista, setCarregandoLista] = useState(false)
+  const [versaoLista, setVersaoLista] = useState(0)
   const [erro, setErro] = useState('')
-  const [atualizacao, setAtualizacao] = useState(0)
+  const [erroLista, setErroLista] = useState('')
+  const [mensagem, setMensagem] = useState('')
 
   useEffect(() => {
+    if (!chave) return
+
     const controller = new AbortController()
 
     async function carregar() {
-      setCarregando(true)
-      setErro('')
+      setCarregandoLista(true)
+      setErroLista('')
 
       try {
         const resposta = await fetch(`${API_URL}/dono/cardapio`, {
@@ -29,76 +49,33 @@ function ListaProdutos({ chave, versao }) {
         if (!controller.signal.aborted) {
           setProdutos(dados)
         }
-      } catch (erro) {
+      } catch (falha) {
         if (!controller.signal.aborted) {
-          setErro(erro.message || 'Não foi possível carregar os produtos.')
+          setErroLista(falha.message || 'Falha ao carregar os produtos.')
         }
       } finally {
         if (!controller.signal.aborted) {
-          setCarregando(false)
+          setCarregandoLista(false)
         }
       }
     }
 
     carregar()
     return () => controller.abort()
-  }, [chave, versao, atualizacao])
+  }, [chave, versaoLista])
 
-  return (
-    <section>
-      <h2>Produtos cadastrados</h2>
+  function alterarCampo(campo, valor) {
+    setFormulario((atual) => ({ ...atual, [campo]: valor }))
+  }
 
-      <button
-        type="button"
-        disabled={carregando}
-        onClick={() => setAtualizacao((valor) => valor + 1)}
-      >
-        Atualizar lista
-      </button>
-
-      {carregando ? (
-        <p>Carregando produtos...</p>
-      ) : erro ? (
-        <p role="alert">{erro}</p>
-      ) : produtos.length === 0 ? (
-        <p>Nenhum produto cadastrado.</p>
-      ) : (
-        <ul>
-          {produtos.map((produto) => (
-            <li key={produto.id}>
-              <strong>{produto.nome}</strong>
-              {' — '}
-              {Number(produto.preco).toLocaleString('pt-BR', {
-                style: 'currency',
-                currency: 'BRL',
-              })}
-              {' — '}
-              {produto.tipo}
-              {' — '}
-              {produto.disponivel ? 'Disponível' : 'Indisponível'}
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  )
-}
-
-function Dono() {
-  const [chaveDigitada, setChaveDigitada] = useState('')
-  const [chave, setChave] = useState('')
-  const [nome, setNome] = useState('')
-  const [preco, setPreco] = useState('')
-  const [tipo, setTipo] = useState('')
-  const [disponivel, setDisponivel] = useState(true)
-  const [carregando, setCarregando] = useState(false)
-  const [erro, setErro] = useState('')
-  const [mensagem, setMensagem] = useState('')
-  const [versaoLista, setVersaoLista] = useState(0)
+  function limparFormulario() {
+    setEditandoId(null)
+    setFormulario(formularioVazio())
+  }
 
   async function entrar(evento) {
     evento.preventDefault()
-    setCarregando(true)
+    setOcupado(true)
     setErro('')
 
     const valorChave = chaveDigitada.trim()
@@ -122,64 +99,116 @@ function Dono() {
     } catch {
       setErro('Sem conexão com o servidor.')
     } finally {
-      setCarregando(false)
+      setOcupado(false)
     }
   }
 
-  async function cadastrar(evento) {
+  async function enviar(caminho, corpo) {
+    const resposta = await fetch(`${API_URL}${caminho}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-API-Key': chave,
+      },
+      body: JSON.stringify(corpo),
+    })
+
+    const dados = await resposta.json()
+
+    if (!resposta.ok) {
+      throw new Error(
+        typeof dados.detail === 'string'
+          ? dados.detail
+          : 'Não foi possível salvar. Confira os campos.'
+      )
+    }
+
+    return dados
+  }
+
+  async function salvar(evento) {
     evento.preventDefault()
     setErro('')
     setMensagem('')
 
-    if (!nome.trim() || !tipo.trim()) {
-      setErro('Preencha o nome e a categoria.')
+    if (!formulario.nome.trim() || !categorias.includes(formulario.tipo)) {
+      setErro('Preencha o nome e selecione uma categoria.')
       return
     }
 
-    setCarregando(true)
+    setOcupado(true)
 
     try {
-      const resposta = await fetch(`${API_URL}/dono/cardapio`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-API-Key': chave,
-        },
-        body: JSON.stringify({
-          nome: nome.trim(),
-          preco,
-          tipo: tipo.trim(),
-          disponivel,
-        }),
+      const caminho = editandoId === null
+        ? '/dono/cardapio'
+        : `/dono/cardapio/${editandoId}/editar`
+
+      await enviar(caminho, {
+        ...formulario,
+        nome: formulario.nome.trim(),
       })
 
-      const dados = await resposta.json()
-
-      if (!resposta.ok) {
-        setErro(
-          typeof dados.detail === 'string'
-            ? dados.detail
-            : 'Não foi possível cadastrar. Confira os campos.'
-        )
-        return
-      }
-
-      setMensagem(`Produto cadastrado! Código: ${dados.id}`)
+      setMensagem(
+        editandoId === null
+          ? 'Produto cadastrado!'
+          : 'Produto atualizado!'
+      )
+      limparFormulario()
       setVersaoLista((valor) => valor + 1)
-      setNome('')
-      setPreco('')
-      setTipo('')
-      setDisponivel(true)
-    } catch {
-      setErro('Não foi possível concluir. Confira o cardápio antes de tentar novamente.')
+    } catch (falha) {
+      setErro(
+        falha.message === 'Failed to fetch'
+          ? 'Falha de conexão. Atualize a lista antes de tentar novamente.'
+          : falha.message || 'Não foi possível concluir a operação.'
+      )
     } finally {
-      setCarregando(false)
+      setOcupado(false)
+    }
+  }
+
+  function editar(produto) {
+    setEditandoId(produto.id)
+    setFormulario({
+      nome: produto.nome,
+      preco: produto.preco,
+      tipo: categorias.includes(produto.tipo) ? produto.tipo : '',
+      disponivel: produto.disponivel,
+    })
+    setErro('')
+    setMensagem('')
+  }
+
+  async function alterarDisponibilidade(produto) {
+    setOcupado(true)
+    setErro('')
+    setMensagem('')
+
+    try {
+      await enviar(
+        `/dono/cardapio/${produto.id}/disponibilidade`,
+        { disponivel: !produto.disponivel }
+      )
+
+      setMensagem(
+        produto.disponivel
+          ? 'Produto pausado.'
+          : 'Produto disponível no cardápio.'
+      )
+      setVersaoLista((valor) => valor + 1)
+    } catch (falha) {
+      setErro(falha.message || 'Não foi possível alterar a disponibilidade.')
+    } finally {
+      setOcupado(false)
     }
   }
 
   function sair() {
     setChave('')
+    setChaveDigitada('')
+    setProdutos([])
+    limparFormulario()
     setErro('')
+    setErroLista('')
     setMensagem('')
   }
 
@@ -195,11 +224,11 @@ function Dono() {
             type="password"
             value={chaveDigitada}
             onChange={(evento) => setChaveDigitada(evento.target.value)}
+            disabled={ocupado}
             required
           />
-
-          <button disabled={carregando}>
-            {carregando ? 'Verificando...' : 'Entrar'}
+          <button disabled={ocupado}>
+            {ocupado ? 'Verificando...' : 'Entrar'}
           </button>
         </form>
 
@@ -208,25 +237,31 @@ function Dono() {
     )
   }
 
+  const bloqueado = ocupado || carregandoLista
+
   return (
     <main>
       <h1>Área do dono</h1>
-      <button type="button" onClick={sair} disabled={carregando}>
+      <button type="button" onClick={sair} disabled={ocupado}>
         Sair
       </button>
 
-      <h2>Cadastrar produto</h2>
+      <h2>
+        {editandoId === null
+          ? 'Cadastrar produto'
+          : `Editar produto #${editandoId}`}
+      </h2>
 
-      <form onSubmit={cadastrar}>
-        <fieldset disabled={carregando}>
+      <form onSubmit={salvar}>
+        <fieldset disabled={bloqueado}>
           <legend>Dados do produto</legend>
 
           <p>
             <label htmlFor="nome-produto">Nome</label>
             <input
               id="nome-produto"
-              value={nome}
-              onChange={(evento) => setNome(evento.target.value)}
+              value={formulario.nome}
+              onChange={(evento) => alterarCampo('nome', evento.target.value)}
               maxLength={100}
               required
             />
@@ -240,8 +275,8 @@ function Dono() {
               min="0.01"
               max="999999.99"
               step="0.01"
-              value={preco}
-              onChange={(evento) => setPreco(evento.target.value)}
+              value={formulario.preco}
+              onChange={(evento) => alterarCampo('preco', evento.target.value)}
               required
             />
           </p>
@@ -249,38 +284,110 @@ function Dono() {
           <p>
             <label htmlFor="tipo-produto">Categoria</label>
             <select
-                id="tipo-produto"
-                value={tipo}
-                onChange={(evento) => setTipo(evento.target.value)}
-                required
+              id="tipo-produto"
+              value={formulario.tipo}
+              onChange={(evento) => alterarCampo('tipo', evento.target.value)}
+              required
             >
-                <option value="">Selecione uma categoria</option>
-                <option value="Bebidas">Bebidas</option>
-                <option value="Combos">Combos</option>
-                <option value="Outros">Outros</option>
+              <option value="">Selecione uma categoria</option>
+              {categorias.map((categoria) => (
+                <option key={categoria} value={categoria}>
+                  {categoria}
+                </option>
+              ))}
             </select>
-            </p>
+          </p>
 
           <p>
             <label>
               <input
                 type="checkbox"
-                checked={disponivel}
-                onChange={(evento) => setDisponivel(evento.target.checked)}
+                checked={formulario.disponivel}
+                onChange={(evento) =>
+                  alterarCampo('disponivel', evento.target.checked)
+                }
               />
               Disponível no cardápio
             </label>
           </p>
 
           <button type="submit">
-            {carregando ? 'Salvando...' : 'Cadastrar produto'}
+            {ocupado
+              ? 'Salvando...'
+              : editandoId === null
+                ? 'Cadastrar produto'
+                : 'Salvar alterações'}
           </button>
+
+          {editandoId !== null && (
+            <button
+              type="button"
+              onClick={() => {
+                limparFormulario()
+                setErro('')
+                setMensagem('')
+              }}
+            >
+              Cancelar edição
+            </button>
+          )}
         </fieldset>
       </form>
 
       {erro && <p role="alert">{erro}</p>}
       {mensagem && <p role="status">{mensagem}</p>}
-      <ListaProdutos chave={chave} versao={versaoLista} />
+
+      <section>
+        <h2>Produtos cadastrados</h2>
+        <button
+          type="button"
+          disabled={bloqueado}
+          onClick={() => setVersaoLista((valor) => valor + 1)}
+        >
+          Atualizar lista
+        </button>
+
+        {carregandoLista ? (
+          <p>Carregando produtos...</p>
+        ) : erroLista ? (
+          <p role="alert">{erroLista}</p>
+        ) : produtos.length === 0 ? (
+          <p>Nenhum produto cadastrado.</p>
+        ) : (
+          <ul>
+            {produtos.map((produto) => (
+              <li key={produto.id}>
+                <strong>{produto.nome}</strong>
+                {' — '}
+                {Number(produto.preco).toLocaleString('pt-BR', {
+                  style: 'currency',
+                  currency: 'BRL',
+                })}
+                {' — '}
+                {produto.tipo}
+                {' — '}
+                {produto.disponivel ? 'Disponível' : 'Indisponível'}
+                {' '}
+                <button
+                  type="button"
+                  disabled={bloqueado}
+                  onClick={() => editar(produto)}
+                >
+                  Editar
+                </button>
+                {' '}
+                <button
+                  type="button"
+                  disabled={bloqueado || editandoId !== null}
+                  onClick={() => alterarDisponibilidade(produto)}
+                >
+                  {produto.disponivel ? 'Pausar' : 'Disponibilizar'}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </main>
   )
 }

@@ -58,3 +58,4 @@ def confirmar_retirada(codigo: str):
 @router.get("/bar/verificar")
 def verificar_chave():
     return {"ok": True}
+

@@ -3,6 +3,7 @@ from sqlalchemy.orm import declarative_base, relationship
 from pydantic import BaseModel, Field
 from decimal import Decimal
 import uuid
+from typing import Literal
 
 Base = declarative_base()
 
@@ -50,7 +51,7 @@ class Cardapio(Base):
 class NovoItem(BaseModel):
     nome: str
     preco: Decimal = Field(gt=0, max_digits=8, decimal_places=2)
-    tipo: str
+    tipo: Literal["Bebidas", "Combos", "Outros"]
     disponivel: bool
     
 

@@ -163,14 +163,18 @@ function Dono() {
 
           <p>
             <label htmlFor="tipo-produto">Categoria</label>
-            <input
-              id="tipo-produto"
-              value={tipo}
-              onChange={(evento) => setTipo(evento.target.value)}
-              maxLength={50}
-              required
-            />
-          </p>
+            <select
+                id="tipo-produto"
+                value={tipo}
+                onChange={(evento) => setTipo(evento.target.value)}
+                required
+            >
+                <option value="">Selecione uma categoria</option>
+                <option value="Bebidas">Bebidas</option>
+                <option value="Comidas">Comidas</option>
+                <option value="Outros">Outros</option>
+            </select>
+            </p>
 
           <p>
             <label>

@@ -1,16 +1,68 @@
-# React + Vite
+# SupBar — frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Cardápio React/Vite com a identidade visual SupBar, carrinho, pagamento pelo Mercado Pago e pedidos com QR de retirada. Usa os produtos, categorias e preços da API existente, sem modo demonstração.
 
-Currently, two official plugins are available:
+## Instalação e configuração
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Use uma versão de Node.js compatível com o Vite 8 (Node 22.12+ ou 20.19+).
 
-## React Compiler
+```sh
+cd frontend
+npm ci
+```
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Copie `.env.example` para `.env.local` para configurar o ambiente. As variáveis públicas disponíveis são:
 
-## Expanding the ESLint configuration
+| Variável | Uso |
+| --- | --- |
+| `VITE_API_URL` | Origem da API. Em produção: `https://supbar.onrender.com`, sem `/api` no final. |
+| `VITE_EVENT_NAME` | Nome exibido no cardápio e no QR ampliado. Padrão: `Cardápio da festa`. |
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+As variáveis `VITE_*` são aplicadas durante o build e ficam visíveis no navegador. Tokens do Mercado Pago, senhas do banco e chaves do bar/dono pertencem ao backend, nunca a essas variáveis.
+
+### Desenvolvimento local
+
+```sh
+npm run dev
+```
+
+Sem `VITE_API_URL`, o desenvolvimento mantém o comportamento original: chamadas a `/api` passam pelo proxy do Vite para `http://localhost:8000`, removendo `/api` antes de chegar ao FastAPI. Execute também o backend local.
+
+Para conectar diretamente ao Render, use o valor de `.env.example`. Nesse caso, a origem local exibida pelo Vite precisa estar liberada no CORS do backend.
+
+### Verificar, compilar e publicar
+
+```sh
+npm test
+npm run lint
+npm run build
+npm run preview
+```
+
+O build estático fica em `frontend/dist/`. Configure `VITE_API_URL=https://supbar.onrender.com` no ambiente de build da hospedagem. Sem configuração explícita, o build de produção usa essa mesma origem como padrão.
+
+As chamadas enviadas ao Render continuam usando `/cardapio`, `/clientes`, `/pedido` e `/pedido/{id}/checkout`, sem prefixo `/api`. O backend precisa permitir a origem publicada no CORS e usar a URL do frontend em `FRONTEND_URL` para o retorno do Mercado Pago. A hospedagem deve servir `index.html` ao abrir `/bar` ou `/dono`, conforme o roteamento existente.
+
+## Fluxo do cliente
+
+1. `POST /clientes` cria a identificação anônima, preservada em `localStorage.uuid_cliente`.
+2. `GET /cardapio` fornece os itens disponíveis. A interface oferece busca, Bebidas/Combos e categorias adicionais retornadas pela API.
+3. O carrinho persistido aceita até 20 produtos diferentes e 20 unidades por produto.
+4. `POST /pedido` envia somente `uuid_client` e `itens: [{ item_id, quantidade }]`. O backend calcula o valor da compra.
+5. Em **Meus pedidos**, **Pagar pedido** chama `POST /pedido/{id}/checkout` e abre o `checkout_url` fornecido pelo servidor. Pedidos antigos com `tipo_pagamento: pix` preservam o QR Pix e o código para copiar.
+6. `GET /clientes/{uuid}/pedidos` atualiza a situação a cada cinco segundos. O frontend aguarda a confirmação do backend; parâmetros da URL de retorno não confirmam pagamento.
+7. O QR de retirada aparece para pedido pago, com código emitido pela API e ainda não retirado. A ampliação usa fundo branco, foco acessível e tenta manter a tela acordada quando há suporte a Wake Lock. O brilho físico é ajustado pelo participante.
+
+Falhas ao criar pedido não causam reenvio automático. A interface orienta a consultar os pedidos antes de tentar novamente.
+
+## Organização e escopo
+
+- `src/App.jsx` e `src/App.css`: cardápio, busca, carrinho e navegação do cliente.
+- `src/MeusPedidos.jsx`: histórico, pagamento e QR de retirada.
+- `src/Dialog.jsx`, `src/QrDialog.jsx`, `src/Icon.jsx`, `src/ProductArt.jsx`: componentes da interface.
+- `src/cart.js` e `src/orders.js`: limites, valores, contrato do pedido e estados de retirada.
+- `src/api.js`: origem configurável, requisições e identificação anônima.
+- `public/assets/supbar.png` e `supbarHero.png`: logo e hero originais. Produtos usam ilustrações genéricas identificadas porque a API não fornece fotos.
+- `tests/cart.test.mjs`: limites, valores, payload e disponibilidade do QR.
+
+`src/main.jsx`, `src/Bar.jsx`, `src/dono.jsx`, `src/index.css` e o proxy de desenvolvimento mantêm o roteamento e a base existentes. Esta etapa concentra a mudança no fluxo do cliente. O backend, os modelos, o banco e a integração de pagamento do servidor permanecem no projeto original.

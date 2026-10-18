@@ -1,710 +1,856 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { EVENT_NAME, identificarCliente, request } from './api'
+import {
+  alterarQuantidade,
+  CART_KEY,
+  categoriaDo,
+  moeda,
+  montarPedido,
+  normalizarBusca,
+  resumoCarrinho,
+  sanitizarCarrinho,
+} from './cart'
+import Icon from './Icon'
+import ProductArt from './ProductArt'
+import Dialog from './Dialog'
 import MeusPedidos from './MeusPedidos'
-import { API_URL } from './api'
 import './App.css'
 
-const moeda = (valor) =>
-  Number(valor).toLocaleString('pt-BR', {
-    style: 'currency',
-    currency: 'BRL',
-  })
-
-function categoriaDo(item) {
-  const categoria = (item.tipo || 'Outros').trim()
-  return /^bebidas?$/i.test(categoria) ? 'Bebidas' : categoria
+function readCart() {
+  try {
+    return sanitizarCarrinho(JSON.parse(localStorage.getItem(CART_KEY)))
+  } catch {
+    return {}
+  }
 }
 
-// Compartilha a identificação entre as montagens do StrictMode.
-let identificacaoEmAndamento = null
-
-function identificarCliente() {
-  const existente = localStorage.getItem('uuid_cliente')
-
-  if (existente) return Promise.resolve(existente)
-
-  if (!identificacaoEmAndamento) {
-    identificacaoEmAndamento = fetch(`${API_URL}/clientes`, {
-      method: 'POST',
-    })
-      .then(async (resposta) => {
-        const dados = await resposta.json()
-
-        if (!resposta.ok || !dados.uuid) {
-          throw new Error('Não foi possível iniciar sua sessão.')
-        }
-
-        localStorage.setItem('uuid_cliente', dados.uuid)
-        return dados.uuid
-      })
-      .finally(() => {
-        identificacaoEmAndamento = null
-      })
-  }
-
-  return identificacaoEmAndamento
-}
-
-function Icone({ nome, ...props }) {
-  const desenhos = {
-    estrela: (
-      <path d="M12 3v18M3 12h18M6 6l12 12M6 18 18 6" />
-    ),
-    seta: <path d="M5 12h14m-6-6 6 6-6 6" />,
-    sacola: (
-      <>
-        <path d="M5 7h14l1 13H4L5 7Z" />
-        <path d="M9 8V6a3 3 0 0 1 6 0v2" />
-      </>
-    ),
-    pedido: (
-      <>
-        <path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z" />
-        <path d="M9 8h6m-6 4h6" />
-      </>
-    ),
-    check: <path d="m5 12 4 4L19 6" />,
-    escudo: (
-      <>
-        <path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6l8-3Z" />
-        <path d="m8 12 3 3 5-6" />
-      </>
-    ),
-  }
-
+function Quantity({
+  value,
+  onChange,
+  label,
+  disabled = false,
+  max = 20,
+  min = 0,
+}) {
   return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.7"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      {...props}
-    >
-      {desenhos[nome]}
-    </svg>
-  )
-}
-
-function ArteProduto({ item }) {
-  const combo = /combo/i.test(item.tipo || '')
-  const copo = /whisky|gin|vodka|drink|cerveja/i.test(item.nome)
-
-  return (
-    <svg
-      className="product-art"
-      viewBox="0 0 180 160"
-      aria-hidden="true"
-    >
-      <ellipse
-        cx="90"
-        cy="140"
-        rx="46"
-        ry="7"
-        fill="currentColor"
-        opacity=".09"
-      />
-
-      {combo ? (
-        <>
-          <g transform="rotate(-12 68 80)">
-            <rect
-              x="42" y="34" width="42" height="99"
-              rx="11" fill="#111"
-            />
-            <path d="M47 53h32v55H47z" fill="#999" />
-            <path
-              d="M52 39h22M51 123h24"
-              stroke="#f9f9f9"
-              strokeWidth="3"
-            />
-          </g>
-          <g transform="rotate(12 112 85)">
-            <rect
-              x="95" y="46" width="42" height="92"
-              rx="11" fill="#f9f9f9" stroke="#111"
-              strokeWidth="2"
-            />
-            <path d="M100 65h32v48h-32z" fill="#111" />
-            <path
-              d="m110 78 12 9-12 12"
-              fill="none"
-              stroke="#999"
-              strokeWidth="4"
-            />
-          </g>
-        </>
-      ) : copo ? (
-        <>
-          <path
-            d="m53 57 8 78q29 13 58 0l8-78Z"
-            fill="#f9f9f9"
-            stroke="#111"
-            strokeWidth="3"
-          />
-          <path
-            d="m59 86 5 45q26 10 52 0l5-45Z"
-            fill="#999"
-          />
-          <path
-            d="m74 77 23 5-5 25-24-5Z"
-            fill="#f9f9f9"
-            opacity=".75"
-          />
-          <path
-            d="m99 93 17-6 6 18-18 5Z"
-            fill="#f9f9f9"
-            opacity=".65"
-          />
-          <ellipse
-            cx="90" cy="57" rx="37" ry="7"
-            fill="#f9f9f9" stroke="#111" strokeWidth="3"
-          />
-          <path
-            d="m110 58 15-32"
-            stroke="#111"
-            strokeWidth="4"
-          />
-          <path
-            d="M125 35q-14-24-29-4l17 12Z"
-            fill="#d7d7d7"
-            stroke="#111"
-            strokeWidth="2"
-          />
-        </>
-      ) : (
-        <>
-          <path
-            d="M76 29h28v22c0 10 18 15 18 30v49c0 13-64 13-64 0V81c0-15 18-20 18-30Z"
-            fill="#f9f9f9"
-            stroke="#111"
-            strokeWidth="3"
-          />
-          <rect
-            x="75" y="21" width="30" height="12"
-            rx="3" fill="#111"
-          />
-          <path d="M60 86h60v34H60z" fill="#d7d7d7" />
-          <path d="m81 99 9-7 9 7-9 12Z" fill="#111" />
-          <path
-            d="M68 71v8m0 46v6"
-            stroke="#111"
-            strokeWidth="3"
-            strokeLinecap="round"
-          />
-        </>
-      )}
-
-      <path
-        d="m143 36 3 8 8 3-8 3-3 8-3-8-8-3 8-3Z"
-        fill="#999"
-      />
-    </svg>
-  )
-}
-
-function App() {
-  const [itens, setItens] = useState([])
-  const [carrinho, setCarrinho] = useState({})
-  const [categoria, setCategoria] = useState('Todos')
-  const [enviando, setEnviando] = useState(false)
-  const [carregando, setCarregando] = useState(true)
-  const [erroCardapio, setErroCardapio] = useState('')
-  const [clientePronto, setClientePronto] = useState(false)
-  const [tentativa, setTentativa] = useState(0)
-  const [mensagem, setMensagem] = useState('')
-  const [sucesso, setSucesso] = useState(false)
-  const [versaoPedidos, setVersaoPedidos] = useState(0)
-
-  useEffect(() => {
-    let ativo = true
-
-    identificarCliente()
-      .then(() => {
-        if (ativo) setClientePronto(true)
-      })
-      .catch(() => {
-        if (ativo) {
-          setSucesso(false)
-          setMensagem(
-            'Não foi possível iniciar sua sessão. Atualize a página para tentar novamente.'
-          )
-        }
-      })
-
-    return () => {
-      ativo = false
-    }
-  }, [])
-
-  useEffect(() => {
-    const controller = new AbortController()
-
-    async function carregarCardapio() {
-      setCarregando(true)
-      setErroCardapio('')
-
-      try {
-        const resposta = await fetch(`${API_URL}/cardapio`, {
-          signal: controller.signal,
-        })
-
-        if (!resposta.ok) throw new Error()
-
-        const dados = await resposta.json()
-        if (!Array.isArray(dados)) throw new Error()
-
-        if (!controller.signal.aborted) setItens(dados)
-      } catch {
-        if (!controller.signal.aborted) {
-          setErroCardapio(
-            'Não conseguimos carregar o cardápio. Vamos tentar de novo?'
-          )
-        }
-      } finally {
-        if (!controller.signal.aborted) setCarregando(false)
-      }
-    }
-
-    carregarCardapio()
-    return () => controller.abort()
-  }, [tentativa])
-
-  function adicionar(id) {
-    setCarrinho((atual) => ({
-      ...atual,
-      [id]: Math.min((atual[id] || 0) + 1, 20),
-    }))
-  }
-
-  function remover(id) {
-    setCarrinho((atual) => ({
-      ...atual,
-      [id]: Math.max((atual[id] || 0) - 1, 0),
-    }))
-  }
-
-  const selecionados = itens.filter((item) => carrinho[item.id] > 0)
-
-  const total = selecionados.reduce(
-    (soma, item) => soma + Number(item.preco) * carrinho[item.id],
-    0
-  )
-
-  const quantidadeTotal = selecionados.reduce(
-    (soma, item) => soma + carrinho[item.id],
-    0
-  )
-
-  const categorias = ['Todos', ...new Set(itens.map(categoriaDo))]
-
-  const visiveis = categoria === 'Todos'
-    ? itens
-    : itens.filter((item) => categoriaDo(item) === categoria)
-
-  async function finalizarPedido() {
-    if (enviando || quantidadeTotal === 0) return
-
-    const uuid = localStorage.getItem('uuid_cliente')
-
-    if (!uuid) {
-      setSucesso(false)
-      setMensagem('Atualize a página para iniciar sua sessão.')
-      return
-    }
-
-    const itensPedido = selecionados.map((item) => ({
-      item_id: item.id,
-      quantidade: carrinho[item.id],
-    }))
-
-    if (itensPedido.length > 20) {
-      setSucesso(false)
-      setMensagem('Escolha até 20 produtos diferentes por pedido.')
-      return
-    }
-
-    setEnviando(true)
-    setMensagem('')
-
-    try {
-      const resposta = await fetch(`${API_URL}/pedido`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          uuid_client: uuid,
-          itens: itensPedido,
-        }),
-      })
-
-      const dados = await resposta.json()
-
-      if (resposta.ok) {
-        setCarrinho({})
-        setSucesso(true)
-        setMensagem(
-          `Pedido #${dados.pedido_id} criado! Abra Meus pedidos para pagar.`
-        )
-        setVersaoPedidos((valor) => valor + 1)
-      } else {
-        setSucesso(false)
-        setMensagem(
-          typeof dados.detail === 'string'
-            ? dados.detail
-            : 'Não foi possível enviar o pedido.'
-        )
-      }
-    } catch {
-      setSucesso(false)
-      setMensagem(
-        'Conexão interrompida. Confira Meus pedidos antes de tentar novamente.'
-      )
-    } finally {
-      setEnviando(false)
-    }
-  }
-
-  return (
-    <div className="supbar-app">
-      <div
-        className="announcement-bar"
-        aria-label="Peça pelo celular e retire no balcão"
+    <div className="quantity-control">
+      <button
+        type="button"
+        onClick={() => onChange(-1)}
+        disabled={disabled || value <= min}
+        aria-label={`Remover uma unidade de ${label}`}
       >
-        <span>SEU ROLÊ. SUAS ESCOLHAS.</span>
-        <Icone nome="estrela" />
-        <span>DO CELULAR AO BALCÃO.</span>
-        <Icone nome="estrela" />
-        <span>SUPBAR — NO SEU RITMO.</span>
-      </div>
-
-      <header className="site-header">
-        <a
-          className="brand"
-          href="#inicio"
-          aria-label="SUPBAR, início"
-        >
-          SUP<span className="brand-outline">BAR</span>
-          <span className="brand-dot">
-            <Icone nome="estrela" />
-          </span>
-        </a>
-
-        <nav className="header-nav" aria-label="Navegação principal">
-          <a href="#cardapio">CARDÁPIO</a>
-          <span>NO SEU RITMO.</span>
-        </nav>
-
-        <a className="orders-link" href="#meus-pedidos">
-          <Icone nome="pedido" />
-          Meus pedidos
-          <Icone nome="seta" />
-        </a>
-      </header>
-
-      <main className="customer-main" id="inicio">
-        <section className="menu-hero" aria-labelledby="hero-title">
-          <div className="hero-copy">
-            <span className="eyebrow">
-              <span className="live-dot" />
-              SUPBAR / CARDÁPIO DIGITAL
-            </span>
-
-            <h1 id="hero-title">
-              SEU ROLÊ.<br />
-              <span>SUAS REGRAS.</span>
-            </h1>
-
-            <p>
-              A próxima rodada começa aqui.<br />
-              Escolha, pague e retire no balcão.
-            </p>
-
-            <a className="hero-cta" href="#cardapio">
-              Bora escolher <Icone nome="seta" />
-            </a>
-          </div>
-
-          <div className="hero-art" aria-hidden="true">
-            <svg className="hero-wire" viewBox="0 0 400 380" fill="none">
-              <g
-                transform="translate(200 185) rotate(-24)"
-                stroke="#eee"
-                strokeWidth="1"
-                opacity=".5"
-              >
-                {Array.from({ length: 18 }, (_, indice) => (
-                  <ellipse
-                    key={indice}
-                    rx={40 + indice * 6}
-                    ry={130 - indice * 3}
-                    transform={`rotate(${indice * 10})`}
-                  />
-                ))}
-              </g>
-            </svg>
-
-            <div className="hero-ticket">
-              <span>SUPBAR / ACESSO DIGITAL</span>
-              <strong>PEÇA.<br />PAGUE.<br />CURTA.</strong>
-              <div className="ticket-line" />
-              <small>APRESENTE SEU QR NO BALCÃO</small>
-              <div className="ticket-barcode" />
-              <span className="ticket-id">
-                SB — 001 / SEU PRÓXIMO PEDIDO
-              </span>
-            </div>
-
-            <span className="hero-stamp">
-              SUPBAR
-              <strong>AFTER<br />HOURS.</strong>
-              <span><Icone nome="seta" /></span>
-            </span>
-          </div>
-        </section>
-
-        <div className="how-it-works" aria-label="Como pedir">
-          <span><b>01</b> Escolha seus favoritos</span>
-          <span><b>02</b> Pague no Mercado Pago</span>
-          <span><b>03</b> Mostre o QR no balcão</span>
-        </div>
-
-        <div className="menu-layout">
-          <section
-            className="menu-section"
-            id="cardapio"
-            aria-labelledby="menu-title"
-          >
-            <div className="section-heading">
-              <div>
-                <span className="eyebrow">ESCOLHA SUA RODADA</span>
-                <h2 id="menu-title">NO CARDÁPIO.</h2>
-              </div>
-              <span className="menu-count">{itens.length} opções</span>
-            </div>
-
-            <div
-              className="category-tabs"
-              role="group"
-              aria-label="Filtrar por categoria"
-            >
-              {categorias.map((nome) => (
-                <button
-                  key={nome}
-                  className={
-                    nome === categoria
-                      ? 'category-button is-active'
-                      : 'category-button'
-                  }
-                  aria-pressed={nome === categoria}
-                  onClick={() => setCategoria(nome)}
-                >
-                  {nome}
-                </button>
-              ))}
-            </div>
-
-            {carregando ? (
-              <div className="menu-empty" role="status">
-                Preparando o cardápio…
-              </div>
-            ) : erroCardapio ? (
-              <div className="menu-empty" role="alert">
-                <p>{erroCardapio}</p>
-                <button
-                  className="secondary-button"
-                  onClick={() => setTentativa((valor) => valor + 1)}
-                >
-                  Tentar novamente
-                </button>
-              </div>
-            ) : visiveis.length === 0 ? (
-              <div className="menu-empty">
-                Nenhum produto disponível nesta categoria por enquanto.
-              </div>
-            ) : (
-              <div className="product-grid">
-                {visiveis.map((item) => (
-                  <article
-                    key={item.id}
-                    className={
-                      carrinho[item.id]
-                        ? 'product-card is-selected'
-                        : 'product-card'
-                    }
-                  >
-                    <div
-                      className={
-                        /combo/i.test(item.tipo || '')
-                          ? 'product-picture is-combo'
-                          : 'product-picture'
-                      }
-                    >
-                      <span className="product-tag">
-                        {categoriaDo(item)}
-                      </span>
-
-                      <ArteProduto item={item} />
-
-                      {carrinho[item.id] > 0 && (
-                        <span
-                          className="selected-marker"
-                          aria-label="No seu pedido"
-                        >
-                          <Icone nome="check" />
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="product-details">
-                      <h3>{item.nome}</h3>
-
-                      <div className="product-bottom">
-                        <strong className="product-price">
-                          {moeda(item.preco)}
-                        </strong>
-
-                        <div
-                          className="quantity-control"
-                          aria-label={`Quantidade de ${item.nome}`}
-                        >
-                          <button
-                            aria-label={`Remover uma unidade de ${item.nome}`}
-                            onClick={() => remover(item.id)}
-                            disabled={enviando || !carrinho[item.id]}
-                          >
-                            −
-                          </button>
-                          <span aria-live="polite">
-                            {carrinho[item.id] || 0}
-                          </span>
-                          <button
-                            aria-label={`Adicionar uma unidade de ${item.nome}`}
-                            onClick={() => adicionar(item.id)}
-                            disabled={enviando || carrinho[item.id] >= 20}
-                          >
-                            +
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            )}
-          </section>
-
-          <aside className="cart-panel" aria-labelledby="cart-title">
-            <div className="cart-heading">
-              <span className="cart-icon"><Icone nome="sacola" /></span>
-              <h2 id="cart-title">SEU PEDIDO</h2>
-              <span className="cart-count">{quantidadeTotal}</span>
-            </div>
-
-            <div className="cart-content">
-              {selecionados.length === 0 ? (
-                <div className="cart-empty">
-                  <span>
-                    Um bom rolê começa<br />com uma boa escolha.
-                  </span>
-                  <p>
-                    Adicione seus favoritos<br />para montar o pedido.
-                  </p>
-                </div>
-              ) : (
-                <ul className="cart-lines">
-                  {selecionados.map((item) => (
-                    <li key={item.id}>
-                      <span className="cart-item-quantity">
-                        {carrinho[item.id]}×
-                      </span>
-                      <span>{item.nome}</span>
-                      <strong>
-                        {moeda(Number(item.preco) * carrinho[item.id])}
-                      </strong>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-
-            <div className="cart-total">
-              <span>
-                Total do pedido
-                <small>
-                  {quantidadeTotal}{' '}
-                  {quantidadeTotal === 1
-                    ? 'item selecionado'
-                    : 'itens selecionados'}
-                </small>
-              </span>
-              <strong>{moeda(total)}</strong>
-            </div>
-
-            <button
-              className="checkout-button"
-              onClick={finalizarPedido}
-              disabled={
-                enviando || quantidadeTotal === 0 || !clientePronto
-              }
-            >
-              {enviando ? 'Enviando pedido…' : 'Criar pedido'}
-              <Icone nome="seta" />
-            </button>
-
-            <p className="cart-note">
-              <Icone nome="escudo" />
-              O pagamento é feito na próxima etapa.
-            </p>
-          </aside>
-        </div>
-
-        {mensagem && (
-          <div
-            className={
-              sucesso
-                ? 'feedback-message is-success'
-                : 'feedback-message'
-            }
-            role={sucesso ? 'status' : 'alert'}
-          >
-            {sucesso && <Icone nome="check" />}
-            <p>{mensagem}</p>
-            {sucesso && (
-              <a href="#meus-pedidos">
-                Ver pedido <Icone nome="seta" />
-              </a>
-            )}
-          </div>
-        )}
-
-        <section
-          className="orders-panel"
-          id="meus-pedidos"
-          aria-label="Meus pedidos"
-        >
-          <span className="eyebrow">
-            DA PRIMEIRA ESCOLHA À RETIRADA
-          </span>
-
-          {clientePronto ? (
-            <MeusPedidos key={versaoPedidos} />
-          ) : (
-            <p>Iniciando sua sessão…</p>
-          )}
-        </section>
-      </main>
-
-      <footer className="site-footer">
-        <a className="brand" href="#inicio">
-          SUP<span className="brand-outline">BAR</span>
-          <span className="brand-dot"><Icone nome="estrela" /></span>
-        </a>
-        <p>DO CELULAR AO BALCÃO. NO SEU RITMO.</p>
-        <a href="#inicio">Voltar ao topo ↑</a>
-      </footer>
+        <Icon name="minus" size={15} />
+      </button>
+      <span aria-live="polite" aria-atomic="true">
+        {value}
+      </span>
+      <button
+        type="button"
+        onClick={() => onChange(1)}
+        disabled={disabled || value >= max}
+        aria-label={`Adicionar uma unidade de ${label}`}
+      >
+        <Icon name="plus" size={15} />
+      </button>
     </div>
   )
 }
 
-export default App
+function ProductDetails({ item, existing, onAdd, onClose, disabled }) {
+  const max = 20 - existing
+  const [qty, setQty] = useState(1)
+  return (
+    <Dialog
+      title="Detalhes do item"
+      onClose={onClose}
+      className="product-dialog"
+    >
+      <div className="product-detail-picture">
+        <ProductArt item={item} large />
+        <span>Imagem ilustrativa</span>
+      </div>
+      <div className="product-detail-copy">
+        <span className="eyebrow">{categoriaDo(item)}</span>
+        <h2>{item.nome}</h2>
+        <strong className="detail-price">{moeda(item.preco)}</strong>
+        {item.descricao && <p className="muted">{item.descricao}</p>}
+        <div className="detail-pickup">
+          <Icon name="location" size={17} /> Retirada no balcão da festa
+        </div>
+        {existing > 0 && (
+          <p className="small muted">
+            Você já tem {existing} {existing === 1 ? 'unidade' : 'unidades'} no
+            carrinho.
+          </p>
+        )}
+        <div className="product-detail-actions">
+          <Quantity
+            value={Math.min(qty, max)}
+            onChange={(delta) =>
+              setQty((value) => Math.max(1, Math.min(max, value + delta)))
+            }
+            label={item.nome}
+            min={1}
+            max={max}
+            disabled={disabled || max === 0}
+          />
+          <button
+            className="button button-primary"
+            disabled={disabled || max === 0}
+            onClick={() => {
+              onAdd(item.id, Math.min(qty, max))
+              onClose()
+            }}
+          >
+            {max === 0 ? (
+              'Limite no carrinho'
+            ) : (
+              <>
+                Adicionar · {moeda(item.preco * Math.min(qty, max))}{' '}
+                <Icon name="plus" size={17} />
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+    </Dialog>
+  )
+}
+
+function Cart({
+  itens,
+  carrinho,
+  enviando,
+  clientePronto,
+  onChange,
+  onCheckout,
+  onExplore,
+  error,
+  onRetrySession,
+}) {
+  const { selecionados, quantidade, total } = resumoCarrinho(itens, carrinho)
+  return (
+    <div className="cart-inner">
+      <div className="cart-title">
+        <div>
+          <Icon name="bag" />
+          <h2>Seu carrinho</h2>
+        </div>
+        <span>{quantidade}</span>
+      </div>
+      {quantidade === 0 ? (
+        <div className="cart-empty">
+          <div className="cart-empty-art">
+            <Icon name="bag" size={38} />
+            <span className="cart-empty-spark">
+              <Icon name="sparkle" size={16} />
+            </span>
+          </div>
+          <h3>Falta só escolher.</h3>
+          <p>
+            Adicione suas bebidas e combos.
+            <br />A próxima rodada começa aqui.
+          </p>
+          <button className="text-button cart-explore" onClick={onExplore}>
+            Explorar cardápio <Icon name="arrow" size={15} />
+          </button>
+        </div>
+      ) : (
+        <ul className="cart-lines">
+          {selecionados.map((item) => (
+            <li key={item.id}>
+              <div className="cart-line-name">
+                <strong>{item.nome}</strong>
+                <span>{moeda(Number(item.preco) * carrinho[item.id])}</span>
+              </div>
+              <div className="cart-line-actions">
+                <span className="muted small">
+                  {moeda(item.preco)} / unidade
+                </span>
+                <Quantity
+                  value={carrinho[item.id]}
+                  onChange={(delta) => onChange(item.id, delta)}
+                  label={item.nome}
+                  disabled={enviando}
+                />
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="cart-summary">
+        <div>
+          <span>Subtotal</span>
+          <span>{moeda(total)}</span>
+        </div>
+        <div className="cart-grand-total">
+          <strong>Total</strong>
+          <strong>{moeda(total)}</strong>
+        </div>
+        <p>
+          <Icon name="location" size={14} /> Retirada no balcão · sem entrega
+        </p>
+      </div>
+      {error && (
+        <div className="cart-session-error" role="alert">
+          <p>{error}</p>
+          <button className="text-button" onClick={onRetrySession}>
+            Tentar novamente
+          </button>
+        </div>
+      )}
+      <button
+        className="button button-primary cart-checkout"
+        onClick={onCheckout}
+        disabled={enviando || !quantidade || !clientePronto}
+      >
+        {enviando ? (
+          <>
+            <span className="spinner" /> Criando pedido…
+          </>
+        ) : (
+          <>
+            Criar pedido <Icon name="arrow" />
+          </>
+        )}
+      </button>
+      <p className="cart-payment-note">
+        <Icon name="shield" size={14} /> Você paga na próxima etapa, pelo
+        Mercado Pago.
+      </p>
+    </div>
+  )
+}
+
+export default function App() {
+  const [itens, setItens] = useState([])
+  const [carrinho, setCarrinho] = useState(readCart)
+  const [categoria, setCategoria] = useState('Todos')
+  const [busca, setBusca] = useState('')
+  const [view, setView] = useState(() => {
+    try {
+      return location.hash === '#pedidos' ||
+        localStorage.getItem('supbar.aba.v1') === 'pedidos'
+        ? 'pedidos'
+        : 'cardapio'
+    } catch {
+      return 'cardapio'
+    }
+  })
+  const [enviando, setEnviando] = useState(false)
+  const enviandoRef = useRef(false)
+  const [carregando, setCarregando] = useState(true)
+  const [erroCardapio, setErroCardapio] = useState('')
+  const [clientePronto, setClientePronto] = useState(false)
+  const [erroSessao, setErroSessao] = useState('')
+  const [tentativa, setTentativa] = useState(0)
+  const [sessaoTentativa, setSessaoTentativa] = useState(0)
+  const [mensagem, setMensagem] = useState(null)
+  const [versaoPedidos, setVersaoPedidos] = useState(0)
+  const [paidCount, setPaidCount] = useState(0)
+  const [cartOpen, setCartOpen] = useState(false)
+  const [detalhe, setDetalhe] = useState(null)
+  const searchRef = useRef(null)
+
+  useEffect(() => {
+    let ativo = true
+    identificarCliente()
+      .then(() => {
+        if (ativo) {
+          setClientePronto(true)
+          setErroSessao('')
+        }
+      })
+      .catch((error) => {
+        if (ativo) setErroSessao(error.message)
+      })
+    return () => {
+      ativo = false
+    }
+  }, [sessaoTentativa])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    async function carregar() {
+      setCarregando(true)
+      setErroCardapio('')
+      try {
+        const dados = await request('/cardapio', { signal: controller.signal })
+        if (
+          !Array.isArray(dados) ||
+          dados.some(
+            (item) =>
+              !Number.isFinite(Number(item.preco)) || Number(item.preco) < 0
+          )
+        )
+          throw new Error('Não foi possível ler o cardápio.')
+        if (!controller.signal.aborted) {
+          setItens(dados)
+          setCarrinho((atual) =>
+            Object.fromEntries(
+              Object.entries(atual).filter(([id]) =>
+                dados.some((item) => String(item.id) === id)
+              )
+            )
+          )
+        }
+      } catch (error) {
+        if (!controller.signal.aborted) setErroCardapio(error.message)
+      } finally {
+        if (!controller.signal.aborted) setCarregando(false)
+      }
+    }
+    carregar()
+    return () => controller.abort()
+  }, [tentativa])
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(CART_KEY, JSON.stringify(carrinho))
+    } catch {
+      /* O carrinho continua disponível durante esta visita. */
+    }
+  }, [carrinho])
+  useEffect(() => {
+    try {
+      localStorage.setItem('supbar.aba.v1', view)
+    } catch {
+      /* Navegação ainda funciona sem persistência. */
+    }
+  }, [view])
+  useEffect(() => {
+    if (!mensagem) return
+    const timer = setTimeout(
+      () => setMensagem(null),
+      mensagem.error ? 12000 : 5000
+    )
+    return () => clearTimeout(timer)
+  }, [mensagem])
+  const onCounts = useCallback((value) => setPaidCount(value), [])
+
+  function navigate(next) {
+    setView(next)
+    setCartOpen(false)
+    window.scrollTo({ top: 0, behavior: 'auto' })
+  }
+  function alterar(id, delta) {
+    if (delta > 0 && !carrinho[id] && Object.keys(carrinho).length >= 20) {
+      setMensagem({
+        text: 'Você pode escolher até 20 produtos diferentes por pedido.',
+        error: true,
+      })
+      return
+    }
+    setCarrinho((atual) => alterarQuantidade(atual, id, delta))
+  }
+  const { selecionados, quantidade, total } = resumoCarrinho(itens, carrinho)
+  const extras = [...new Set(itens.map(categoriaDo))].filter(
+    (value) => !['Bebidas', 'Combos'].includes(value)
+  )
+  const categorias = ['Todos', 'Bebidas', 'Combos', ...extras]
+  const termo = normalizarBusca(busca)
+  const visiveis = itens.filter(
+    (item) =>
+      (categoria === 'Todos' || categoriaDo(item) === categoria) &&
+      (!termo ||
+        normalizarBusca(`${item.nome} ${item.descricao || ''}`).includes(termo))
+  )
+
+  async function finalizarPedido() {
+    if (enviandoRef.current || !quantidade) return
+    const uuid = localStorage.getItem('uuid_cliente')
+    if (!uuid) {
+      setMensagem({
+        text: 'Sua sessão ainda está sendo iniciada. Tente novamente em instantes.',
+        error: true,
+      })
+      return
+    }
+    enviandoRef.current = true
+    setEnviando(true)
+    try {
+      const dados = await request('/pedido', {
+        method: 'POST',
+        body: montarPedido(uuid, selecionados, carrinho),
+      })
+      if (!dados.pedido_id)
+        throw new Error('Confira seus pedidos antes de tentar novamente.')
+      setCarrinho({})
+      localStorage.setItem('supbar.ultimo_pedido', String(dados.pedido_id))
+      setVersaoPedidos((value) => value + 1)
+      navigate('pedidos')
+      setMensagem({
+        text: `Pedido #${dados.pedido_id} criado. Agora é só finalizar o pagamento.`,
+        error: false,
+      })
+    } catch (error) {
+      setMensagem({
+        text: error.status
+          ? error.message
+          : 'A conexão foi interrompida. Confira seus pedidos antes de enviar novamente.',
+        error: true,
+      })
+    } finally {
+      enviandoRef.current = false
+      setEnviando(false)
+    }
+  }
+
+  const cartProps = {
+    itens,
+    carrinho,
+    enviando,
+    clientePronto,
+    onChange: alterar,
+    onCheckout: finalizarPedido,
+    onExplore: () => {
+      setCartOpen(false)
+      navigate('cardapio')
+    },
+    error: erroSessao,
+    onRetrySession: () => setSessaoTentativa((value) => value + 1),
+  }
+  return (
+    <div className="supbar-app">
+      <a className="skip-link" href="#conteudo">
+        Pular para o conteúdo
+      </a>
+      <div className="announcement-bar">
+        <span>MENOS FILA. MAIS FESTA.</span>
+        <span className="announcement-divider">✳</span>
+        <span>DO CELULAR AO BALCÃO.</span>
+      </div>
+      <header className="site-header">
+        <div className="header-inner">
+          <button
+            className="brand"
+            aria-label="SupBar, início"
+            onClick={() => navigate('cardapio')}
+          >
+            <img
+              src="/assets/supbar.png"
+              alt="SupBar"
+              width="1774"
+              height="887"
+            />
+          </button>
+          <nav className="header-nav" aria-label="Navegação principal">
+            <button
+              className={view === 'cardapio' ? 'is-active' : ''}
+              onClick={() => navigate('cardapio')}
+            >
+              Cardápio
+            </button>
+            <button
+              className={view === 'pedidos' ? 'is-active' : ''}
+              onClick={() => navigate('pedidos')}
+            >
+              Meus pedidos
+              {paidCount > 0 && <span className="nav-count">{paidCount}</span>}
+            </button>
+          </nav>
+          <button
+            className="header-cart"
+            onClick={() => setCartOpen(true)}
+            aria-label={`Abrir carrinho, ${quantidade} itens`}
+          >
+            <Icon name="bag" />
+            <span>Carrinho</span>
+            <b>{quantidade}</b>
+          </button>
+        </div>
+      </header>
+      <main id="conteudo" className="customer-main">
+        <div hidden={view !== 'cardapio'}>
+          <section
+            className="hero-section"
+            aria-label="SupBar, cardápio digital"
+          >
+            <div className="hero-image-wrap">
+              <img
+                className="hero-image"
+                src="/assets/supbarHero.png"
+                width="1672"
+                height="941"
+                alt=""
+                fetchPriority="high"
+              />
+              <div className="hero-image-caption">
+                <span>SUPBAR EXPERIENCE</span>
+                <span>
+                  FEITO PARA O SEU ROLÊ <Icon name="sparkle" size={13} />
+                </span>
+              </div>
+            </div>
+            <div className="hero-intro">
+              <div>
+                <div className="event-line">
+                  <span className="subtle-dot" />
+                  {EVENT_NAME}
+                </div>
+                <h1>
+                  Sua próxima rodada
+                  <br className="mobile-break" /> começa aqui.
+                </h1>
+                <p>
+                  Escolha, pague e aproveite. A gente se encontra no balcão.
+                </p>
+              </div>
+              <div className="hero-pickup">
+                <div className="pickup-icon">
+                  <Icon name="location" size={21} />
+                </div>
+                <div>
+                  <strong>Retirada no balcão</strong>
+                  <span>Peça do seu jeito. Sem cadastro.</span>
+                </div>
+                <Icon name="arrow" size={17} />
+              </div>
+            </div>
+          </section>
+          <div className="benefits-strip">
+            <span>
+              <Icon name="user" size={17} /> Compra sem cadastro
+            </span>
+            <span>
+              <Icon name="shield" size={17} /> Pagamento via Mercado Pago
+            </span>
+            <span>
+              <Icon name="qr" size={17} /> QR Code para retirar
+            </span>
+          </div>
+          <div className="menu-layout">
+            <section className="menu-section" aria-labelledby="menu-title">
+              <div className="section-heading">
+                <div>
+                  <span className="eyebrow">ESCOLHA SUA RODADA</span>
+                  <h2 id="menu-title">O que vai ser hoje?</h2>
+                </div>
+                <span className="menu-count">
+                  {carregando
+                    ? 'Carregando…'
+                    : `${itens.length} ${itens.length === 1 ? 'opção' : 'opções'}`}
+                </span>
+              </div>
+              <div className="menu-toolbar">
+                <div
+                  className="category-tabs"
+                  role="group"
+                  aria-label="Filtrar por categoria"
+                >
+                  {categorias.map((nome) => (
+                    <button
+                      key={nome}
+                      className={`category-button${categoria === nome ? ' is-active' : ''}`}
+                      onClick={() => setCategoria(nome)}
+                      aria-pressed={categoria === nome}
+                    >
+                      {nome}
+                      {nome !== 'Todos' && (
+                        <span>
+                          {
+                            itens.filter((item) => categoriaDo(item) === nome)
+                              .length
+                          }
+                        </span>
+                      )}
+                    </button>
+                  ))}
+                </div>
+                <div className="search-box">
+                  <Icon name="search" size={18} />
+                  <input
+                    ref={searchRef}
+                    aria-label="Buscar bebida ou combo"
+                    placeholder="Buscar no cardápio"
+                    value={busca}
+                    onChange={(event) => setBusca(event.target.value)}
+                    type="search"
+                  />
+                  {busca && (
+                    <button
+                      className="search-clear"
+                      aria-label="Limpar busca"
+                      onClick={() => {
+                        setBusca('')
+                        searchRef.current?.focus()
+                      }}
+                    >
+                      <Icon name="close" size={15} />
+                    </button>
+                  )}
+                </div>
+              </div>
+              {carregando ? (
+                <div
+                  className="product-grid menu-skeleton"
+                  role="status"
+                  aria-label="Carregando cardápio"
+                >
+                  {[0, 1, 2, 3].map((id) => (
+                    <div className="product-skeleton" key={id}>
+                      <div>
+                        <i />
+                        <i />
+                        <i />
+                      </div>
+                      <span />
+                    </div>
+                  ))}
+                </div>
+              ) : erroCardapio ? (
+                <div className="menu-state" role="alert">
+                  <Icon name="info" size={28} />
+                  <h3>Uma pausa rápida por aqui.</h3>
+                  <p>{erroCardapio}</p>
+                  <button
+                    className="button button-primary"
+                    onClick={() => setTentativa((value) => value + 1)}
+                  >
+                    Tentar novamente <Icon name="refresh" size={17} />
+                  </button>
+                </div>
+              ) : visiveis.length === 0 ? (
+                <div className="menu-state">
+                  <Icon name={busca ? 'search' : 'glass'} size={28} />
+                  <h3>
+                    {busca
+                      ? 'Não encontramos esse item.'
+                      : categoria === 'Combos'
+                        ? 'Os combos chegam por aqui.'
+                        : 'O cardápio está sendo preparado.'}
+                  </h3>
+                  <p>
+                    {busca
+                      ? 'Tente outro nome ou confira as outras categorias.'
+                      : categoria === 'Combos'
+                        ? 'Nenhum combo está disponível neste momento. Que tal escolher uma bebida?'
+                        : 'Quando os itens estiverem disponíveis, eles aparecerão aqui.'}
+                  </p>
+                  {(busca || categoria !== 'Todos') && (
+                    <button
+                      className="button button-outline"
+                      onClick={() => {
+                        setBusca('')
+                        setCategoria('Todos')
+                      }}
+                    >
+                      Ver todo o cardápio <Icon name="arrow" size={17} />
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="product-grid">
+                  {visiveis.map((item) => (
+                    <article
+                      className={`product-card${carrinho[item.id] ? ' is-selected' : ''}`}
+                      key={item.id}
+                    >
+                      <button
+                        className="product-summary"
+                        onClick={() => setDetalhe(item)}
+                        aria-label={`Ver detalhes de ${item.nome}`}
+                      >
+                        <div className="product-copy">
+                          <span className="product-category">
+                            {categoriaDo(item)}
+                          </span>
+                          <h3>{item.nome}</h3>
+                          {item.descricao && <p>{item.descricao}</p>}
+                          <span className="product-unit">
+                            Retirada no balcão
+                          </span>
+                        </div>
+                        <div className="product-picture">
+                          <ProductArt item={item} />
+                          {carrinho[item.id] > 0 && (
+                            <span className="selected-marker">
+                              <Icon name="check" size={12} />
+                            </span>
+                          )}
+                        </div>
+                      </button>
+                      <div className="product-bottom">
+                        <strong className="product-price">
+                          {moeda(item.preco)}
+                        </strong>
+                        <Quantity
+                          value={carrinho[item.id] || 0}
+                          onChange={(delta) => alterar(item.id, delta)}
+                          label={item.nome}
+                          disabled={enviando}
+                        />
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+              <p className="catalog-footnote">
+                Imagens ilustrativas. Os itens e valores são os disponíveis no
+                cardápio.
+              </p>
+              <div className="how-it-works">
+                <div className="how-intro">
+                  <Icon name="sparkle" size={24} />
+                  <h3>
+                    A festa continua.
+                    <br />A fila, não precisa.
+                  </h3>
+                </div>
+                <div className="how-steps">
+                  <div>
+                    <span>01</span>
+                    <strong>Escolha</strong>
+                    <p>Monte sua rodada.</p>
+                  </div>
+                  <div>
+                    <span>02</span>
+                    <strong>Pague</strong>
+                    <p>Pelo Mercado Pago.</p>
+                  </div>
+                  <div>
+                    <span>03</span>
+                    <strong>Retire</strong>
+                    <p>Mostre o QR no balcão.</p>
+                  </div>
+                </div>
+              </div>
+            </section>
+            <aside className="cart-panel" aria-label="Resumo do carrinho">
+              <Cart {...cartProps} />
+            </aside>
+          </div>
+        </div>
+        <section
+          hidden={view !== 'pedidos'}
+          className="orders-page"
+          aria-label="Meus pedidos"
+        >
+          {clientePronto ? (
+            <MeusPedidos
+              key={versaoPedidos}
+              onExplore={() => navigate('cardapio')}
+              onCounts={onCounts}
+            />
+          ) : (
+            <div className="orders-loading" role="status">
+              <span className="spinner" />
+              <p>{erroSessao || 'Preparando sua sessão…'}</p>
+              {erroSessao && (
+                <button
+                  className="button button-outline"
+                  onClick={() => setSessaoTentativa((value) => value + 1)}
+                >
+                  Tentar novamente
+                </button>
+              )}
+            </div>
+          )}
+        </section>
+      </main>
+      <footer className="site-footer">
+        <div className="footer-top">
+          <button
+            className="brand footer-brand"
+            onClick={() => navigate('cardapio')}
+            aria-label="SupBar, voltar ao cardápio"
+          >
+            <img
+              src="/assets/supbar.png"
+              alt="SupBar"
+              width="1774"
+              height="887"
+            />
+          </button>
+          <p>
+            Feito para brindar.
+            <br />
+            <span>Do celular ao balcão.</span>
+          </p>
+          <span className="footer-pickup">
+            <Icon name="qr" size={18} /> Seu pedido. Seu QR. Seu rolê.
+          </span>
+        </div>
+        <div className="footer-bottom">
+          <span>© {new Date().getFullYear()} SupBar</span>
+          <span>Pagamento processado pelo Mercado Pago.</span>
+        </div>
+      </footer>
+      <nav className="mobile-nav" aria-label="Navegação no celular">
+        <button
+          className={view === 'cardapio' ? 'is-active' : ''}
+          onClick={() => navigate('cardapio')}
+          aria-current={view === 'cardapio' ? 'page' : undefined}
+        >
+          <Icon name="glass" />
+          <span>Cardápio</span>
+        </button>
+        <button
+          className={view === 'pedidos' ? 'is-active' : ''}
+          onClick={() => navigate('pedidos')}
+          aria-current={view === 'pedidos' ? 'page' : undefined}
+        >
+          <span className="mobile-order-icon">
+            <Icon name="receipt" />
+            {paidCount > 0 && <b>{paidCount}</b>}
+          </span>
+          <span>Pedidos</span>
+        </button>
+      </nav>
+      {view === 'cardapio' && quantidade > 0 && (
+        <button className="mobile-cart-bar" onClick={() => setCartOpen(true)}>
+          <span className="mobile-cart-qty">{quantidade}</span>
+          <span>Ver carrinho</span>
+          <strong>{moeda(total)}</strong>
+          <Icon name="arrow" size={18} />
+        </button>
+      )}
+      {cartOpen && (
+        <Dialog
+          title="Seu carrinho"
+          onClose={() => setCartOpen(false)}
+          className="cart-dialog"
+        >
+          <Cart {...cartProps} />
+        </Dialog>
+      )}
+      {detalhe && (
+        <ProductDetails
+          item={detalhe}
+          existing={carrinho[detalhe.id] || 0}
+          onAdd={alterar}
+          onClose={() => setDetalhe(null)}
+          disabled={enviando}
+        />
+      )}
+      {mensagem && (
+        <div
+          className={`toast${mensagem.error ? ' toast-error' : ''}`}
+          role={mensagem.error ? 'alert' : 'status'}
+        >
+          <Icon name={mensagem.error ? 'info' : 'check'} size={19} />
+          <p>{mensagem.text}</p>
+          {mensagem.error && (
+            <button
+              className="text-button"
+              onClick={() => {
+                navigate('pedidos')
+                setMensagem(null)
+              }}
+            >
+              Ver pedidos
+            </button>
+          )}
+          <button
+            className="icon-button"
+            aria-label="Fechar mensagem"
+            onClick={() => setMensagem(null)}
+          >
+            <Icon name="close" size={17} />
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}

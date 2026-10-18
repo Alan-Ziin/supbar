@@ -1,3 +1,5 @@
+import { fetchJson } from './http'
+
 const configuredUrl = (
   import.meta.env.VITE_API_URL ||
   (import.meta.env.DEV ? '/api' : 'https://supbar.onrender.com')
@@ -7,38 +9,8 @@ const configuredUrl = (
 export const API_URL = configuredUrl
 export const EVENT_NAME = import.meta.env.VITE_EVENT_NAME || 'Cardápio da festa'
 
-export async function request(path, { method = 'GET', body, signal } = {}) {
-  const timeout = AbortSignal.timeout(45000)
-  let response
-  try {
-    response = await fetch(`${API_URL}${path}`, {
-      method,
-      ...(body !== undefined && {
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      }),
-      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-    })
-  } catch (error) {
-    if (signal?.aborted) throw error
-    throw new Error(
-      'A conexão foi interrompida. Tente novamente em instantes.',
-      { cause: error }
-    )
-  }
-  const data = await response.json().catch(() => null)
-  if (!response.ok) {
-    const error = new Error(
-      typeof data?.detail === 'string'
-        ? data.detail
-        : 'Não foi possível concluir. Tente novamente.'
-    )
-    error.status = response.status
-    throw error
-  }
-  if (data === null)
-    throw new Error('Não conseguimos ler a resposta. Tente novamente.')
-  return data
+export function request(path, options) {
+  return fetchJson(`${API_URL}${path}`, options)
 }
 
 let identificacaoEmAndamento = null

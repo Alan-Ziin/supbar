@@ -61,8 +61,17 @@ Falhas ao criar pedido não causam reenvio automático. A interface orienta a co
 - `src/MeusPedidos.jsx`: histórico, pagamento e QR de retirada.
 - `src/Dialog.jsx`, `src/QrDialog.jsx`, `src/Icon.jsx`, `src/ProductArt.jsx`: componentes da interface.
 - `src/cart.js` e `src/orders.js`: limites, valores, contrato do pedido e estados de retirada.
-- `src/api.js`: origem configurável, requisições e identificação anônima.
-- `public/assets/supbar.png` e `supbarHero.png`: logo e hero originais. Produtos usam ilustrações genéricas identificadas porque a API não fornece fotos.
-- `tests/cart.test.mjs`: limites, valores, payload e disponibilidade do QR.
+- `src/api.js` e `src/http.js`: origem configurável, requisições e identificação anônima. Cancelamento e limite de 45 segundos usam `AbortController` e temporizador, sem depender de `AbortSignal.any` ou `AbortSignal.timeout`. Timers e listeners são removidos ao terminar, inclusive em falhas.
+- `assets-src/`: logo e hero originais, preservados fora da pasta publicada.
+- `public/assets/`: imagens otimizadas. O navegador escolhe o tamanho pelo `srcset` e usa WebP quando disponível, com PNG/JPEG de fallback. O banner mantém prioridade de carregamento; a logo do rodapé carrega sob demanda. Produtos continuam usando ilustrações genéricas identificadas porque a API não fornece fotos.
+- `tests/cart.test.mjs` e `tests/http.test.mjs`: limites, valores, payload, disponibilidade do QR e compatibilidade das requisições, incluindo cancelamento, timeout e limpeza de recursos.
+
+### Regenerar as imagens
+
+```sh
+npm run images:optimize
+```
+
+O script usa `sharp`, uma dependência apenas de desenvolvimento, e gera as versões já incluídas em `public/assets/`: logo em 160/320/480 px, com transparência, e banner em 640/960/1672 px. As proporções e o enquadramento da interface são mantidos. O build usa os arquivos gerados e não precisa executar o otimizador.
 
 `src/main.jsx`, `src/Bar.jsx`, `src/dono.jsx`, `src/index.css` e o proxy de desenvolvimento mantêm o roteamento e a base existentes. Esta etapa concentra a mudança no fluxo do cliente. O backend, os modelos, o banco e a integração de pagamento do servidor permanecem no projeto original.

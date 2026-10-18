@@ -11,6 +11,7 @@ import {
   sanitizarCarrinho,
 } from './cart'
 import Icon from './Icon'
+import BrandLogo from './BrandLogo'
 import ProductArt from './ProductArt'
 import Dialog from './Dialog'
 import MeusPedidos from './MeusPedidos'
@@ -428,12 +429,7 @@ export default function App() {
             aria-label="SupBar, início"
             onClick={() => navigate('cardapio')}
           >
-            <img
-              src="/assets/supbar.png"
-              alt="SupBar"
-              width="1774"
-              height="887"
-            />
+            <BrandLogo />
           </button>
           <nav className="header-nav" aria-label="Navegação principal">
             <button
@@ -468,14 +464,25 @@ export default function App() {
             aria-label="SupBar, cardápio digital"
           >
             <div className="hero-image-wrap">
-              <img
-                className="hero-image"
-                src="/assets/supbarHero.png"
-                width="1672"
-                height="941"
-                alt=""
-                fetchPriority="high"
-              />
+              <picture className="hero-picture">
+                <source
+                  type="image/webp"
+                  srcSet="/assets/supbarHero-640.webp 640w, /assets/supbarHero-960.webp 960w, /assets/supbarHero-1672.webp 1672w"
+                  sizes="(max-width: 650px) calc(100vw - 32px), (max-width: 1280px) calc(100vw - 64px), 1216px"
+                />
+                <img
+                  className="hero-image"
+                  src="/assets/supbarHero-1672.jpg"
+                  srcSet="/assets/supbarHero-640.jpg 640w, /assets/supbarHero-960.jpg 960w, /assets/supbarHero-1672.jpg 1672w"
+                  sizes="(max-width: 650px) calc(100vw - 32px), (max-width: 1280px) calc(100vw - 64px), 1216px"
+                  width="1672"
+                  height="941"
+                  alt=""
+                  loading="eager"
+                  decoding="async"
+                  fetchPriority="high"
+                />
+              </picture>
               <div className="hero-image-caption">
                 <span>SUPBAR EXPERIENCE</span>
                 <span>
@@ -756,12 +763,7 @@ export default function App() {
             onClick={() => navigate('cardapio')}
             aria-label="SupBar, voltar ao cardápio"
           >
-            <img
-              src="/assets/supbar.png"
-              alt="SupBar"
-              width="1774"
-              height="887"
-            />
+            <BrandLogo loading="lazy" />
           </button>
           <p>
             Feito para brindar.

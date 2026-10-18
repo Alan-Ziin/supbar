@@ -418,7 +418,7 @@ export default function App() {
         Pular para o conteúdo
       </a>
       <div className="announcement-bar">
-        <span>MENOS FILA. MAIS FESTA.</span>
+        <span>FACILITANDO SEU PEDIDO.</span>
         <span className="announcement-divider">✳</span>
         <span>DO CELULAR AO BALCÃO.</span>
       </div>
@@ -501,7 +501,7 @@ export default function App() {
                   <br className="mobile-break" /> começa aqui.
                 </h1>
                 <p>
-                  Escolha, pague e aproveite. A gente se encontra no balcão.
+                  Uma maneira mais rápida e prática de realizar seu pedido.
                 </p>
               </div>
               <div className="hero-pickup">
@@ -531,8 +531,8 @@ export default function App() {
             <section className="menu-section" aria-labelledby="menu-title">
               <div className="section-heading">
                 <div>
-                  <span className="eyebrow">ESCOLHA SUA RODADA</span>
-                  <h2 id="menu-title">O que vai ser hoje?</h2>
+                  <span className="eyebrow">FAÇA SEU PEDIDO</span>
+                  <h2 id="menu-title">O que vai sair hoje?</h2>
                 </div>
                 <span className="menu-count">
                   {carregando
@@ -775,7 +775,7 @@ export default function App() {
           </span>
         </div>
         <div className="footer-bottom">
-          <span>© {new Date().getFullYear()} SupBar</span>
+          <span>© {new Date().getFullYear()} SUPPLYUS © 2026. Website by Alan Sales</span>
           <span>Pagamento processado pelo Mercado Pago.</span>
         </div>
       </footer>

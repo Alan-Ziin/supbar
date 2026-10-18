@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
-from models.models import Cardapio, NovoItem
+from models.models import Bartender, Cardapio, NovoItem
 from src.database import Session
 from src.seguranca import exigir_chave_dono
 
@@ -102,3 +102,24 @@ def alterar_disponibilidade(
         produto.disponivel = corpo.disponivel
         session.commit()
         return dados_produto(produto)
+    
+@router.get("/bartenders")
+def listar_bartenders():
+    with Session() as session:
+        bartenders = (
+            session.query(Bartender)
+            .order_by(Bartender.nome, Bartender.sobrenome, Bartender.id)
+            .all()
+        )
+
+        return [
+            {
+                "id": bartender.id,
+                "nome": bartender.nome,
+                "sobrenome": bartender.sobrenome,
+                "login": bartender.login,
+                "ativo": bartender.ativo,
+                "criado_em": bartender.criado_em,
+            }
+            for bartender in bartenders
+        ]

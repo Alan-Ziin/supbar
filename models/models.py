@@ -4,6 +4,7 @@ from pydantic import BaseModel, Field
 from decimal import Decimal
 import uuid
 from typing import Literal
+from datetime import datetime, timezone
 
 Base = declarative_base()
 
@@ -62,3 +63,18 @@ class ItemCarrinho(BaseModel):
 class ListaPedido(BaseModel):
     uuid_client: str
     itens: list[ItemCarrinho] = Field(min_length=1, max_length=20)
+
+class Bartender(Base):
+    __tablename__ = "bartenders"
+
+    id = Column(Integer, primary_key=True, index=True)
+    nome = Column(String(80), nullable=False)
+    sobrenome = Column(String(100), nullable=False)
+    login = Column(String(120), nullable=False, unique=True, index=True)
+    senha_hash = Column(String(255), nullable=False)
+    ativo = Column(Boolean, nullable=False, default=True)
+    criado_em = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+    )

@@ -178,3 +178,44 @@ def criar_bartender(
             "criado_em": bartender.criado_em,
             "senha_inicial": senha,
         }
+        
+class AlterarStatusBartender(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    ativo: bool = Field(strict=True)
+
+@router.post("/bartenders/{bartender_id}/status")
+@limiter.limit("20/minute")
+def alterar_status_bartender(
+    bartender_id: int,
+    corpo: AlterarStatusBartender,
+    request: Request,
+    response: Response,
+):
+    with Session() as session:
+        bartender = (
+            session.query(Bartender)
+            .filter_by(id=bartender_id)
+            .with_for_update()
+            .first()
+        )
+
+        if not bartender:
+            raise HTTPException(
+                status_code=404,
+                detail="Bartender não encontrado.",
+            )
+
+        bartender.ativo = corpo.ativo
+        session.commit()
+
+        response.headers["Cache-Control"] = "no-store"
+
+        return {
+            "id": bartender.id,
+            "nome": bartender.nome,
+            "sobrenome": bartender.sobrenome,
+            "login": bartender.login,
+            "ativo": bartender.ativo,
+            "criado_em": bartender.criado_em,
+        }

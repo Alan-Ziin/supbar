@@ -13,6 +13,7 @@ dist-ssr
 *.local
 .npm-cache/
 .qa-artifacts/
+.qa-browsers/
 test-results/
 playwright-report/
 

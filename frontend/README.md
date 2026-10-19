@@ -74,4 +74,25 @@ npm run images:optimize
 
 O script usa `sharp`, uma dependência apenas de desenvolvimento, e gera as versões já incluídas em `public/assets/`: logo em 160/320/480 px, com transparência, e banner em 640/960/1672 px. As proporções e o enquadramento da interface são mantidos. O build usa os arquivos gerados e não precisa executar o otimizador.
 
-`src/main.jsx`, `src/Bar.jsx`, `src/dono.jsx`, `src/index.css` e o proxy de desenvolvimento mantêm o roteamento e a base existentes. Esta etapa concentra a mudança no fluxo do cliente. O backend, os modelos, o banco e a integração de pagamento do servidor permanecem no projeto original.
+`src/Router.jsx` mantém as entradas `/`, `/bar` e `/dono` e acrescenta as prévias descritas abaixo. A gestão de produtos existente, `src/Bar.jsx`, os estilos globais e o proxy de desenvolvimento são preservados. O backend, os modelos, o banco e a integração de pagamento do servidor permanecem no projeto original.
+
+## Prévia de contas de bartenders
+
+Esta etapa adiciona uma simulação identificada, mantendo o cardápio do cliente e a operação atual do bar:
+
+- `/dono`: a autenticação por chave e a gestão de produtos continuam usando a API existente. Após entrar, a aba **Bartenders · simulação** abre a nova gestão.
+- `/dono/bartenders`: prévia independente para listar, buscar, criar com nome/sobrenome, ativar/desativar e redefinir senha, sem necessidade de chave real.
+- `/bartender/login`: login individual simulado por identificador único e frase-senha. Não substitui `/bar` nem altera `sessionStorage.chave_bar`.
+
+As contas de exemplo incluem pessoas com nomes iguais e logins diferentes. A credencial fictícia aparece somente na criação/redefinição e é descartada ao fechar o diálogo. As telas compartilham o estado em memória ao navegar pelos links da prévia; recarregar restaura os exemplos. Nenhuma senha vai para o armazenamento do navegador.
+
+O frontend não gera senhas de produção. O adaptador simulado devolve fixtures públicas, sem chamar rotas novas. A geração da frase-senha e do login único será feita pelo backend no contrato documentado em [docs/BARTENDERS-API.md](docs/BARTENDERS-API.md). O mecanismo de sessão ainda precisa ser alinhado antes de conectar as telas à API.
+
+### Testar as telas no navegador
+
+```sh
+npx playwright install chromium
+npm run test:e2e
+```
+
+Os testes iniciam e encerram um servidor de desenvolvimento na porta 4175, usam Chromium nos tamanhos desktop/celular e verificam gestão, senha exibida uma vez, redefinição, login, acesso legado e layout. As chamadas existentes do dono são interceptadas apenas no teste; as novas telas não chamam a API. Capturas ficam em `.qa-artifacts/`, ignorada pelo Git, e rastros de falha em `test-results/`.

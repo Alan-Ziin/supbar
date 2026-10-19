@@ -74,4 +74,27 @@ npm run images:optimize
 
 O script usa `sharp`, uma dependência apenas de desenvolvimento, e gera as versões já incluídas em `public/assets/`: logo em 160/320/480 px, com transparência, e banner em 640/960/1672 px. As proporções e o enquadramento da interface são mantidos. O build usa os arquivos gerados e não precisa executar o otimizador.
 
-`src/main.jsx`, `src/Bar.jsx`, `src/dono.jsx`, `src/index.css` e o proxy de desenvolvimento mantêm o roteamento e a base existentes. Esta etapa concentra a mudança no fluxo do cliente. O backend, os modelos, o banco e a integração de pagamento do servidor permanecem no projeto original.
+`src/Router.jsx` mantém as entradas `/`, `/bar` e `/dono` e acrescenta as prévias descritas abaixo. A gestão de produtos existente, `src/Bar.jsx`, os estilos globais e o proxy de desenvolvimento são preservados. O backend, os modelos, o banco e a integração de pagamento do servidor permanecem no projeto original.
+
+## Prévia de contas de bartenders
+
+Esta etapa adiciona uma simulação identificada, mantendo o cardápio do cliente e a operação atual do bar:
+
+- `/dono`: a autenticação por chave e a gestão de produtos continuam usando a API existente. Após entrar, a aba **Bartenders · simulação** abre a nova gestão.
+- `/dono/bartenders`: prévia independente para listar, buscar, criar com nome/sobrenome, ativar/desativar e redefinir senha, sem necessidade de chave real.
+- `/bartender/login`: login individual simulado por identificador único e senha. Não substitui `/bar` nem altera `sessionStorage.chave_bar`.
+
+As contas de exemplo incluem pessoas com nomes iguais e logins diferentes. A credencial fictícia aparece somente na criação/redefinição e é descartada ao fechar o diálogo. As telas compartilham o estado em memória ao navegar pelos links da prévia; recarregar restaura os exemplos. Nenhuma senha vai para o armazenamento do navegador.
+
+As senhas simuladas têm exatamente **8 caracteres**, com maiúscula, minúscula, número e símbolo (por exemplo, `Ex7!mP2a`). O mesmo formato é usado na criação e na redefinição simuladas. A interface usa o termo **senha** e mantém o campo de criação `senha_inicial`.
+
+O frontend não gera senhas de produção. O adaptador simulado devolve fixtures públicas, sem chamar rotas novas. A criação simula exatamente a resposta atual do backend: dados da conta e `senha_inicial` no mesmo objeto. O campo é separado antes de guardar a conta na listagem e usado somente no diálogo com a opção de copiar. A API de listagem não fornece senha. O contrato de listagem/criação já existente e as propostas de login/desativação/redefinição estão em [docs/BARTENDERS-API.md](docs/BARTENDERS-API.md); essas últimas operações ainda não existem no backend e continuam simuladas.
+
+### Testar as telas no navegador
+
+```sh
+npx playwright install chromium
+npm run test:e2e
+```
+
+Os testes iniciam e encerram um servidor de desenvolvimento na porta 4175, usam Chromium nos tamanhos desktop/celular e verificam gestão, senha exibida uma vez, redefinição, login, acesso legado e layout. As chamadas existentes do dono são interceptadas apenas no teste; as novas telas não chamam a API. Capturas ficam em `.qa-artifacts/`, ignorada pelo Git, e rastros de falha em `test-results/`.

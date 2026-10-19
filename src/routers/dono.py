@@ -1,9 +1,17 @@
-from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from pydantic import BaseModel, ConfigDict, Field
 
 from models.models import Bartender, Cardapio, NovoItem
 from src.database import Session
 from src.seguranca import exigir_chave_dono
+import uuid
+
+from src.limites import limiter
+from src.senhas import (
+    base_login_bartender,
+    gerar_hash_senha,
+    gerar_senha_bartender,
+)
 
 router = APIRouter(
     prefix="/dono",
@@ -123,3 +131,50 @@ def listar_bartenders():
             }
             for bartender in bartenders
         ]
+        
+class CriarBartender(BaseModel):
+    model_config = ConfigDict(
+        str_strip_whitespace=True,
+        extra="forbid",
+    )
+
+    nome: str = Field(min_length=1, max_length=80)
+    sobrenome: str = Field(min_length=1, max_length=100)
+
+
+@router.post("/bartenders", status_code=201)
+@limiter.limit("10/minute")
+def criar_bartender(
+    corpo: CriarBartender,
+    request: Request,
+    response: Response,
+):
+    senha = gerar_senha_bartender()
+    senha_hash = gerar_hash_senha(senha)
+
+    with Session() as session:
+        bartender = Bartender(
+            nome=corpo.nome,
+            sobrenome=corpo.sobrenome,
+            login=f"cadastro-{uuid.uuid4().hex}",
+            senha_hash=senha_hash,
+            ativo=True,
+        )
+        session.add(bartender)
+        session.flush()
+
+        base = base_login_bartender(corpo.nome, corpo.sobrenome)
+        bartender.login = f"{base}.{bartender.id}"
+        session.commit()
+
+        response.headers["Cache-Control"] = "no-store"
+
+        return {
+            "id": bartender.id,
+            "nome": bartender.nome,
+            "sobrenome": bartender.sobrenome,
+            "login": bartender.login,
+            "ativo": bartender.ativo,
+            "criado_em": bartender.criado_em,
+            "senha_inicial": senha,
+        }

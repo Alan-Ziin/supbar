@@ -5,3 +5,4 @@ psycopg2-binary==2.9.13
 python-dotenv==1.2.3
 requests==2.34.2
 slowapi==0.1.10
+pwdlib[argon2]==0.3.0

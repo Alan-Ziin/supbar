@@ -1,14 +1,14 @@
 import { publicBartender as publicAccount } from './contracts.js'
 
 // Adaptador exclusivamente simulado. Não faz chamadas à API nem altera o bar.
-// Estas frases são fixtures públicas, não um gerador de senhas de produção.
-const PHRASE_FIXTURES = [
-  'copo brisa lua festa',
-  'ponte azul vento manso',
-  'sol jardim mesa rio',
-  'lua serena copo claro',
-  'barco verde tarde leve',
-  'praia calma sino azul',
+// Estas senhas são fixtures públicas, não um gerador de senhas de produção.
+const PASSWORD_FIXTURES = [
+  'Ex7!mP2a',
+  'Br4@vO8z',
+  'Lu6#cA1s',
+  'Ma3$N9ia',
+  'Ri8%oT5e',
+  'So2&lE6m',
 ]
 
 const SEEDS = [
@@ -46,10 +46,10 @@ function namesFrom(input) {
   return { nome, sobrenome }
 }
 
-async function fingerprint(phrase) {
+async function fingerprint(password) {
   const bytes = await crypto.subtle.digest(
     'SHA-256',
-    new TextEncoder().encode(phrase)
+    new TextEncoder().encode(password)
   )
   return Array.from(new Uint8Array(bytes), (byte) =>
     byte.toString(16).padStart(2, '0')
@@ -58,7 +58,7 @@ async function fingerprint(phrase) {
 
 export function createMockBartenderService({ delayMs = 180 } = {}) {
   let serial = 103,
-    phraseIndex = 0
+    passwordIndex = 0
   const accounts = new Map()
   let ready
 
@@ -69,7 +69,7 @@ export function createMockBartenderService({ delayMs = 180 } = {}) {
         accounts.set(seed.id, {
           ...seed,
           criado_em: '2026-10-18T12:00:00.000Z',
-          digest: await fingerprint(PHRASE_FIXTURES[index]),
+          digest: await fingerprint(PASSWORD_FIXTURES[index]),
         })
       })
     )
@@ -84,15 +84,15 @@ export function createMockBartenderService({ delayMs = 180 } = {}) {
   }
 
   async function credential(account) {
-    let phrase, digest
+    let password, digest
     do {
-      phrase = PHRASE_FIXTURES[phraseIndex++ % PHRASE_FIXTURES.length]
-      digest = await fingerprint(phrase)
+      password = PASSWORD_FIXTURES[passwordIndex++ % PASSWORD_FIXTURES.length]
+      digest = await fingerprint(password)
     } while (digest === account.digest)
     account.digest = digest
     return {
       bartender: publicAccount(account),
-      credencial: { login: account.login, frase_senha: phrase },
+      credencial: { login: account.login, senha: password },
     }
   }
 
@@ -118,7 +118,7 @@ export function createMockBartenderService({ delayMs = 180 } = {}) {
       // Mesmo formato do POST /dono/bartenders: dados + senha_inicial.
       return {
         ...result.bartender,
-        senha_inicial: result.credencial.frase_senha,
+        senha_inicial: result.credencial.senha,
       }
     },
     async setActive(id, ativo) {

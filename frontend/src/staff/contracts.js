@@ -24,6 +24,6 @@ export function splitCreatedBartender(data) {
   }
   return {
     bartender: publicBartender(data),
-    credencial: { login: data.login, frase_senha: data.senha_inicial },
+    credencial: { login: data.login, senha: data.senha_inicial },
   }
 }

@@ -82,9 +82,11 @@ Esta etapa adiciona uma simulação identificada, mantendo o cardápio do client
 
 - `/dono`: a autenticação por chave e a gestão de produtos continuam usando a API existente. Após entrar, a aba **Bartenders · simulação** abre a nova gestão.
 - `/dono/bartenders`: prévia independente para listar, buscar, criar com nome/sobrenome, ativar/desativar e redefinir senha, sem necessidade de chave real.
-- `/bartender/login`: login individual simulado por identificador único e frase-senha. Não substitui `/bar` nem altera `sessionStorage.chave_bar`.
+- `/bartender/login`: login individual simulado por identificador único e senha. Não substitui `/bar` nem altera `sessionStorage.chave_bar`.
 
 As contas de exemplo incluem pessoas com nomes iguais e logins diferentes. A credencial fictícia aparece somente na criação/redefinição e é descartada ao fechar o diálogo. As telas compartilham o estado em memória ao navegar pelos links da prévia; recarregar restaura os exemplos. Nenhuma senha vai para o armazenamento do navegador.
+
+As senhas simuladas têm exatamente **8 caracteres**, com maiúscula, minúscula, número e símbolo (por exemplo, `Ex7!mP2a`). O mesmo formato é usado na criação e na redefinição simuladas. A interface usa o termo **senha** e mantém o campo de criação `senha_inicial`.
 
 O frontend não gera senhas de produção. O adaptador simulado devolve fixtures públicas, sem chamar rotas novas. A criação simula exatamente a resposta atual do backend: dados da conta e `senha_inicial` no mesmo objeto. O campo é separado antes de guardar a conta na listagem e usado somente no diálogo com a opção de copiar. A API de listagem não fornece senha. O contrato de listagem/criação já existente e as propostas de login/desativação/redefinição estão em [docs/BARTENDERS-API.md](docs/BARTENDERS-API.md); essas últimas operações ainda não existem no backend e continuam simuladas.
 

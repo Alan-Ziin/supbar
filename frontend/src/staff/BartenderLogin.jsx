@@ -55,7 +55,7 @@ export default function BartenderLogin({ service = bartenderService }) {
           <div className="staff-login-feature">
             <Icon name="shield" size={20} />
             <div>
-              <strong>Uma frase fácil de lembrar.</strong>
+              <strong>Sua senha de 8 caracteres.</strong>
               <span>Receba seus dados com a pessoa responsável.</span>
             </div>
           </div>
@@ -102,7 +102,7 @@ export default function BartenderLogin({ service = bartenderService }) {
               <span className="staff-eyebrow">BEM-VINDO À EQUIPE</span>
               <h2 id="bartender-login-title">Entrar como bartender.</h2>
               <p className="staff-muted">
-                Use o identificador de login e a frase-senha recebidos.
+                Use o identificador de login e a senha que você recebeu.
               </p>
               <label htmlFor="bartender-login">
                 Identificador de login
@@ -123,13 +123,13 @@ export default function BartenderLogin({ service = bartenderService }) {
                 />
               </label>
               <label htmlFor="bartender-senha">
-                Frase-senha
+                Senha
                 <input
                   id="bartender-senha"
                   name="password"
                   type="password"
                   autoComplete="current-password"
-                  placeholder="Digite sua frase-senha"
+                  placeholder="Digite sua senha"
                   value={senha}
                   onChange={(event) => setSenha(event.target.value)}
                   disabled={busy}
@@ -155,8 +155,8 @@ export default function BartenderLogin({ service = bartenderService }) {
                 <Icon name="arrow" size={17} />
               </button>
               <p className="staff-login-help">
-                Esqueceu a frase-senha? Peça uma redefinição à pessoa
-                responsável pelo bar.
+                Esqueceu a senha? Peça uma redefinição à pessoa responsável pelo
+                bar.
               </p>
               <div className="staff-login-demo-help">
                 Para testar esta prévia, crie ou redefina um acesso em{' '}

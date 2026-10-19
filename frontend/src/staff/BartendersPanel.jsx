@@ -60,7 +60,7 @@ function CreateDialog({ onClose, onCreate, busy, error }) {
         <div className="staff-inline-note">
           <Icon name="shield" size={18} />
           <p>
-            Ao criar, você recebe um login único e uma frase-senha fictícia para
+            Ao criar, você recebe um login único e uma senha fictícia para
             testar esta prévia.
           </p>
         </div>
@@ -97,7 +97,7 @@ function CredentialDialog({ response, reason, onClose }) {
   async function copy() {
     try {
       await navigator.clipboard.writeText(
-        `Login: ${credencial.login}\nFrase-senha: ${credencial.frase_senha}`
+        `Login: ${credencial.login}\nSenha: ${credencial.senha}`
       )
       setCopied(true)
     } catch {
@@ -115,17 +115,14 @@ function CredentialDialog({ response, reason, onClose }) {
       </div>
       <span className="staff-eyebrow">CREDENCIAL SIMULADA</span>
       <h2>
-        {reason === 'create'
-          ? 'Tudo pronto para começar.'
-          : 'Uma nova frase-senha.'}
+        {reason === 'create' ? 'Tudo pronto para começar.' : 'Uma nova senha.'}
       </h2>
       <p className="staff-muted">
         {fullName(bartender)} ·{' '}
         {bartender.ativo ? 'conta ativa' : 'conta inativa'}
       </p>
       <p className="staff-credential-notice">
-        Esta frase-senha será exibida apenas agora. Copie os dados antes de
-        fechar.
+        Esta senha será exibida apenas agora. Copie os dados antes de fechar.
       </p>
       <dl className="staff-credentials">
         <div>
@@ -133,8 +130,8 @@ function CredentialDialog({ response, reason, onClose }) {
           <dd data-testid="credential-login">{credencial.login}</dd>
         </div>
         <div>
-          <dt>Frase-senha</dt>
-          <dd data-testid="credential-phrase">{credencial.frase_senha}</dd>
+          <dt>Senha</dt>
+          <dd data-testid="credential-password">{credencial.senha}</dd>
         </div>
       </dl>
       {!bartender.ativo && (
@@ -191,10 +188,10 @@ function ConfirmationDialog({
       </p>
       <p className="staff-muted">
         {reset
-          ? 'A frase-senha anterior deixará de funcionar. A nova será mostrada apenas uma vez, após a confirmação.'
+          ? 'A senha anterior deixará de funcionar. A nova será mostrada apenas uma vez, após a confirmação.'
           : account.ativo
             ? 'Esta pessoa não poderá entrar com este acesso enquanto a conta estiver inativa.'
-            : 'Esta pessoa poderá voltar a entrar usando o mesmo login e a frase-senha mais recente.'}
+            : 'Esta pessoa poderá voltar a entrar usando o mesmo login e a senha mais recente.'}
       </p>
       {reset && !account.ativo && (
         <p className="staff-muted">Redefinir a senha não reativa a conta.</p>
@@ -518,7 +515,7 @@ export default function BartendersPanel({
       <div className="staff-bottom-note">
         <Icon name="shield" size={21} />
         <div>
-          <strong>A frase-senha aparece uma vez.</strong>
+          <strong>A senha aparece uma vez.</strong>
           <p>
             Na criação ou redefinição, copie o acesso e entregue à pessoa. A
             senha não fica disponível na listagem.

@@ -1,5 +1,8 @@
 import { test, expect } from '@playwright/test'
 
+const passwordFormat =
+  /^(?=.*[A-Z])(?=.*[a-z])(?=.*[0-9])(?=.*[^A-Za-z0-9]).{8}$/
+
 async function createAccount(page, nome = 'Ana', sobrenome = 'D’Ávila') {
   await page
     .getByRole('button', { name: 'Novo bartender', exact: true })
@@ -17,7 +20,8 @@ async function createAccount(page, nome = 'Ana', sobrenome = 'D’Ávila') {
   })
   await expect(result).toBeVisible()
   const login = await result.getByTestId('credential-login').innerText()
-  const senha = await result.getByTestId('credential-phrase').innerText()
+  const senha = await result.getByTestId('credential-password').innerText()
+  expect(senha).toMatch(passwordFormat)
   await result
     .getByRole('button', { name: 'Concluir e fechar', exact: true })
     .click()
@@ -36,7 +40,7 @@ async function submitLogin(page, credentials) {
   await page
     .getByLabel('Identificador de login', { exact: true })
     .fill(credentials.login)
-  await page.getByLabel('Frase-senha', { exact: true }).fill(credentials.senha)
+  await page.getByLabel('Senha', { exact: true }).fill(credentials.senha)
   await page
     .getByRole('button', { name: 'Entrar na simulação', exact: true })
     .click()
@@ -98,7 +102,7 @@ test('cria, exibe a senha uma vez e permite login sem substituir a chave do bar'
   expect(browserData.session).not.toContain(credentials.senha)
 })
 
-test('redefinição conserva o login e invalida a frase anterior', async ({
+test('redefinição conserva o login e invalida a senha anterior', async ({
   page,
 }) => {
   await page.goto('/dono/bartenders')
@@ -114,7 +118,8 @@ test('redefinição conserva o login e invalida a frase anterior', async ({
     exact: true,
   })
   await expect(result).toBeVisible()
-  const senha = await result.getByTestId('credential-phrase').innerText()
+  const senha = await result.getByTestId('credential-password').innerText()
+  expect(senha).toMatch(passwordFormat)
   expect(await result.getByTestId('credential-login').innerText()).toBe(
     credentials.login
   )
@@ -126,7 +131,7 @@ test('redefinição conserva o login e invalida a frase anterior', async ({
   await expect(page.getByRole('alert')).toContainText(
     'Identificador ou senha incorretos, ou conta desativada.'
   )
-  await expect(page.getByLabel('Frase-senha', { exact: true })).toHaveValue('')
+  await expect(page.getByLabel('Senha', { exact: true })).toHaveValue('')
   await submitLogin(page, { login: credentials.login, senha })
   await expect(
     page.getByRole('heading', { name: 'Login simulado concluído.' })

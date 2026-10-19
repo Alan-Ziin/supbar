@@ -1,27 +1,29 @@
 import re
 import secrets
 import unicodedata
+import string
 
 from pwdlib import PasswordHash
 
 protetor_senha = PasswordHash.recommended()
 
-PALAVRAS = (
-    "abacate abacaxi amora areia aveia azul bambu barco "
-    "brisa cacau cacto caju canela campo canto cedro "
-    "cereja chuva claro concha coral cravo doce duna "
-    "estrela farol figo flor folha fogo fonte fruta "
-    "gelo goiaba grama ilha jade jardim lago lima "
-    "lua manga mar mel milho monte nuvem onda "
-    "ouro pedra peixe pera pinho pipa praia ramo "
-    "rio rosa sol terra trigo uva vale vento"
-).split()
-
-
 def gerar_senha_bartender():
-    palavras = [secrets.choice(PALAVRAS) for _ in range(6)]
-    numeros = f"{secrets.randbelow(1_000_000):06d}"
-    return "-".join([*palavras, numeros])
+    simbolos = "!@#$%&*?"
+    caracteres = string.ascii_letters + string.digits + simbolos
+
+    while True:
+        senha = "".join(
+            secrets.choice(caracteres)
+            for _ in range(8)
+        )
+
+        if (
+            any(c in string.ascii_uppercase for c in senha)
+            and any(c in string.ascii_lowercase for c in senha)
+            and any(c in string.digits for c in senha)
+            and any(c in simbolos for c in senha)
+        ):
+            return senha
 
 
 def gerar_hash_senha(senha):

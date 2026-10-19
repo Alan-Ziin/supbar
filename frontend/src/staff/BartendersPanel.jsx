@@ -4,6 +4,7 @@ import Icon from '../Icon'
 import { normalizarBusca } from '../cart'
 import { followInternalLink } from '../navigation'
 import { bartenderService } from './mockService'
+import { splitCreatedBartender } from './contracts'
 import SimulationNotice from './SimulationNotice'
 import './staff.css'
 
@@ -300,7 +301,7 @@ export default function BartendersPanel({
   }
   function create(names) {
     mutate(async () => {
-      const response = await service.create(names)
+      const response = splitCreatedBartender(await service.create(names))
       upsert(response.bartender)
       setModal({ kind: 'credential', response, reason: 'create' })
       setMessage('Conta criada na simulação.')

@@ -1,6 +1,6 @@
 # Bartenders — contrato proposto para alinhamento
 
-Esta branch prepara somente o frontend. A `main` já possui o modelo `Bartender` e a listagem protegida `GET /dono/bartenders`, incorporados à base sem alterações. As demais rotas abaixo são propostas para alinhamento. **Nenhuma operação de bartenders está conectada à API nesta prévia**: todas usam um adaptador simulado identificado na interface, inclusive a listagem.
+Esta branch prepara somente o frontend. A `main` já possui o modelo `Bartender`, a listagem `GET /dono/bartenders` e a criação `POST /dono/bartenders`, incorporados à base sem alterações. Login, ativação/desativação e redefinição de senha ainda serão implementados no backend. **Nenhuma operação de bartenders está conectada à API nesta prévia**: todas usam um adaptador simulado identificado na interface, inclusive listagem e criação.
 
 ## Rotas da interface
 
@@ -26,40 +26,39 @@ A navegação interna entre as duas prévias conserva os dados fictícios apenas
 
 O backend atribui `id` inteiro e `login`, garante a unicidade do login inclusive em criações simultâneas e permite nomes repetidos. O login permanece estável ao ativar, desativar ou redefinir senha. Nome aceita até 80 caracteres e sobrenome até 100, conforme o modelo já existente. A interface não solicita um login escolhido pelo dono nem uma senha digitada por ele.
 
-## Operações propostas
+## Operações existentes e propostas
 
 | Operação | Rota proposta | Corpo | Resposta de sucesso |
 | --- | --- | --- | --- |
 | Listar (já existe no backend; ainda simulado na tela) | `GET /dono/bartenders` | — | `200`, lista de contas públicas |
-| Criar | `POST /dono/bartenders` | `{ "nome": "Ana", "sobrenome": "D’Ávila" }` | `201`, conta e credencial única |
+| Criar (já existe no backend; ainda simulado na tela) | `POST /dono/bartenders` | `{ "nome": "Joao", "sobrenome": "Silva" }` | `201`, dados da conta e `senha_inicial` no mesmo objeto |
 | Alterar situação | `POST /dono/bartenders/{id}/status` | `{ "ativo": false }` | `200`, conta pública atualizada |
 | Redefinir senha | `POST /dono/bartenders/{id}/redefinir-senha` | sem corpo | `200`, conta e nova credencial única |
 | Login individual | `POST /bartenders/login` | `{ "login": "...", "senha": "..." }` | `200`, conta pública e sessão conforme mecanismo a alinhar |
 
-As rotas do dono deverão exigir a autenticação/autorização do dono. O adaptador real deverá receber esse contexto; a prévia aberta não é uma tela de administração real. A origem da API continuará vindo de `VITE_API_URL`, sem prefixo `/api` no servidor.
+As rotas existentes de listagem/criação exigem o header `X-API-Key: chave do dono`. A criação envia somente `nome` e `sobrenome` com `Content-Type: application/json`. O adaptador real deverá receber a chave no contexto autenticado do dono; a prévia aberta não é uma tela de administração real. A origem da API continuará vindo de `VITE_API_URL`, sem prefixo `/api` no servidor. As futuras rotas do dono também deverão exigir sua autenticação/autorização.
 
-## Criação e redefinição
+## Resposta de criação já implementada
 
 ```json
 {
-  "bartender": {
-    "id": 123,
-    "login": "identificador-unico-definido-pelo-backend",
-    "nome": "Ana",
-    "sobrenome": "D’Ávila",
-    "ativo": true,
-    "criado_em": "2026-10-18T12:00:00Z"
-  },
-  "credencial": {
-    "login": "identificador-unico-definido-pelo-backend",
-    "frase_senha": "frase gerada exclusivamente pelo backend"
-  }
+  "id": 123,
+  "nome": "Joao",
+  "sobrenome": "Silva",
+  "login": "joao.silva.123",
+  "ativo": true,
+  "criado_em": "2026-10-18T12:00:00Z",
+  "senha_inicial": "frase gerada exclusivamente pelo backend"
 }
 ```
 
-A geração de uma frase-senha fácil de memorizar pertence ao backend. O frontend apenas mostra a resposta da criação/redefinição e permite copiá-la. Não há gerador de senha de produção no navegador, campo para escolher senha na criação, recuperação de senha atual ou credencial em respostas de listagem/situação/login.
+A geração de uma frase-senha fácil de memorizar pertence ao backend. `senha_inicial` aparece somente na resposta da criação, nunca na listagem. `src/staff/contracts.js` separa esse campo antes de guardar os dados públicos da conta e o entrega somente ao diálogo de criação, com opção de copiar. Não há gerador de senha de produção no navegador, campo para escolher senha na criação ou recuperação de senha atual.
 
-O segredo deve ser retornado somente nessa resposta, com cache desabilitado, sem registro em logs. Ao fechar o diálogo, o frontend descarta a resposta da credencial. Se os dados não foram guardados, a ação disponível é redefinir, nunca consultar a senha existente.
+O backend já retorna a criação com `Cache-Control: no-store`. Ao fechar o diálogo, o frontend descarta a credencial; ela não entra na listagem, em logs ou no armazenamento do navegador. Se os dados não foram guardados, a interface oferece a redefinição simulada; a redefinição real depende da futura rota do backend, nunca de consultar a senha existente.
+
+## Redefinição: proposta ainda simulada
+
+O formato de resposta da futura redefinição ainda precisa ser alinhado. A prévia devolve internamente conta e nova credencial de uso único, sem reutilizar o campo de API `senha_inicial` para uma rota inexistente.
 
 Redefinir invalida a senha anterior e conserva o login. Redefinir uma conta inativa não a reativa. Desativar impede novos logins. A proposta é que desativação/redefinição também revoguem sessões reais da conta; isso deverá ser acordado na implementação do backend.
 

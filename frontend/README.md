@@ -86,7 +86,7 @@ Esta etapa adiciona uma simulação identificada, mantendo o cardápio do client
 
 As contas de exemplo incluem pessoas com nomes iguais e logins diferentes. A credencial fictícia aparece somente na criação/redefinição e é descartada ao fechar o diálogo. As telas compartilham o estado em memória ao navegar pelos links da prévia; recarregar restaura os exemplos. Nenhuma senha vai para o armazenamento do navegador.
 
-O frontend não gera senhas de produção. O adaptador simulado devolve fixtures públicas, sem chamar rotas novas. A geração da frase-senha e do login único será feita pelo backend no contrato documentado em [docs/BARTENDERS-API.md](docs/BARTENDERS-API.md). O mecanismo de sessão ainda precisa ser alinhado antes de conectar as telas à API.
+O frontend não gera senhas de produção. O adaptador simulado devolve fixtures públicas, sem chamar rotas novas. A criação simula exatamente a resposta atual do backend: dados da conta e `senha_inicial` no mesmo objeto. O campo é separado antes de guardar a conta na listagem e usado somente no diálogo com a opção de copiar. A API de listagem não fornece senha. O contrato de listagem/criação já existente e as propostas de login/desativação/redefinição estão em [docs/BARTENDERS-API.md](docs/BARTENDERS-API.md); essas últimas operações ainda não existem no backend e continuam simuladas.
 
 ### Testar as telas no navegador
 

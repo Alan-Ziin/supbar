@@ -1,3 +1,5 @@
+import { publicBartender as publicAccount } from './contracts.js'
+
 // Adaptador exclusivamente simulado. Não faz chamadas à API nem altera o bar.
 // Estas frases são fixtures públicas, não um gerador de senhas de produção.
 const PHRASE_FIXTURES = [
@@ -32,17 +34,6 @@ const SEEDS = [
     ativo: true,
   },
 ]
-
-function publicAccount(account) {
-  return {
-    id: account.id,
-    login: account.login,
-    nome: account.nome,
-    sobrenome: account.sobrenome,
-    ativo: account.ativo,
-    criado_em: account.criado_em,
-  }
-}
 
 function namesFrom(input) {
   const nome = typeof input?.nome === 'string' ? input.nome.trim() : ''
@@ -124,7 +115,11 @@ export function createMockBartenderService({ delayMs = 180 } = {}) {
       }
       const result = await credential(account)
       accounts.set(account.id, account)
-      return result
+      // Mesmo formato do POST /dono/bartenders: dados + senha_inicial.
+      return {
+        ...result.bartender,
+        senha_inicial: result.credencial.frase_senha,
+      }
     },
     async setActive(id, ativo) {
       if (typeof ativo !== 'boolean')

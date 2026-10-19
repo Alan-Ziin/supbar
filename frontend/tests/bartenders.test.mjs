@@ -1,16 +1,47 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createMockBartenderService } from '../src/staff/mockService.js'
+import {
+  publicBartender,
+  splitCreatedBartender,
+} from '../src/staff/contracts.js'
 
 const service = () => createMockBartenderService({ delayMs: 0 })
 const names = { nome: ' Ana ', sobrenome: ' D’Ávila ' }
+
+async function createAccount(api) {
+  return splitCreatedBartender(await api.create(names))
+}
+
+test('criação usa o contrato dados da conta e senha_inicial, sem expor o segredo na conta pública', async () => {
+  const api = service()
+  const response = await api.create({ nome: 'Joao', sobrenome: 'Silva' })
+  assert.equal(typeof response.senha_inicial, 'string')
+  assert.equal(Number.isInteger(response.id), true)
+  assert.equal('bartender' in response || 'credencial' in response, false)
+  const separated = splitCreatedBartender(response)
+  assert.equal(separated.credencial.frase_senha, response.senha_inicial)
+  assert.equal('senha_inicial' in separated.bartender, false)
+  assert.equal('senha_inicial' in publicBartender(response), false)
+})
+
+test('credencial inicial ausente é tratada sem inventar ou recuperar uma senha', () => {
+  assert.throws(
+    () => splitCreatedBartender({ id: 1, login: 'joao.silva.1' }),
+    /não trouxe a senha inicial/
+  )
+  assert.throws(
+    () => splitCreatedBartender({ id: 1, senha_inicial: 'fixture de teste' }),
+    /dados completos/
+  )
+})
 
 test('operações simuladas não chamam a API', async (t) => {
   const fetch = t.mock.method(globalThis, 'fetch', async () => {
     throw new Error('O adaptador simulado não deve usar a rede.')
   })
   const api = service()
-  const created = await api.create(names)
+  const created = await createAccount(api)
   await api.setActive(created.bartender.id, false)
   await api.setActive(created.bartender.id, true)
   const reset = await api.resetPassword(created.bartender.id)
@@ -46,7 +77,7 @@ test('nomes repetidos possuem IDs e logins únicos, sem credenciais na listagem'
 
 test('criação recebe apenas nomes e devolve uma credencial separada da conta pública', async () => {
   const api = service()
-  const result = await api.create(names)
+  const result = await createAccount(api)
   assert.equal(result.bartender.nome, 'Ana')
   assert.equal(result.bartender.sobrenome, 'D’Ávila')
   assert.equal(result.bartender.ativo, true)
@@ -69,9 +100,9 @@ test('criação recebe apenas nomes e devolve uma credencial separada da conta p
 test('pessoas criadas com o mesmo nome recebem logins diferentes, inclusive em paralelo', async () => {
   const api = service()
   const results = await Promise.all([
-    api.create(names),
-    api.create(names),
-    api.create(names),
+    createAccount(api),
+    createAccount(api),
+    createAccount(api),
   ])
   assert.equal(new Set(results.map((item) => item.bartender.login)).size, 3)
   assert.equal(new Set(results.map((item) => item.bartender.id)).size, 3)
@@ -101,7 +132,7 @@ test('nomes incompletos ou longos são rejeitados sem criar contas', async () =>
 
 test('desativar bloqueia o login e reativar preserva identificador e senha', async () => {
   const api = service()
-  const created = await api.create(names)
+  const created = await createAccount(api)
   const auth = {
     login: created.credencial.login,
     senha: created.credencial.frase_senha,
@@ -117,7 +148,7 @@ test('desativar bloqueia o login e reativar preserva identificador e senha', asy
 
 test('redefinir invalida a senha anterior, mantendo o identificador único', async () => {
   const api = service()
-  const created = await api.create(names)
+  const created = await createAccount(api)
   const reset = await api.resetPassword(created.bartender.id)
   assert.equal(reset.credencial.login, created.credencial.login)
   assert.notEqual(reset.credencial.frase_senha, created.credencial.frase_senha)
@@ -153,7 +184,7 @@ test('redefinir uma conta inativa não a reativa', async () => {
 
 test('login identifica pelo login único e não aceita o nome como credencial', async () => {
   const api = service()
-  const created = await api.create(names)
+  const created = await createAccount(api)
   await assert.rejects(
     api.login({ login: 'Ana D’Ávila', senha: created.credencial.frase_senha })
   )

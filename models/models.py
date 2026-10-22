@@ -78,3 +78,19 @@ class Bartender(Base):
         nullable=False,
         default=lambda: datetime.now(timezone.utc),
     )
+    
+class SessaoBartender(Base):
+    __tablename__ = "sessoes_bartenders"
+
+    token_hash = Column(String(64), primary_key=True)
+    bartender_id = Column(
+        Integer,
+        ForeignKey("bartenders.id"),
+        nullable=False,
+        index=True,
+    )
+    expira_em = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        index=True,
+    )

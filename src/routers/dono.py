@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from models.models import Bartender, Cardapio, NovoItem
+from models.models import Bartender, Cardapio, NovoItem, SessaoBartender
 from src.database import Session
 from src.seguranca import exigir_chave_dono
 import uuid
@@ -191,7 +191,7 @@ def alterar_status_bartender(
     corpo: AlterarStatusBartender,
     request: Request,
     response: Response,
-):
+):  
     with Session() as session:
         bartender = (
             session.query(Bartender)
@@ -207,6 +207,12 @@ def alterar_status_bartender(
             )
 
         bartender.ativo = corpo.ativo
+
+        if not corpo.ativo:
+            session.query(SessaoBartender).filter_by(
+                bartender_id=bartender.id
+            ).delete(synchronize_session=False)
+
         session.commit()
 
         response.headers["Cache-Control"] = "no-store"
@@ -243,6 +249,11 @@ def redefinir_senha_bartender(
 
         senha = gerar_senha_bartender()
         bartender.senha_hash = gerar_hash_senha(senha)
+
+        session.query(SessaoBartender).filter_by(
+            bartender_id=bartender.id
+        ).delete(synchronize_session=False)
+
         session.commit()
 
         response.headers["Cache-Control"] = "no-store"

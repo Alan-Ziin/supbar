@@ -219,3 +219,40 @@ def alterar_status_bartender(
             "ativo": bartender.ativo,
             "criado_em": bartender.criado_em,
         }
+
+@router.post("/bartenders/{bartender_id}/redefinir-senha")
+@limiter.limit("10/minute")
+def redefinir_senha_bartender(
+    bartender_id: int,
+    request: Request,
+    response: Response,
+):
+    with Session() as session:
+        bartender = (
+            session.query(Bartender)
+            .filter_by(id=bartender_id)
+            .with_for_update()
+            .first()
+        )
+
+        if not bartender:
+            raise HTTPException(
+                status_code=404,
+                detail="Bartender não encontrado.",
+            )
+
+        senha = gerar_senha_bartender()
+        bartender.senha_hash = gerar_hash_senha(senha)
+        session.commit()
+
+        response.headers["Cache-Control"] = "no-store"
+
+        return {
+            "id": bartender.id,
+            "nome": bartender.nome,
+            "sobrenome": bartender.sobrenome,
+            "login": bartender.login,
+            "ativo": bartender.ativo,
+            "criado_em": bartender.criado_em,
+            "senha_inicial": senha,
+        }

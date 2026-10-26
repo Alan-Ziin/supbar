@@ -50,23 +50,6 @@ export default function BartenderLogin({
             <br /> a festa fluir.
           </h1>
           <p>Seu acesso individual para trabalhar no ritmo do bar.</p>
-          <div className="staff-login-feature">
-            <Icon name="user" size={20} />
-            <div>
-              <strong>Um login só seu.</strong>
-              <span>Mesmo nome, acessos diferentes.</span>
-            </div>
-          </div>
-          <div className="staff-login-feature">
-            <Icon name="shield" size={20} />
-            <div>
-              <strong>Sua senha de 8 caracteres.</strong>
-              <span>Receba seus dados com a pessoa responsável.</span>
-            </div>
-          </div>
-          <span className="staff-login-mark">
-            SUPBAR / DO CELULAR AO BALCÃO.
-          </span>
         </div>
         <div className="staff-login-card">
           {account ? (

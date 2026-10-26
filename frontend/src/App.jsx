@@ -500,9 +500,7 @@ export default function App() {
                   Sua próxima rodada
                   <br className="mobile-break" /> começa aqui.
                 </h1>
-                <p>
-                  Uma maneira mais rápida e prática de realizar seu pedido.
-                </p>
+                <p>Uma maneira mais rápida e prática de realizar seu pedido.</p>
               </div>
               <div className="hero-pickup">
                 <div className="pickup-icon">
@@ -697,32 +695,6 @@ export default function App() {
                 Imagens ilustrativas. Os itens e valores são os disponíveis no
                 cardápio.
               </p>
-              <div className="how-it-works">
-                <div className="how-intro">
-                  <Icon name="sparkle" size={24} />
-                  <h3>
-                    A festa continua.
-                    <br />A fila, não precisa.
-                  </h3>
-                </div>
-                <div className="how-steps">
-                  <div>
-                    <span>01</span>
-                    <strong>Escolha</strong>
-                    <p>Monte sua rodada.</p>
-                  </div>
-                  <div>
-                    <span>02</span>
-                    <strong>Pague</strong>
-                    <p>Pelo Mercado Pago.</p>
-                  </div>
-                  <div>
-                    <span>03</span>
-                    <strong>Retire</strong>
-                    <p>Mostre o QR no balcão.</p>
-                  </div>
-                </div>
-              </div>
             </section>
             <aside className="cart-panel" aria-label="Resumo do carrinho">
               <Cart {...cartProps} />
@@ -765,17 +737,15 @@ export default function App() {
           >
             <BrandLogo loading="lazy" />
           </button>
-          <p>
-            Feito para brindar.
-            <br />
-            <span>Do celular ao balcão.</span>
-          </p>
+          <p>Todos os direitos reservados.</p>
           <span className="footer-pickup">
             <Icon name="qr" size={18} /> Seu pedido. Seu QR. Seu rolê.
           </span>
         </div>
         <div className="footer-bottom">
-          <span>© {new Date().getFullYear()} SUPPLYUS © 2026. Website by Alan Sales</span>
+          <span>
+            © {new Date().getFullYear()} SUPPLYUS © 2026. Website by Alan Sales
+          </span>
           <span>Pagamento processado pelo Mercado Pago.</span>
         </div>
       </footer>

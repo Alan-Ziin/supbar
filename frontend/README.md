@@ -87,6 +87,8 @@ As operações reais ficam nas áreas autenticadas:
 
 As áreas de operação compartilham o visual SUPBAR, com formulários e produtos organizados, identificação do acesso e estados de retirada destacados. Câmera bloqueada e falhas de conexão oferecem orientação e nova tentativa. Capturas de desktop/celular e detalhes do acabamento estão em [docs/ACABAMENTO-OPERACAO.md](docs/ACABAMENTO-OPERACAO.md).
 
+Os produtos do dono também oferecem **Excluir**, com confirmação pelo nome, preservação dos pedidos antigos e conferência da lista em caso de falha. Contrato, recuperação e capturas estão em [docs/EXCLUSAO-PRODUTOS.md](docs/EXCLUSAO-PRODUTOS.md).
+
 Criação e redefinição retornam os dados da conta e `senha_inicial` no mesmo objeto. A senha aparece somente no diálogo correspondente, com opção de copiar, e é descartada ao fechar. A listagem guarda somente os dados públicos. A geração da senha real pertence ao backend.
 
 O token é guardado exclusivamente em `sessionStorage["supbar.bartender.session.v1"]` com sua validade, separado de `chave_bar`. A senha nunca é persistida. Logout ou `401` limpam a sessão individual e retornam ao login. Falha de conexão no logout também limpa o acesso local e informa a limitação de revogação remota.

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { API_URL } from './api'
 import BartendersPanel from './staff/BartendersPanel'
 import { followInternalLink } from './navigation'
@@ -9,6 +9,8 @@ import OwnerProducts from './operations/OwnerProducts'
 import KeyAccess from './operations/KeyAccess'
 import Icon from './Icon'
 import { fetchJson } from './http'
+import DeleteProductDialog from './operations/DeleteProductDialog'
+import { createOwnerProductsApi } from './operations/ownerProductsApi'
 
 const categorias = ['Bebidas', 'Combos', 'Outros']
 
@@ -28,12 +30,39 @@ function Dono() {
   const [produtos, setProdutos] = useState([])
   const [formulario, setFormulario] = useState(formularioVazio)
   const [editandoId, setEditandoId] = useState(null)
+  const editandoRef = useRef(null)
+  const [produtoParaExcluir, setProdutoParaExcluir] = useState(null)
+  const [exclusoesAConferir, setExclusoesAConferir] = useState(new Set())
   const [ocupado, setOcupado] = useState(false)
   const [carregandoLista, setCarregandoLista] = useState(false)
   const [versaoLista, setVersaoLista] = useState(0)
   const [erro, setErro] = useState('')
   const [erroLista, setErroLista] = useState('')
   const [mensagem, setMensagem] = useState('')
+  const productsApi = useMemo(
+    () => createOwnerProductsApi({ baseUrl: API_URL, ownerKey: chave }),
+    [chave]
+  )
+  const limparFormulario = useCallback(() => {
+    editandoRef.current = null
+    setEditandoId(null)
+    setFormulario(formularioVazio())
+  }, [])
+  const aplicarProdutos = useCallback(
+    (dados) => {
+      setProdutos(dados)
+      setExclusoesAConferir(new Set())
+      setProdutoParaExcluir((atual) =>
+        atual ? dados.find((item) => item.id === atual.id) || atual : null
+      )
+      if (
+        editandoRef.current !== null &&
+        !dados.some((item) => item.id === editandoRef.current)
+      )
+        limparFormulario()
+    },
+    [limparFormulario]
+  )
   const bartendersApi = useMemo(
     () =>
       createOwnerBartendersApi({
@@ -58,14 +87,12 @@ function Dono() {
       setErroLista('')
 
       try {
-        const dados = await fetchJson(`${API_URL}/dono/cardapio`, {
-          headers: { 'X-API-Key': chave },
+        const dados = await productsApi.list({
           signal: controller.signal,
-          cache: 'no-store',
         })
 
         if (!controller.signal.aborted) {
-          setProdutos(dados)
+          aplicarProdutos(dados)
         }
       } catch (falha) {
         if (!controller.signal.aborted) {
@@ -80,15 +107,10 @@ function Dono() {
 
     carregar()
     return () => controller.abort()
-  }, [chave, versaoLista])
+  }, [chave, versaoLista, productsApi, aplicarProdutos])
 
   function alterarCampo(campo, valor) {
     setFormulario((atual) => ({ ...atual, [campo]: valor }))
-  }
-
-  function limparFormulario() {
-    setEditandoId(null)
-    setFormulario(formularioVazio())
   }
 
   async function entrar(evento) {
@@ -167,6 +189,7 @@ function Dono() {
   }
 
   function editar(produto) {
+    editandoRef.current = produto.id
     setEditandoId(produto.id)
     setFormulario({
       nome: produto.nome,
@@ -215,6 +238,20 @@ function Dono() {
     setErro('')
     setErroLista('')
     setMensagem('')
+    setProdutoParaExcluir(null)
+    setExclusoesAConferir(new Set())
+  }
+
+  function concluirExclusao(id, atualizarLista) {
+    setProdutos((atual) => atual.filter((produto) => produto.id !== id))
+    setExclusoesAConferir(
+      (atual) => new Set([...atual].filter((item) => item !== id))
+    )
+    if (editandoRef.current === id) limparFormulario()
+    setProdutoParaExcluir(null)
+    setErro('')
+    setMensagem('Produto excluído. Os pedidos antigos foram preservados.')
+    if (atualizarLista) setVersaoLista((valor) => valor + 1)
   }
 
   if (!chave) {
@@ -257,7 +294,8 @@ function Dono() {
         </div>
         <div className="ops-owner-summary" aria-label="Resumo do cardápio">
           <span>
-            <strong>{carregandoLista ? '—' : produtos.length}</strong>Produtos
+            <strong>{carregandoLista ? '—' : produtos.length}</strong>
+            <span>Produtos</span>
           </span>
           <span>
             <strong>
@@ -265,7 +303,7 @@ function Dono() {
                 ? '—'
                 : produtos.filter((produto) => produto.disponivel).length}
             </strong>
-            Disponíveis
+            <span>Disponíveis</span>
           </span>
         </div>
       </div>
@@ -308,11 +346,28 @@ function Dono() {
           }}
           onEdit={editar}
           onAvailability={alterarDisponibilidade}
+          onDelete={setProdutoParaExcluir}
+          pendingDeletions={exclusoesAConferir}
           onRefresh={() => setVersaoLista((valor) => valor + 1)}
         />
       </div>
       {area === 'bartenders' && (
         <BartendersPanel headingLevel={2} service={bartendersApi} />
+      )}
+      {produtoParaExcluir && (
+        <DeleteProductDialog
+          key={produtoParaExcluir.id}
+          product={produtoParaExcluir}
+          service={productsApi}
+          needsRecheck={exclusoesAConferir.has(produtoParaExcluir.id)}
+          onAttempt={(id) =>
+            setExclusoesAConferir((atual) => new Set([...atual, id]))
+          }
+          onList={aplicarProdutos}
+          onSuccess={concluirExclusao}
+          onBusyChange={setOcupado}
+          onClose={() => setProdutoParaExcluir(null)}
+        />
       )}
     </OperationsLayout>
   )

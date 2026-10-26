@@ -240,7 +240,6 @@ export default function MeusPedidos({ onExplore, onCounts }) {
         <div>
           <span className="eyebrow">DO PAGAMENTO AO BALCÃO</span>
           <h1>Seus pedidos.</h1>
-          <p className="muted">Tudo por aqui, sem perder o ritmo da festa.</p>
         </div>
         <button
           className="button button-outline refresh-button"

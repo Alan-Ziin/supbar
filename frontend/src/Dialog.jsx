@@ -8,6 +8,7 @@ export default function Dialog({
   onClose,
   className = '',
   fullscreen = false,
+  closeDisabled = false,
 }) {
   const panel = useRef(null)
   const close = useRef(onClose)
@@ -73,7 +74,12 @@ export default function Dialog({
       >
         <div className="dialog-top">
           <span>{title}</span>
-          <button className="icon-button" onClick={onClose} aria-label="Fechar">
+          <button
+            className="icon-button"
+            onClick={onClose}
+            aria-label="Fechar"
+            disabled={closeDisabled}
+          >
             <Icon name="close" />
           </button>
         </div>

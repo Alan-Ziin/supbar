@@ -18,6 +18,8 @@ export default function OwnerProducts({
   onCancel,
   onEdit,
   onAvailability,
+  onDelete,
+  pendingDeletions,
   onRefresh,
 }) {
   return (
@@ -45,7 +47,7 @@ export default function OwnerProducts({
           </span>
         </div>
         <form onSubmit={onSubmit} aria-busy={ocupado}>
-          <fieldset disabled={bloqueado}>
+          <fieldset disabled={bloqueado || pendingDeletions.has(editandoId)}>
             <legend className="staff-sr-only">Dados do produto</legend>
             <label className="ops-field" htmlFor="nome-produto">
               Nome
@@ -203,7 +205,7 @@ export default function OwnerProducts({
                   <button
                     className="ops-button ops-button-outline"
                     type="button"
-                    disabled={bloqueado}
+                    disabled={bloqueado || pendingDeletions.has(produto.id)}
                     onClick={() => onEdit(produto)}
                     aria-label={`Editar ${produto.nome}`}
                   >
@@ -212,11 +214,32 @@ export default function OwnerProducts({
                   <button
                     className="ops-button ops-button-outline"
                     type="button"
-                    disabled={bloqueado || editandoId !== null}
+                    disabled={
+                      bloqueado ||
+                      editandoId !== null ||
+                      pendingDeletions.has(produto.id)
+                    }
                     onClick={() => onAvailability(produto)}
                     aria-label={`${produto.disponivel ? 'Pausar' : 'Disponibilizar'} ${produto.nome}`}
                   >
                     {produto.disponivel ? 'Pausar' : 'Disponibilizar'}
+                  </button>
+                  <button
+                    className="ops-button ops-button-outline"
+                    type="button"
+                    disabled={bloqueado}
+                    onClick={() => onDelete(produto)}
+                    aria-label={`${pendingDeletions.has(produto.id) ? 'Conferir exclusão de' : 'Excluir'} ${produto.nome}`}
+                  >
+                    <Icon
+                      name={
+                        pendingDeletions.has(produto.id) ? 'refresh' : 'trash'
+                      }
+                      size={16}
+                    />
+                    {pendingDeletions.has(produto.id)
+                      ? 'Conferir exclusão'
+                      : 'Excluir'}
                   </button>
                 </div>
               </li>

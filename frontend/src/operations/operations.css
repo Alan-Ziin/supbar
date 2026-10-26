@@ -526,6 +526,7 @@
 .ops-product-actions {
   grid-column: 2/-1;
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
   justify-content: flex-end;
   padding-top: 12px;
@@ -533,6 +534,19 @@
 }
 .ops-product-actions button {
   padding: 10px 18px;
+}
+.ops-delete-dialog .ops-delete-name {
+  padding: 16px;
+  background: #f3f3f1;
+  border: 1px solid #dedede;
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+.ops-delete-dialog .staff-dialog-actions {
+  flex-wrap: wrap;
+}
+.ops-delete-dialog .staff-dialog-actions button {
+  flex: 1 1 160px;
 }
 .ops-empty {
   text-align: center;
@@ -787,11 +801,11 @@
   );
 }
 .ops-app .staff-login-layout {
-  max-width: 1080px;
+  max-width: 640px;
   margin: 0 auto;
   padding: 24px 0 40px;
-  grid-template-columns: 1.05fr 1fr;
-  gap: 70px;
+  grid-template-columns: 1fr;
+  gap: 30px;
 }
 .ops-app .staff-login-intro h1 {
   font-size: clamp(44px, 5vw, 64px);

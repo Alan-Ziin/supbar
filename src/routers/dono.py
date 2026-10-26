@@ -60,7 +60,8 @@ def verificar_chave():
 def listar_itens():
     with Session() as session:
         itens = (session.query(Cardapio).filter_by(excluido=False).order_by(Cardapio.id).all())
-
+        return [dados_produto(item) for item in itens]
+        
 @router.post("/cardapio")
 def criar_item(item: NovoItem):
     with Session() as session:

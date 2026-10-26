@@ -484,3 +484,46 @@ test('falha no POST não repete a retirada; a recuperação consulta o estado pr
   ).toBeVisible()
   expect(methods).toEqual(['GET', 'POST', 'GET'])
 })
+
+test('hover é aplicado com mouse e não altera os botões em dispositivos de toque', async ({
+  page,
+}) => {
+  const fineHover = await page.evaluate(
+    () => matchMedia('(hover: hover) and (pointer: fine)').matches
+  )
+  async function assertHover(button) {
+    await page.mouse.move(0, 0)
+    const base = await button.evaluate(
+      (element) => getComputedStyle(element).backgroundColor
+    )
+    await button.hover()
+    const hovered = await button.evaluate(
+      (element) => getComputedStyle(element).backgroundColor
+    )
+    expect(hovered !== base).toBe(fineHover)
+  }
+
+  await page.route(`${API}/retirada/codigo-do-teste`, (route) =>
+    route.fulfill({ json: order })
+  )
+  await readOrder(page)
+  await assertHover(page.getByRole('button', { name: 'Sair', exact: true }))
+  await assertHover(
+    page.getByRole('button', { name: 'Confirmar retirada', exact: true })
+  )
+
+  await page.goto('/dono/bartenders')
+  await page
+    .getByRole('button', { name: 'Novo bartender', exact: true })
+    .click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Nome', { exact: true }).fill('Joao')
+  await dialog.getByLabel('Sobrenome', { exact: true }).fill('Silva')
+  await assertHover(
+    dialog.getByRole('button', { name: 'Criar conta', exact: true })
+  )
+  await assertHover(
+    dialog.getByRole('button', { name: 'Cancelar', exact: true })
+  )
+  await assertHover(dialog.getByRole('button', { name: 'Fechar', exact: true }))
+})

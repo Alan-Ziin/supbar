@@ -187,17 +187,19 @@
   background: #171717;
   color: white;
 }
-.ops-button-primary:hover:not(:disabled) {
-  background: #363636;
-}
 .ops-button-outline {
   color: #171717;
   background: #fff;
   border-color: #cfcfcf;
 }
-.ops-button-outline:hover:not(:disabled) {
-  background: #ededeb;
-  border-color: #171717;
+@media (hover: hover) and (pointer: fine) {
+  .ops-button-primary:hover:not(:disabled) {
+    background: #363636;
+  }
+  .ops-button-outline:hover:not(:disabled) {
+    background: #ededeb;
+    border-color: #171717;
+  }
 }
 .ops-button-wide {
   width: 100%;

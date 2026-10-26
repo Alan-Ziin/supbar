@@ -91,6 +91,26 @@ async function assertLoggedOut(page) {
   )
 }
 
+async function assertDialogTouchTargets(dialog) {
+  await expect(dialog).toBeVisible()
+  expect(
+    await dialog.evaluate((element) => Boolean(element.closest('.ops-app')))
+  ).toBe(false)
+  const undersized = await dialog
+    .locator('button, input, select, textarea')
+    .evaluateAll((elements) =>
+      elements
+        .filter((element) => element.getClientRects().length)
+        .map((element) => ({
+          control: element.getAttribute('aria-label') || element.tagName,
+          height: element.getBoundingClientRect().height,
+          width: element.getBoundingClientRect().width,
+        }))
+        .filter((size) => size.height < 48 || size.width < 48)
+    )
+  expect(undersized).toEqual([])
+}
+
 test('dono autentica, lista, cria, copia, altera status e redefine usando contratos reais', async ({
   page,
   context,
@@ -136,10 +156,12 @@ test('dono autentica, lista, cria, copia, altera status e redefine usando contra
     .getByRole('button', { name: 'Novo bartender', exact: true })
     .click()
   let dialog = page.getByRole('dialog')
+  await assertDialogTouchTargets(dialog)
   await dialog.getByLabel('Nome', { exact: true }).fill('Joao')
   await dialog.getByLabel('Sobrenome', { exact: true }).fill('Silva')
   await dialog.getByRole('button', { name: 'Criar conta', exact: true }).click()
   dialog = page.getByRole('dialog', { name: 'Acesso criado', exact: true })
+  await assertDialogTouchTargets(dialog)
   await expect(dialog.getByTestId('credential-password')).toHaveText('Ex7!mP2a')
   await dialog.getByRole('button', { name: 'Copiar dados de acesso' }).click()
   await expect(
@@ -157,6 +179,7 @@ test('dono autentica, lista, cria, copia, altera status e redefine usando contra
     ['Ativar', 'Ativar conta', 'Ativa'],
   ]) {
     await row.getByRole('button', { name: new RegExp(`^${action}`) }).click()
+    await assertDialogTouchTargets(page.getByRole('dialog'))
     await page
       .getByRole('dialog')
       .getByRole('button', { name: title, exact: true })
@@ -164,11 +187,13 @@ test('dono autentica, lista, cria, copia, altera status e redefine usando contra
     await expect(row.getByText(status, { exact: true })).toBeVisible()
   }
   await row.getByRole('button', { name: /Redefinir senha/ }).click()
+  await assertDialogTouchTargets(page.getByRole('dialog'))
   await page
     .getByRole('dialog')
     .getByRole('button', { name: 'Redefinir senha', exact: true })
     .click()
   dialog = page.getByRole('dialog', { name: 'Senha redefinida', exact: true })
+  await assertDialogTouchTargets(dialog)
   await expect(dialog.getByTestId('credential-password')).toHaveText('Br4@vO8z')
   await page.keyboard.press('Escape')
   await expect(page.getByText('Br4@vO8z', { exact: true })).toHaveCount(0)

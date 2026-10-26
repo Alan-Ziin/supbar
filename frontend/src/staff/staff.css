@@ -158,16 +158,18 @@
   background: #171717;
   color: #fff;
 }
-.staff-button-primary:hover:not(:disabled) {
-  background: #383832;
-}
 .staff-button-secondary {
   background: #fff;
   color: #171717;
   border-color: #dcdcd4;
 }
-.staff-button-secondary:hover:not(:disabled) {
-  background: #f4f4ee;
+@media (hover: hover) and (pointer: fine) {
+  .staff-button-primary:hover:not(:disabled) {
+    background: #383832;
+  }
+  .staff-button-secondary:hover:not(:disabled) {
+    background: #f4f4ee;
+  }
 }
 .staff-button:disabled {
   opacity: 0.45;
@@ -456,6 +458,16 @@
   min-height: 46px;
   font-size: 14px;
   font-weight: 400;
+}
+/* Os diálogos usam portal e ficam fora de .ops-app. */
+.staff-dialog button,
+.staff-dialog input,
+.staff-dialog select,
+.staff-dialog textarea {
+  min-height: 48px;
+}
+.staff-dialog .icon-button {
+  min-width: 48px;
 }
 .staff-name-fields {
   display: grid;

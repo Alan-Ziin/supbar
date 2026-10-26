@@ -59,9 +59,7 @@ def verificar_chave():
 @router.get("/cardapio")
 def listar_itens():
     with Session() as session:
-        itens = session.query(Cardapio).order_by(Cardapio.id).all()
-        return [dados_produto(item) for item in itens]
-
+        itens = (session.query(Cardapio).filter_by(excluido=False).order_by(Cardapio.id).all())
 
 @router.post("/cardapio")
 def criar_item(item: NovoItem):
@@ -76,7 +74,12 @@ def criar_item(item: NovoItem):
 @router.post("/cardapio/{item_id}/editar")
 def editar_item(item_id: int, corpo: NovoItem):
     with Session() as session:
-        produto = session.get(Cardapio, item_id)
+        produto = (
+            session.query(Cardapio)
+            .filter_by(id=item_id, excluido=False)
+            .with_for_update()
+            .first()
+        )
 
         if not produto:
             raise HTTPException(
@@ -99,7 +102,12 @@ def alterar_disponibilidade(
     corpo: AlterarDisponibilidade,
 ):
     with Session() as session:
-        produto = session.get(Cardapio, item_id)
+        produto = (
+            session.query(Cardapio)
+            .filter_by(id=item_id, excluido=False)
+            .with_for_update()
+            .first()
+        )
 
         if not produto:
             raise HTTPException(
@@ -266,4 +274,29 @@ def redefinir_senha_bartender(
             "ativo": bartender.ativo,
             "criado_em": bartender.criado_em,
             "senha_inicial": senha,
+        }
+        
+@router.post("/cardapio/{item_id}/excluir")
+def excluir_item(item_id: int):
+    with Session() as session:
+        produto = (
+            session.query(Cardapio)
+            .filter_by(id=item_id)
+            .with_for_update()
+            .first()
+        )
+
+        if not produto:
+            raise HTTPException(
+                status_code=404,
+                detail="Produto não encontrado",
+            )
+
+        produto.excluido = True
+        produto.disponivel = False
+        session.commit()
+
+        return {
+            "id": produto.id,
+            "excluido": True,
         }

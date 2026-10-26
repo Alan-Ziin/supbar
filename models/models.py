@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, ForeignKey, DateTime, Numeric, Boolean
+from sqlalchemy import Column, Integer, String, ForeignKey, DateTime, Numeric, Boolean, text
 from sqlalchemy.orm import declarative_base, relationship
 from pydantic import BaseModel, Field
 from decimal import Decimal
@@ -48,6 +48,12 @@ class Cardapio(Base):
     preco = Column(Numeric(10, 2))
     tipo = Column(String(50))
     disponivel = Column(Boolean)
+    excluido = Column(
+        Boolean,
+        nullable=False,
+        default=False,
+        server_default=text("false"),
+    )
 
 class NovoItem(BaseModel):
     nome: str

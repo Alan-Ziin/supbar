@@ -60,7 +60,7 @@ def criar_pedido(pedido: ListaPedido, request: Request):
         cardapio_por_id = {}
         for item in pedido.itens:
             item_existe = session.get(Cardapio, item.item_id)
-            if not item_existe:
+            if not item_existe or item_existe.excluido:
                 raise HTTPException(status_code=404, detail="O item não existe")
             elif not item_existe.disponivel:
                 raise HTTPException(status_code=422, detail=f"O item {item_existe.nome} não está disponivel")
@@ -92,7 +92,11 @@ def criar_pedido(pedido: ListaPedido, request: Request):
 @router.get("/cardapio")
 def consultarCardapio():
     with Session() as session:
-        consulta = session.query(Cardapio).filter_by(disponivel=True).all()
+        consulta = (
+            session.query(Cardapio)
+            .filter_by(disponivel=True, excluido=False)
+            .all()
+        )
         
         results = []
         

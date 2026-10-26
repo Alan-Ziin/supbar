@@ -41,3 +41,10 @@ def inicializar_banco():
                 "chave_idempotencia_pix VARCHAR(50)"
             )
         )
+        conexao.execute(
+            text(
+                "ALTER TABLE cardapio "
+                "ADD COLUMN IF NOT EXISTS "
+                "excluido BOOLEAN NOT NULL DEFAULT FALSE"
+            )
+        )

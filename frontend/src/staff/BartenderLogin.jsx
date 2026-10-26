@@ -4,7 +4,11 @@ import { followInternalLink } from '../navigation'
 import { bartenderService } from './mockService'
 import SimulationNotice from './SimulationNotice'
 
-export default function BartenderLogin({ service = bartenderService }) {
+export default function BartenderLogin({
+  service = bartenderService,
+  onAuthenticated,
+}) {
+  const simulated = service.mode === 'simulation'
   const [login, setLogin] = useState('')
   const [senha, setSenha] = useState('')
   const [busy, setBusy] = useState(false)
@@ -21,7 +25,8 @@ export default function BartenderLogin({ service = bartenderService }) {
     try {
       const result = await service.login({ login, senha })
       setSenha('')
-      setAccount(result.bartender)
+      if (simulated) setAccount(result.bartender)
+      else onAuthenticated?.()
     } catch (failure) {
       setError(failure.message || 'Não foi possível entrar. Tente novamente.')
       setSenha('')
@@ -36,7 +41,7 @@ export default function BartenderLogin({ service = bartenderService }) {
       className="staff-login-page"
       aria-labelledby="bartender-login-title"
     >
-      <SimulationNotice />
+      {simulated && <SimulationNotice />}
       <div className="staff-login-layout">
         <div className="staff-login-intro">
           <span className="staff-eyebrow">EQUIPE SUPBAR</span>
@@ -113,7 +118,11 @@ export default function BartenderLogin({ service = bartenderService }) {
                   autoCapitalize="none"
                   autoCorrect="off"
                   spellCheck={false}
-                  placeholder="Ex.: bar.demo-104"
+                  placeholder={
+                    simulated
+                      ? 'Ex.: bar.demo-104'
+                      : 'Seu identificador de login'
+                  }
                   value={login}
                   onChange={(event) => setLogin(event.target.value)}
                   disabled={busy}
@@ -151,25 +160,31 @@ export default function BartenderLogin({ service = bartenderService }) {
                 className="staff-button staff-button-primary staff-wide"
                 disabled={busy || !login.trim() || !senha}
               >
-                {busy ? 'Verificando…' : 'Entrar na simulação'}
+                {busy
+                  ? 'Verificando…'
+                  : simulated
+                    ? 'Entrar na simulação'
+                    : 'Entrar'}
                 <Icon name="arrow" size={17} />
               </button>
               <p className="staff-login-help">
                 Esqueceu a senha? Peça uma redefinição à pessoa responsável pelo
                 bar.
               </p>
-              <div className="staff-login-demo-help">
-                Para testar esta prévia, crie ou redefina um acesso em{' '}
-                <a
-                  href="/dono/bartenders"
-                  onClick={(event) =>
-                    followInternalLink(event, '/dono/bartenders')
-                  }
-                >
-                  Contas de bartenders
-                </a>
-                .
-              </div>
+              {simulated && (
+                <div className="staff-login-demo-help">
+                  Para testar esta prévia, crie ou redefina um acesso em{' '}
+                  <a
+                    href="/dono/bartenders"
+                    onClick={(event) =>
+                      followInternalLink(event, '/dono/bartenders')
+                    }
+                  >
+                    Contas de bartenders
+                  </a>
+                  .
+                </div>
+              )}
             </form>
           )}
         </div>

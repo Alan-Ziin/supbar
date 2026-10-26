@@ -13,10 +13,10 @@ npm ci
 
 Copie `.env.example` para `.env.local` para configurar o ambiente. As variáveis públicas disponíveis são:
 
-| Variável | Uso |
-| --- | --- |
-| `VITE_API_URL` | Origem da API. Em produção: `https://supbar.onrender.com`, sem `/api` no final. |
-| `VITE_EVENT_NAME` | Nome exibido no cardápio e no QR ampliado. Padrão: `Cardápio da festa`. |
+| Variável          | Uso                                                                             |
+| ----------------- | ------------------------------------------------------------------------------- |
+| `VITE_API_URL`    | Origem da API. Em produção: `https://supbar.onrender.com`, sem `/api` no final. |
+| `VITE_EVENT_NAME` | Nome exibido no cardápio e no QR ampliado. Padrão: `Cardápio da festa`.         |
 
 As variáveis `VITE_*` são aplicadas durante o build e ficam visíveis no navegador. Tokens do Mercado Pago, senhas do banco e chaves do bar/dono pertencem ao backend, nunca a essas variáveis.
 
@@ -74,21 +74,22 @@ npm run images:optimize
 
 O script usa `sharp`, uma dependência apenas de desenvolvimento, e gera as versões já incluídas em `public/assets/`: logo em 160/320/480 px, com transparência, e banner em 640/960/1672 px. As proporções e o enquadramento da interface são mantidos. O build usa os arquivos gerados e não precisa executar o otimizador.
 
-`src/Router.jsx` mantém as entradas `/`, `/bar` e `/dono` e acrescenta as prévias descritas abaixo. A gestão de produtos existente, `src/Bar.jsx`, os estilos globais e o proxy de desenvolvimento são preservados. O backend, os modelos, o banco e a integração de pagamento do servidor permanecem no projeto original.
+`src/Router.jsx` mantém as entradas `/`, `/bar` e `/dono` e acrescenta a operação individual e as prévias descritas abaixo. A gestão de produtos existente, os estilos globais e o proxy de desenvolvimento são preservados. `src/Bar.jsx` é compartilhado entre o acesso por chave e o acesso individual; consulta e confirmação usam a origem configurada em ambos. O backend, os modelos, o banco e a integração de pagamento do servidor permanecem no projeto original.
 
-## Prévia de contas de bartenders
+## Contas e acesso de bartenders
 
-Esta etapa adiciona uma simulação identificada, mantendo o cardápio do cliente e a operação atual do bar:
+As operações reais ficam nas áreas autenticadas:
 
-- `/dono`: a autenticação por chave e a gestão de produtos continuam usando a API existente. Após entrar, a aba **Bartenders · simulação** abre a nova gestão.
-- `/dono/bartenders`: prévia independente para listar, buscar, criar com nome/sobrenome, ativar/desativar e redefinir senha, sem necessidade de chave real.
-- `/bartender/login`: login individual simulado por identificador único e senha. Não substitui `/bar` nem altera `sessionStorage.chave_bar`.
+- `/dono`: após validar a chave, a aba **Bartenders** lista, cria, ativa/desativa e redefine senhas com `X-API-Key`. A gestão de produtos continua disponível.
+- `/bartender/login`: login individual real por identificador único e senha.
+- `/bartender/bar`: valida a conta por `/bartenders/me` antes de liberar o scanner e envia Bearer nas chamadas existentes de retirada.
+- `/bar`: acesso existente por chave, preservado e separado da sessão individual.
 
-As contas de exemplo incluem pessoas com nomes iguais e logins diferentes. A credencial fictícia aparece somente na criação/redefinição e é descartada ao fechar o diálogo. As telas compartilham o estado em memória ao navegar pelos links da prévia; recarregar restaura os exemplos. Nenhuma senha vai para o armazenamento do navegador.
+Criação e redefinição retornam os dados da conta e `senha_inicial` no mesmo objeto. A senha aparece somente no diálogo correspondente, com opção de copiar, e é descartada ao fechar. A listagem guarda somente os dados públicos. A geração da senha real pertence ao backend.
 
-As senhas simuladas têm exatamente **8 caracteres**, com maiúscula, minúscula, número e símbolo (por exemplo, `Ex7!mP2a`). O mesmo formato é usado na criação e na redefinição simuladas. A interface usa o termo **senha** e mantém o campo de criação `senha_inicial`.
+O token é guardado exclusivamente em `sessionStorage["supbar.bartender.session.v1"]` com sua validade, separado de `chave_bar`. A senha nunca é persistida. Logout ou `401` limpam a sessão individual e retornam ao login. Falha de conexão no logout também limpa o acesso local e informa a limitação de revogação remota.
 
-O frontend não gera senhas de produção. O adaptador simulado devolve fixtures públicas, sem chamar rotas novas. A criação simula exatamente a resposta atual do backend: dados da conta e `senha_inicial` no mesmo objeto. O campo é separado antes de guardar a conta na listagem e usado somente no diálogo com a opção de copiar. A API de listagem não fornece senha. O contrato de listagem/criação já existente e as propostas de login/desativação/redefinição estão em [docs/BARTENDERS-API.md](docs/BARTENDERS-API.md); essas últimas operações ainda não existem no backend e continuam simuladas.
+As prévias públicas continuam exclusivamente simuladas em `/dono/bartenders` e `/previa/bartender/login`, mesmo havendo uma sessão real no navegador. As fixtures têm 8 caracteres com maiúscula, minúscula, número e símbolo, por exemplo `Ex7!mP2a`. Dados fictícios ficam somente em memória e são restaurados ao recarregar. Contratos, rotas e tratamento de sessão estão em [docs/BARTENDERS-API.md](docs/BARTENDERS-API.md).
 
 ### Testar as telas no navegador
 
@@ -97,4 +98,4 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Os testes iniciam e encerram um servidor de desenvolvimento na porta 4175, usam Chromium nos tamanhos desktop/celular e verificam gestão, senha exibida uma vez, redefinição, login, acesso legado e layout. As chamadas existentes do dono são interceptadas apenas no teste; as novas telas não chamam a API. Capturas ficam em `.qa-artifacts/`, ignorada pelo Git, e rastros de falha em `test-results/`.
+Os testes iniciam e encerram um servidor de desenvolvimento na porta 4175, usam Chromium nos tamanhos desktop/celular e verificam gestão real, contratos de API, senha exibida uma vez, redefinição, login, Bearer, restauração, `401`, logout, retirada, acesso legado, prévias e layout. As chamadas da API são interceptadas apenas nos testes, sem criar contas ou usar credenciais reais no Render; a câmera é substituída nos testes de retirada. Capturas ficam em `.qa-artifacts/`, ignorada pelo Git, e rastros de falha em `test-results/`.

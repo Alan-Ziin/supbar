@@ -10,7 +10,7 @@ import './staff.css'
 
 const fullName = (account) => `${account.nome} ${account.sobrenome}`
 
-function CreateDialog({ onClose, onCreate, busy, error }) {
+function CreateDialog({ onClose, onCreate, busy, error, simulated }) {
   const [nome, setNome] = useState('')
   const [sobrenome, setSobrenome] = useState('')
   return (
@@ -60,8 +60,9 @@ function CreateDialog({ onClose, onCreate, busy, error }) {
         <div className="staff-inline-note">
           <Icon name="shield" size={18} />
           <p>
-            Ao criar, você recebe um login único e uma senha fictícia para
-            testar esta prévia.
+            {simulated
+              ? 'Ao criar, você recebe um login único e uma senha fictícia para testar esta prévia.'
+              : 'O servidor gera o login e a senha. Copie os dados no próximo passo; a senha será exibida uma única vez.'}
           </p>
         </div>
         {error && (
@@ -90,7 +91,7 @@ function CreateDialog({ onClose, onCreate, busy, error }) {
   )
 }
 
-function CredentialDialog({ response, reason, onClose }) {
+function CredentialDialog({ response, reason, onClose, simulated }) {
   const [copied, setCopied] = useState(false)
   const [copyError, setCopyError] = useState('')
   const { bartender, credencial } = response
@@ -113,7 +114,9 @@ function CredentialDialog({ response, reason, onClose }) {
       <div className="staff-success-icon">
         <Icon name="check" size={25} />
       </div>
-      <span className="staff-eyebrow">CREDENCIAL SIMULADA</span>
+      <span className="staff-eyebrow">
+        {simulated ? 'CREDENCIAL SIMULADA' : 'DADOS DE ACESSO'}
+      </span>
       <h2>
         {reason === 'create' ? 'Tudo pronto para começar.' : 'Uma nova senha.'}
       </h2>
@@ -136,7 +139,8 @@ function CredentialDialog({ response, reason, onClose }) {
       </dl>
       {!bartender.ativo && (
         <p className="staff-muted">
-          A conta permanece inativa. Ative-a para permitir o login simulado.
+          A conta permanece inativa. Ative-a para permitir o login
+          {simulated ? ' simulado' : ''}.
         </p>
       )}
       {copyError && (
@@ -228,6 +232,7 @@ export default function BartendersPanel({
   headingLevel = 1,
 }) {
   const Title = headingLevel === 2 ? 'h2' : 'h1'
+  const simulated = service.mode === 'simulation'
   const [accounts, setAccounts] = useState([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
@@ -242,10 +247,11 @@ export default function BartendersPanel({
 
   useEffect(() => {
     let active = true
+    const controller = new AbortController()
     async function load() {
       setLoading(true)
       try {
-        const data = await service.list()
+        const data = await service.list({ signal: controller.signal })
         if (active) {
           setAccounts(data)
           setLoadError('')
@@ -262,6 +268,7 @@ export default function BartendersPanel({
     load()
     return () => {
       active = false
+      controller.abort()
     }
   }, [service, retry])
 
@@ -301,16 +308,20 @@ export default function BartendersPanel({
       const response = splitCreatedBartender(await service.create(names))
       upsert(response.bartender)
       setModal({ kind: 'credential', response, reason: 'create' })
-      setMessage('Conta criada na simulação.')
+      setMessage(simulated ? 'Conta criada na simulação.' : 'Conta criada.')
     })
   }
   function confirm() {
     mutate(async () => {
       if (modal.action === 'reset') {
-        const response = await service.resetPassword(modal.account.id)
+        const response = splitCreatedBartender(
+          await service.resetPassword(modal.account.id)
+        )
         upsert(response.bartender)
         setModal({ kind: 'credential', response, reason: 'reset' })
-        setMessage('Senha redefinida na simulação.')
+        setMessage(
+          simulated ? 'Senha redefinida na simulação.' : 'Senha redefinida.'
+        )
       } else {
         const account = await service.setActive(
           modal.account.id,
@@ -319,7 +330,7 @@ export default function BartendersPanel({
         upsert(account)
         setModal(null)
         setMessage(
-          `Conta ${account.ativo ? 'ativada' : 'desativada'} na simulação.`
+          `Conta ${account.ativo ? 'ativada' : 'desativada'}${simulated ? ' na simulação' : ''}.`
         )
       }
     })
@@ -344,7 +355,7 @@ export default function BartendersPanel({
 
   return (
     <section className="staff-panel" aria-labelledby="bartenders-title">
-      <SimulationNotice />
+      {simulated && <SimulationNotice />}
       <div className="staff-heading">
         <div>
           <span className="staff-eyebrow">ÁREA DO DONO / EQUIPE</span>
@@ -409,7 +420,7 @@ export default function BartendersPanel({
         )}
         {loading ? (
           <div className="staff-empty" role="status">
-            Carregando contas simuladas…
+            {simulated ? 'Carregando contas simuladas…' : 'Carregando contas…'}
           </div>
         ) : loadError ? (
           <div className="staff-empty" role="alert">
@@ -439,7 +450,7 @@ export default function BartendersPanel({
           <div className="staff-table-wrap">
             <table className="staff-table">
               <caption className="staff-sr-only">
-                Contas de bartenders simuladas
+                Contas de bartenders{simulated ? ' simuladas' : ''}
               </caption>
               <thead>
                 <tr>
@@ -522,10 +533,16 @@ export default function BartendersPanel({
           </p>
         </div>
         <a
-          href="/bartender/login"
-          onClick={(event) => followInternalLink(event, '/bartender/login')}
+          href={simulated ? '/previa/bartender/login' : '/bartender/login'}
+          onClick={(event) =>
+            followInternalLink(
+              event,
+              simulated ? '/previa/bartender/login' : '/bartender/login'
+            )
+          }
         >
-          Ver login simulado <Icon name="arrow" size={16} />
+          {simulated ? 'Ver login simulado' : 'Login do bartender'}{' '}
+          <Icon name="arrow" size={16} />
         </a>
       </div>
       {modal?.kind === 'create' && (
@@ -534,6 +551,7 @@ export default function BartendersPanel({
           onCreate={create}
           busy={busy}
           error={error}
+          simulated={simulated}
         />
       )}
       {modal?.kind === 'confirm' && (
@@ -551,6 +569,7 @@ export default function BartendersPanel({
           response={modal.response}
           reason={modal.reason}
           onClose={close}
+          simulated={simulated}
         />
       )}
     </section>

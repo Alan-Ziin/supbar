@@ -40,7 +40,9 @@ test('criação e redefinição simuladas usam 8 caracteres com maiúscula, min�
   for (let index = 0; index < 6; index += 1) {
     const created = await createAccount(api)
     assertMockPassword(created.credencial.senha)
-    const reset = await api.resetPassword(created.bartender.id)
+    const reset = splitCreatedBartender(
+      await api.resetPassword(created.bartender.id)
+    )
     assertMockPassword(reset.credencial.senha)
     assert.notEqual(reset.credencial.senha, created.credencial.senha)
   }
@@ -65,7 +67,9 @@ test('operações simuladas não chamam a API', async (t) => {
   const created = await createAccount(api)
   await api.setActive(created.bartender.id, false)
   await api.setActive(created.bartender.id, true)
-  const reset = await api.resetPassword(created.bartender.id)
+  const reset = splitCreatedBartender(
+    await api.resetPassword(created.bartender.id)
+  )
   await api.login({
     login: reset.credencial.login,
     senha: reset.credencial.senha,
@@ -164,7 +168,9 @@ test('desativar bloqueia o login e reativar preserva identificador e senha', asy
 test('redefinir invalida a senha anterior, mantendo o identificador único', async () => {
   const api = service()
   const created = await createAccount(api)
-  const reset = await api.resetPassword(created.bartender.id)
+  const reset = splitCreatedBartender(
+    await api.resetPassword(created.bartender.id)
+  )
   assert.equal(reset.credencial.login, created.credencial.login)
   assert.notEqual(reset.credencial.senha, created.credencial.senha)
   await assert.rejects(
@@ -184,7 +190,7 @@ test('redefinir invalida a senha anterior, mantendo o identificador único', asy
 test('redefinir uma conta inativa não a reativa', async () => {
   const api = service()
   const inactive = (await api.list()).find((account) => !account.ativo)
-  const reset = await api.resetPassword(inactive.id)
+  const reset = splitCreatedBartender(await api.resetPassword(inactive.id))
   assert.equal(reset.bartender.ativo, false)
   await assert.rejects(
     api.login({

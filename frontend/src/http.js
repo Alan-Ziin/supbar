@@ -2,7 +2,7 @@
 // não oferecem AbortSignal.any() ou AbortSignal.timeout().
 export async function fetchJson(
   url,
-  { method = 'GET', body, signal, timeoutMs = 45000 } = {}
+  { method = 'GET', body, signal, headers = {}, cache, timeoutMs = 45000 } = {}
 ) {
   if (signal?.aborted) {
     throw (
@@ -24,10 +24,18 @@ export async function fetchJson(
     try {
       response = await fetch(url, {
         method,
-        ...(body !== undefined && {
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body),
-        }),
+        ...(body !== undefined || Object.keys(headers).length
+          ? {
+              headers: {
+                ...(body !== undefined && {
+                  'Content-Type': 'application/json',
+                }),
+                ...headers,
+              },
+            }
+          : {}),
+        ...(body !== undefined && { body: JSON.stringify(body) }),
+        ...(cache && { cache }),
         signal: controller.signal,
       })
       data = await response.json().catch((error) => {

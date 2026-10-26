@@ -33,7 +33,7 @@ async function openLogin(page) {
   await page
     .getByRole('link', { name: 'Ver login simulado', exact: true })
     .click()
-  await expect(page).toHaveURL(/\/bartender\/login$/)
+  await expect(page).toHaveURL(/\/previa\/bartender\/login$/)
 }
 
 async function submitLogin(page, credentials) {
@@ -171,13 +171,13 @@ test('desativar bloqueia o login e reativar conserva a credencial', async ({
   ).toBeVisible()
 })
 
-test('área do dono mantém o cardápio existente e oferece a aba simulada', async ({
+test('área do dono mantém o cardápio existente e oferece a aba autenticada', async ({
   page,
 }) => {
-  await page.route('**/api/dono/verificar', (route) =>
+  await page.route('https://supbar.onrender.com/dono/verificar', (route) =>
     route.fulfill({ json: { ok: true } })
   )
-  await page.route('**/api/dono/cardapio', (route) =>
+  await page.route('https://supbar.onrender.com/dono/cardapio', (route) =>
     route.fulfill({
       json: [
         {
@@ -190,6 +190,9 @@ test('área do dono mantém o cardápio existente e oferece a aba simulada', asy
       ],
     })
   )
+  await page.route('https://supbar.onrender.com/dono/bartenders', (route) =>
+    route.fulfill({ json: [] })
+  )
   await page.goto('/dono')
   await page
     .getByLabel('Chave de acesso', { exact: true })
@@ -198,9 +201,7 @@ test('área do dono mantém o cardápio existente e oferece a aba simulada', asy
   await expect(
     page.getByText('Bebida existente', { exact: true })
   ).toBeVisible()
-  await page
-    .getByRole('button', { name: 'Bartenders · simulação', exact: true })
-    .click()
+  await page.getByRole('button', { name: 'Bartenders', exact: true }).click()
   await expect(
     page.getByRole('heading', { name: 'Contas de bartenders.' })
   ).toBeVisible()
@@ -224,7 +225,7 @@ test('o acesso atual do bar continua separado do novo login', async ({
   await expect(
     page.getByPlaceholder('Chave do bar', { exact: true })
   ).toBeVisible()
-  await page.goto('/bartender/login')
+  await page.goto('/previa/bartender/login')
   await expect(
     page.getByRole('heading', { name: 'Entrar como bartender.' })
   ).toBeVisible()

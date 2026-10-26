@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { API_URL } from './api'
 import BartendersPanel from './staff/BartendersPanel'
 import { followInternalLink } from './navigation'
+import { createOwnerBartendersApi } from './staff/ownerApi'
 
 const categorias = ['Bebidas', 'Combos', 'Outros']
 
@@ -27,6 +28,19 @@ function Dono() {
   const [erro, setErro] = useState('')
   const [erroLista, setErroLista] = useState('')
   const [mensagem, setMensagem] = useState('')
+  const bartendersApi = useMemo(
+    () =>
+      createOwnerBartendersApi({
+        baseUrl: API_URL,
+        ownerKey: chave,
+        onUnauthorized: () => {
+          setChave('')
+          setArea('cardapio')
+          setErro('Seu acesso expirou. Informe a chave novamente.')
+        },
+      }),
+    [chave]
+  )
 
   useEffect(() => {
     if (!chave) return
@@ -271,7 +285,7 @@ function Dono() {
           onClick={() => setArea('bartenders')}
           disabled={ocupado}
         >
-          Bartenders · simulação
+          Bartenders
         </button>
       </nav>
 
@@ -419,7 +433,9 @@ function Dono() {
           )}
         </section>
       </div>
-      {area === 'bartenders' && <BartendersPanel headingLevel={2} />}
+      {area === 'bartenders' && (
+        <BartendersPanel headingLevel={2} service={bartendersApi} />
+      )}
     </main>
   )
 }

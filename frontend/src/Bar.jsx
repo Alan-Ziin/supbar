@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { Scanner } from '@yudiel/react-qr-scanner'
 import { API_URL } from './api'
+import { fetchJson } from './http'
 
-function Bar() {
+function Bar({ api, onLogout }) {
   const [chave, setChave] = useState(sessionStorage.getItem('chave_bar') || '')
   const [digitada, setDigitada] = useState('')
   const [erroLogin, setErroLogin] = useState('')
@@ -16,6 +17,15 @@ function Bar() {
   const [confirmando, setConfirmando] = useState(false)
   const [retirando, setRetirando] = useState(false)
   const [concluido, setConcluido] = useState(false)
+
+  function consultar(caminho, opcoes = {}) {
+    if (api) return api.request(caminho, opcoes)
+    return fetchJson(`${API_URL}${caminho}`, {
+      ...opcoes,
+      headers: { 'X-API-Key': chave },
+      cache: 'no-store',
+    })
+  }
 
   async function entrar(evento) {
     evento.preventDefault()
@@ -45,6 +55,10 @@ function Bar() {
   }
 
   function sair() {
+    if (api) {
+      onLogout()
+      return
+    }
     sessionStorage.removeItem('chave_bar')
     setChave('')
     limparLeitura()
@@ -56,23 +70,19 @@ function Bar() {
 
     setConsultando(true)
     try {
-      const resposta = await fetch(`${API_URL}/retirada/${encodeURIComponent(codigo)}`, {
-        headers: { 'X-API-Key': chave },
-      })
-      if (resposta.ok) {
-        setPedido(await resposta.json())
-        setCodigoLido(codigo)
-      } else if (resposta.status === 404) {
+      const dados = await consultar(`/retirada/${encodeURIComponent(codigo)}`)
+      setPedido(dados)
+      setCodigoLido(codigo)
+    } catch (falha) {
+      if (falha.status === 404) {
         setAviso('QR inválido.')
-      } else if (resposta.status === 409) {
+      } else if (falha.status === 409) {
         setAviso('Esse pedido já foi retirado.')
-      } else if (resposta.status === 401 || resposta.status === 403) {
-        sair()
+      } else if (falha.status === 401 || (!api && falha.status === 403)) {
+        if (!api) sair()
       } else {
-        setAviso('Erro ao consultar o pedido.')
+        setAviso(falha.message || 'Erro ao consultar o pedido.')
       }
-    } catch {
-      setAviso('Sem conexão com o servidor.')
     } finally {
       setConsultando(false)
     }
@@ -81,25 +91,22 @@ function Bar() {
   async function confirmarRetirada() {
     setRetirando(true)
     try {
-      const resposta = await fetch(`/api/retirada/${encodeURIComponent(codigoLido)}`, {
+      await consultar(`/retirada/${encodeURIComponent(codigoLido)}`, {
         method: 'POST',
-        headers: { 'X-API-Key': chave },
       })
-      if (resposta.ok) {
-        setConcluido(true)
-      } else if (resposta.status === 409) {
+      setConcluido(true)
+    } catch (falha) {
+      if (falha.status === 409) {
         setPedido(null)
         setAviso('Esse pedido já foi retirado.')
-      } else if (resposta.status === 404) {
+      } else if (falha.status === 404) {
         setPedido(null)
         setAviso('QR inválido.')
-      } else if (resposta.status === 401 || resposta.status === 403) {
-        sair()
+      } else if (falha.status === 401 || (!api && falha.status === 403)) {
+        if (!api) sair()
       } else {
-        setAviso('Erro ao confirmar a retirada.')
+        setAviso(falha.message || 'Erro ao confirmar a retirada.')
       }
-    } catch {
-      setAviso('Sem conexão com o servidor. Tente de novo.')
     } finally {
       setRetirando(false)
       setConfirmando(false)
@@ -107,7 +114,7 @@ function Bar() {
   }
 
   // tela 1: pedir a chave
-  if (!chave) {
+  if (!api && !chave) {
     return (
       <div>
         <h1>Área do bar</h1>
@@ -119,7 +126,9 @@ function Bar() {
             placeholder="Chave do bar"
             autoComplete="off"
           />
-          <button type="submit" disabled={!digitada}>Entrar</button>
+          <button type="submit" disabled={!digitada}>
+            Entrar
+          </button>
         </form>
         {erroLogin && <p>{erroLogin}</p>}
       </div>
@@ -158,7 +167,9 @@ function Bar() {
           {concluido && <p>Pedido retirado!</p>}
 
           {!concluido && !confirmando && (
-            <button onClick={() => setConfirmando(true)}>Confirmar retirada</button>
+            <button onClick={() => setConfirmando(true)}>
+              Confirmar retirada
+            </button>
           )}
 
           {!concluido && confirmando && (
@@ -167,7 +178,10 @@ function Bar() {
               <button onClick={confirmarRetirada} disabled={retirando}>
                 {retirando ? 'Confirmando...' : 'Sim, retirar'}
               </button>
-              <button onClick={() => setConfirmando(false)} disabled={retirando}>
+              <button
+                onClick={() => setConfirmando(false)}
+                disabled={retirando}
+              >
                 Cancelar
               </button>
             </div>
@@ -175,7 +189,9 @@ function Bar() {
         </div>
       )}
 
-      {(pedido || aviso) && <button onClick={limparLeitura}>Ler outro QR</button>}
+      {(pedido || aviso) && (
+        <button onClick={limparLeitura}>Ler outro QR</button>
+      )}
     </div>
   )
 }

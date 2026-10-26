@@ -7,7 +7,7 @@ import './staff.css'
 
 export default function StaffPreview() {
   const path = usePathname()
-  const login = path === '/bartender/login'
+  const login = path === '/previa/bartender/login'
   return (
     <div className="supbar-app staff-app">
       <a className="skip-link" href="#staff-content">
@@ -35,9 +35,11 @@ export default function StaffPreview() {
               Contas de bartenders
             </a>
             <a
-              href="/bartender/login"
+              href="/previa/bartender/login"
               aria-current={login ? 'page' : undefined}
-              onClick={(event) => followInternalLink(event, '/bartender/login')}
+              onClick={(event) =>
+                followInternalLink(event, '/previa/bartender/login')
+              }
             >
               Login do bartender
             </a>

@@ -131,7 +131,8 @@ export function createMockBartenderService({ delayMs = 180 } = {}) {
     },
     async resetPassword(id) {
       await wait()
-      return credential(find(id))
+      const result = await credential(find(id))
+      return { ...result.bartender, senha_inicial: result.credencial.senha }
     },
     async login({ login, senha }) {
       await wait()

@@ -991,3 +991,15 @@
     padding: 0 15px;
   }
 }
+.staff-workspace {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: clamp(20px, 4vw, 36px);
+  border: 1px solid var(--line, #dedede);
+  border-radius: 20px;
+  background: white;
+}
+
+.staff-workspace button {
+  margin: 8px 8px 8px 0;
+}

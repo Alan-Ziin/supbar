@@ -103,7 +103,7 @@ export default function BartenderLogin({
               </a>
             </div>
           ) : (
-            <form onSubmit={submit}>
+            <form onSubmit={submit} aria-busy={busy}>
               <span className="staff-eyebrow">BEM-VINDO À EQUIPE</span>
               <h2 id="bartender-login-title">Entrar como bartender.</h2>
               <p className="staff-muted">
@@ -167,6 +167,11 @@ export default function BartenderLogin({
                     : 'Entrar'}
                 <Icon name="arrow" size={17} />
               </button>
+              {busy && (
+                <p className="staff-muted" role="status">
+                  Conferindo seu acesso. Aguarde um instante.
+                </p>
+              )}
               <p className="staff-login-help">
                 Esqueceu a senha? Peça uma redefinição à pessoa responsável pelo
                 bar.

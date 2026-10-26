@@ -1,5 +1,16 @@
 export default function Icon({ name, size = 20, ...props }) {
   const paths = {
+    logout: (
+      <>
+        <path d="M10 4H4v16h6m4-13 5 5-5 5m-6-5h11" />
+      </>
+    ),
+    camera: (
+      <>
+        <path d="M8 6l2-3h4l2 3h5v15H3V6h5Z" />
+        <circle cx="12" cy="13" r="4" />
+      </>
+    ),
     arrow: <path d="M5 12h14m-6-6 6 6-6 6" />,
     back: <path d="M19 12H5m6-6-6 6 6 6" />,
     bag: (

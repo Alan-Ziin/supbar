@@ -3,6 +3,12 @@ import { API_URL } from './api'
 import BartendersPanel from './staff/BartendersPanel'
 import { followInternalLink } from './navigation'
 import { createOwnerBartendersApi } from './staff/ownerApi'
+import OperationsLayout from './operations/OperationsLayout'
+import OperationNotice from './operations/OperationNotice'
+import OwnerProducts from './operations/OwnerProducts'
+import KeyAccess from './operations/KeyAccess'
+import Icon from './Icon'
+import { fetchJson } from './http'
 
 const categorias = ['Bebidas', 'Combos', 'Outros']
 
@@ -52,16 +58,11 @@ function Dono() {
       setErroLista('')
 
       try {
-        const resposta = await fetch(`${API_URL}/dono/cardapio`, {
+        const dados = await fetchJson(`${API_URL}/dono/cardapio`, {
           headers: { 'X-API-Key': chave },
           signal: controller.signal,
+          cache: 'no-store',
         })
-
-        if (!resposta.ok) {
-          throw new Error('Não foi possível carregar os produtos.')
-        }
-
-        const dados = await resposta.json()
 
         if (!controller.signal.aborted) {
           setProdutos(dados)
@@ -98,49 +99,32 @@ function Dono() {
     const valorChave = chaveDigitada.trim()
 
     try {
-      const resposta = await fetch(`${API_URL}/dono/verificar`, {
+      await fetchJson(`${API_URL}/dono/verificar`, {
         headers: { 'X-API-Key': valorChave },
       })
 
-      if (!resposta.ok) {
-        setErro(
-          resposta.status === 401 || resposta.status === 403
-            ? 'Chave inválida.'
-            : 'Não foi possível verificar o acesso.'
-        )
-        return
-      }
-
       setChave(valorChave)
       setChaveDigitada('')
-    } catch {
-      setErro('Sem conexão com o servidor.')
+    } catch (falha) {
+      setErro(
+        falha.status === 401 || falha.status === 403
+          ? 'Chave inválida.'
+          : 'Não foi possível entrar. Confira sua conexão e tente novamente.'
+      )
     } finally {
       setOcupado(false)
     }
   }
 
   async function enviar(caminho, corpo) {
-    const resposta = await fetch(`${API_URL}${caminho}`, {
+    return fetchJson(`${API_URL}${caminho}`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'X-API-Key': chave,
       },
-      body: JSON.stringify(corpo),
+      body: corpo,
     })
-
-    const dados = await resposta.json()
-
-    if (!resposta.ok) {
-      throw new Error(
-        typeof dados.detail === 'string'
-          ? dados.detail
-          : 'Não foi possível salvar. Confira os campos.'
-      )
-    }
-
-    return dados
   }
 
   async function salvar(evento) {
@@ -173,8 +157,8 @@ function Dono() {
       setVersaoLista((valor) => valor + 1)
     } catch (falha) {
       setErro(
-        falha.message === 'Failed to fetch'
-          ? 'Falha de conexão. Atualize a lista antes de tentar novamente.'
+        !falha.status
+          ? 'Não foi possível confirmar a alteração. Confira sua conexão e atualize a lista antes de tentar novamente.'
           : falha.message || 'Não foi possível concluir a operação.'
       )
     } finally {
@@ -192,6 +176,7 @@ function Dono() {
     })
     setErro('')
     setMensagem('')
+    document.getElementById('nome-produto')?.focus()
   }
 
   async function alterarDisponibilidade(produto) {
@@ -211,7 +196,11 @@ function Dono() {
       )
       setVersaoLista((valor) => valor + 1)
     } catch (falha) {
-      setErro(falha.message || 'Não foi possível alterar a disponibilidade.')
+      setErro(
+        falha.status
+          ? falha.message || 'Não foi possível alterar a disponibilidade.'
+          : 'Não foi possível confirmar a alteração. Confira sua conexão e atualize a lista antes de tentar novamente.'
+      )
     } finally {
       setOcupado(false)
     }
@@ -230,54 +219,64 @@ function Dono() {
 
   if (!chave) {
     return (
-      <main>
-        <h1>Área do dono</h1>
-
-        <form onSubmit={entrar}>
-          <label htmlFor="chave-dono">Chave de acesso</label>
-          <input
-            id="chave-dono"
-            type="password"
-            value={chaveDigitada}
-            onChange={(evento) => setChaveDigitada(evento.target.value)}
-            disabled={ocupado}
-            required
-          />
-          <button disabled={ocupado}>
-            {ocupado ? 'Verificando...' : 'Entrar'}
-          </button>
-        </form>
-
-        {erro && <p role="alert">{erro}</p>}
-        <p>
+      <OperationsLayout>
+        <KeyAccess
+          title="Área do dono"
+          intro="Seu cardápio. Sua equipe. Tudo no ritmo da festa."
+          label="Chave de acesso"
+          placeholder="Digite a chave do dono"
+          value={chaveDigitada}
+          onChange={setChaveDigitada}
+          onSubmit={entrar}
+          busy={ocupado}
+          error={erro}
+        >
           <a
             href="/dono/bartenders"
             onClick={(evento) => followInternalLink(evento, '/dono/bartenders')}
           >
             Ver prévia com dados simulados de bartenders
           </a>
-        </p>
-      </main>
+        </KeyAccess>
+      </OperationsLayout>
     )
   }
 
   const bloqueado = ocupado || carregandoLista
-
   return (
-    <main>
-      <h1>Área do dono</h1>
-      <button type="button" onClick={sair} disabled={ocupado}>
-        Sair
-      </button>
-
-      <nav className="owner-section-tabs" aria-label="Seções da área do dono">
+    <OperationsLayout
+      identity={{ role: 'GESTÃO', name: 'Dono', detail: 'Acesso por chave' }}
+      onLogout={sair}
+      logoutDisabled={ocupado}
+    >
+      <div className="ops-page-heading">
+        <div>
+          <span className="ops-eyebrow">SUPBAR / NO CONTROLE</span>
+          <h1>Área do dono</h1>
+          <p>Prepare o cardápio e a equipe para a próxima rodada.</p>
+        </div>
+        <div className="ops-owner-summary" aria-label="Resumo do cardápio">
+          <span>
+            <strong>{carregandoLista ? '—' : produtos.length}</strong>Produtos
+          </span>
+          <span>
+            <strong>
+              {carregandoLista
+                ? '—'
+                : produtos.filter((produto) => produto.disponivel).length}
+            </strong>
+            Disponíveis
+          </span>
+        </div>
+      </div>
+      <nav className="ops-owner-tabs" aria-label="Seções da área do dono">
         <button
           type="button"
           aria-pressed={area === 'cardapio'}
           onClick={() => setArea('cardapio')}
           disabled={ocupado}
         >
-          Cardápio
+          <Icon name="glass" size={18} /> Cardápio
         </button>
         <button
           type="button"
@@ -285,158 +284,37 @@ function Dono() {
           onClick={() => setArea('bartenders')}
           disabled={ocupado}
         >
-          Bartenders
+          <Icon name="user" size={18} /> Bartenders
         </button>
       </nav>
-
       <div hidden={area !== 'cardapio'}>
-        <h2>
-          {editandoId === null
-            ? 'Cadastrar produto'
-            : `Editar produto #${editandoId}`}
-        </h2>
-
-        <form onSubmit={salvar}>
-          <fieldset disabled={bloqueado}>
-            <legend>Dados do produto</legend>
-
-            <p>
-              <label htmlFor="nome-produto">Nome</label>
-              <input
-                id="nome-produto"
-                value={formulario.nome}
-                onChange={(evento) => alterarCampo('nome', evento.target.value)}
-                maxLength={100}
-                required
-              />
-            </p>
-
-            <p>
-              <label htmlFor="preco-produto">Preço (R$)</label>
-              <input
-                id="preco-produto"
-                type="number"
-                min="0.01"
-                max="999999.99"
-                step="0.01"
-                value={formulario.preco}
-                onChange={(evento) =>
-                  alterarCampo('preco', evento.target.value)
-                }
-                required
-              />
-            </p>
-
-            <p>
-              <label htmlFor="tipo-produto">Categoria</label>
-              <select
-                id="tipo-produto"
-                value={formulario.tipo}
-                onChange={(evento) => alterarCampo('tipo', evento.target.value)}
-                required
-              >
-                <option value="">Selecione uma categoria</option>
-                {categorias.map((categoria) => (
-                  <option key={categoria} value={categoria}>
-                    {categoria}
-                  </option>
-                ))}
-              </select>
-            </p>
-
-            <p>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={formulario.disponivel}
-                  onChange={(evento) =>
-                    alterarCampo('disponivel', evento.target.checked)
-                  }
-                />
-                Disponível no cardápio
-              </label>
-            </p>
-
-            <button type="submit">
-              {ocupado
-                ? 'Salvando...'
-                : editandoId === null
-                  ? 'Cadastrar produto'
-                  : 'Salvar alterações'}
-            </button>
-
-            {editandoId !== null && (
-              <button
-                type="button"
-                onClick={() => {
-                  limparFormulario()
-                  setErro('')
-                  setMensagem('')
-                }}
-              >
-                Cancelar edição
-              </button>
-            )}
-          </fieldset>
-        </form>
-
-        {erro && <p role="alert">{erro}</p>}
-        {mensagem && <p role="status">{mensagem}</p>}
-
-        <section>
-          <h2>Produtos cadastrados</h2>
-          <button
-            type="button"
-            disabled={bloqueado}
-            onClick={() => setVersaoLista((valor) => valor + 1)}
-          >
-            Atualizar lista
-          </button>
-
-          {carregandoLista ? (
-            <p>Carregando produtos...</p>
-          ) : erroLista ? (
-            <p role="alert">{erroLista}</p>
-          ) : produtos.length === 0 ? (
-            <p>Nenhum produto cadastrado.</p>
-          ) : (
-            <ul>
-              {produtos.map((produto) => (
-                <li key={produto.id}>
-                  <strong>{produto.nome}</strong>
-                  {' — '}
-                  {Number(produto.preco).toLocaleString('pt-BR', {
-                    style: 'currency',
-                    currency: 'BRL',
-                  })}
-                  {' — '}
-                  {produto.tipo}
-                  {' — '}
-                  {produto.disponivel ? 'Disponível' : 'Indisponível'}{' '}
-                  <button
-                    type="button"
-                    disabled={bloqueado}
-                    onClick={() => editar(produto)}
-                  >
-                    Editar
-                  </button>{' '}
-                  <button
-                    type="button"
-                    disabled={bloqueado || editandoId !== null}
-                    onClick={() => alterarDisponibilidade(produto)}
-                  >
-                    {produto.disponivel ? 'Pausar' : 'Disponibilizar'}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+        {erro && <OperationNotice variant="error" title={erro} />}
+        {mensagem && <OperationNotice variant="success" title={mensagem} />}
+        <OwnerProducts
+          produtos={produtos}
+          formulario={formulario}
+          categorias={categorias}
+          editandoId={editandoId}
+          bloqueado={bloqueado}
+          ocupado={ocupado}
+          carregandoLista={carregandoLista}
+          erroLista={erroLista}
+          onSubmit={salvar}
+          onChange={alterarCampo}
+          onCancel={() => {
+            limparFormulario()
+            setErro('')
+            setMensagem('')
+          }}
+          onEdit={editar}
+          onAvailability={alterarDisponibilidade}
+          onRefresh={() => setVersaoLista((valor) => valor + 1)}
+        />
       </div>
       {area === 'bartenders' && (
         <BartendersPanel headingLevel={2} service={bartendersApi} />
       )}
-    </main>
+    </OperationsLayout>
   )
 }
 

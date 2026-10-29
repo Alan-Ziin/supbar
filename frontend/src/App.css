@@ -190,6 +190,30 @@ button {
   object-fit: cover;
   object-position: 50% 59%;
 }
+.hero-menu-button {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 13px 22px;
+  border: 1px solid #ff83c1;
+  border-radius: 4px;
+  background: #f9499c;
+  color: #20101a;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 6px 24px #16000f70;
+}
+.hero-menu-button:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 5px;
+}
 .hero-image-caption {
   position: absolute;
   bottom: 0;
@@ -282,24 +306,6 @@ button {
   color: #85857c;
   margin-left: 10px;
 }
-.benefits-strip {
-  display: flex;
-  align-items: center;
-  gap: 37px;
-  padding: 17px 0;
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-}
-.benefits-strip > span {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  font-size: 12px;
-  color: #595953;
-}
-.benefits-strip svg {
-  color: #4e4e47;
-}
 .menu-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 310px;
@@ -310,8 +316,9 @@ button {
 }
 .section-heading {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 12px;
   margin-bottom: 19px;
 }
@@ -327,14 +334,39 @@ button {
 .section-heading h2 {
   font-size: 25px;
   letter-spacing: -0.85px;
-  font-weight: 600;
-  margin-top: 5px;
+  font-weight: 700;
+  margin: 0;
 }
 .menu-count {
+  display: block;
   color: #77776d;
   font-size: 11px;
-  padding-bottom: 3px;
+  margin-top: 6px;
   white-space: nowrap;
+}
+.menu-help-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 1px solid #deded7;
+  border-radius: 4px;
+  background: transparent;
+  color: #52524c;
+  font-size: 12px;
+  font-weight: 550;
+  white-space: nowrap;
+}
+@media (hover: hover) and (pointer: fine) {
+  .hero-menu-button:hover {
+    background: #ff7ab7;
+  }
+  .menu-help-button:hover {
+    background: #efefea;
+    color: #171717;
+  }
 }
 .menu-toolbar {
   display: flex;
@@ -1412,6 +1444,75 @@ button {
   font-size: 12px;
   font-weight: 600;
 }
+.menu-help-dialog {
+  max-width: 480px;
+}
+.menu-help-dialog .dialog-top {
+  padding: 10px 18px 10px 24px;
+}
+.menu-help-dialog .icon-button {
+  width: 48px;
+  height: 48px;
+}
+.menu-help-content {
+  padding: 24px;
+}
+.menu-help-content h2,
+.menu-help-content h3,
+.menu-help-content p {
+  margin: 0;
+}
+.menu-help-content h2 {
+  font-size: 26px;
+  line-height: 1.2;
+  letter-spacing: -0.9px;
+}
+.menu-help-steps {
+  list-style: none;
+  margin: 26px 0;
+  padding: 0;
+  display: grid;
+  gap: 22px;
+}
+.menu-help-steps li {
+  display: flex;
+  align-items: start;
+  gap: 14px;
+}
+.menu-help-number {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border: 1px solid #e4e4df;
+  border-radius: 4px;
+  background: #fafaf8;
+  font-size: 11px;
+  font-weight: 650;
+}
+.menu-help-steps h3 {
+  font-size: 15px;
+  line-height: 1.5;
+  margin-bottom: 5px;
+}
+.menu-help-steps p {
+  color: #686862;
+  font-size: 13px;
+  line-height: 1.65;
+}
+.menu-help-content > .button {
+  width: 100%;
+  min-height: 48px;
+  background: #171717;
+  border-color: #171717;
+}
+@media (hover: hover) and (pointer: fine) {
+  .menu-help-content > .button:hover {
+    background: #343430;
+    border-color: #343430;
+  }
+}
 .icon-button {
   width: 40px;
   height: 40px;
@@ -1710,13 +1811,6 @@ button {
   .hero-pickup {
     display: none;
   }
-  .benefits-strip {
-    gap: 20px;
-  }
-  .benefits-strip > span {
-    font-size: 11px;
-    gap: 6px;
-  }
   .orders-grid {
     gap: 16px;
   }
@@ -1803,26 +1897,6 @@ button {
     margin-top: 10px;
     max-width: 315px;
   }
-  .benefits-strip {
-    gap: 9px;
-    align-items: start;
-    justify-content: space-between;
-    padding: 14px 0;
-  }
-  .benefits-strip > span {
-    flex: 1;
-    align-items: center;
-    justify-content: center;
-    flex-direction: column;
-    text-align: center;
-    gap: 6px;
-    font-size: 9px;
-    line-height: 1.4;
-  }
-  .benefits-strip > span > svg {
-    width: 16px;
-    height: 16px;
-  }
   .menu-layout {
     display: block;
     padding-top: 25px;
@@ -1831,12 +1905,8 @@ button {
   .section-heading {
     margin-bottom: 14px;
   }
-  .section-heading .eyebrow {
-    font-size: 8px;
-  }
   .section-heading h2 {
-    font-size: 23px;
-    margin-top: 4px;
+    font-size: 22px;
     letter-spacing: -0.8px;
   }
   .menu-count {
@@ -2287,6 +2357,12 @@ button {
   }
 }
 @media (max-width: 370px) {
+  .section-heading h2 {
+    font-size: 20px;
+  }
+  .menu-help-button {
+    padding-inline: 9px;
+  }
   .hero-intro h1 {
     font-size: 27px;
   }

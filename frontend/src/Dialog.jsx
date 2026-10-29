@@ -61,7 +61,11 @@ export default function Dialog({
     <div
       className={`dialog-backdrop${fullscreen ? ' is-fullscreen' : ''}`}
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose()
+        if (event.target === event.currentTarget) {
+          // Evita que o clique retire o foco devolvido ao botão de abertura.
+          event.preventDefault()
+          onClose()
+        }
       }}
     >
       <section

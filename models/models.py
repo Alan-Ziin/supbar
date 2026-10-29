@@ -48,6 +48,8 @@ class Cardapio(Base):
     preco = Column(Numeric(10, 2))
     tipo = Column(String(50))
     disponivel = Column(Boolean)
+    imagem_url = Column(String(1024), nullable=True)
+    imagem_public_id = Column(String(255), nullable=True)
     excluido = Column(
         Boolean,
         nullable=False,

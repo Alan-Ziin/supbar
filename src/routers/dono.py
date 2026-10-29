@@ -26,6 +26,7 @@ def dados_produto(item):
         "preco": str(item.preco),
         "tipo": item.tipo,
         "disponivel": item.disponivel,
+        "imagem_url": item.imagem_url,
     }
 
 

@@ -92,22 +92,25 @@ def criar_pedido(pedido: ListaPedido, request: Request):
 @router.get("/cardapio")
 def consultarCardapio():
     with Session() as session:
-        consulta = (
+        itens = (
             session.query(Cardapio)
             .filter_by(disponivel=True, excluido=False)
             .all()
         )
-        
-        results = []
-        
-        for c in consulta:
-            results.append({"id": c.id,
-                            "nome": c.nome,
-                            "tipo": c.tipo,
-                            "preco": c.preco,
-                            "preco_formatado": f"R$ {c.preco:.2f}".replace(".", ",")})
-            
-        return results
+
+        return [
+            {
+                "id": item.id,
+                "nome": item.nome,
+                "tipo": item.tipo,
+                "preco": item.preco,
+                "preco_formatado": (
+                    f"R$ {item.preco:.2f}".replace(".", ",")
+                ),
+                "imagem_url": item.imagem_url,
+            }
+            for item in itens
+        ]
     
 def prioridade_pedido(p):
     if p.status == "retirado":

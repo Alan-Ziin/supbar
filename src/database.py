@@ -32,7 +32,6 @@ Session = sessionmaker(engine)
 def inicializar_banco():
     Base.metadata.create_all(engine)
 
-    # Mantém a atualização já existente, preservando os dados.
     with engine.begin() as conexao:
         conexao.execute(
             text(
@@ -41,10 +40,19 @@ def inicializar_banco():
                 "chave_idempotencia_pix VARCHAR(50)"
             )
         )
+
         conexao.execute(
             text(
                 "ALTER TABLE cardapio "
                 "ADD COLUMN IF NOT EXISTS "
                 "excluido BOOLEAN NOT NULL DEFAULT FALSE"
+            )
+        )
+
+        conexao.execute(
+            text(
+                "ALTER TABLE cardapio "
+                "ADD COLUMN IF NOT EXISTS imagem_url VARCHAR(1024), "
+                "ADD COLUMN IF NOT EXISTS imagem_public_id VARCHAR(255)"
             )
         )

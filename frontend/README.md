@@ -45,6 +45,8 @@ As chamadas enviadas ao Render continuam usando `/cardapio`, `/clientes`, `/pedi
 
 ## Fluxo do cliente
 
+O botão **Ver cardápio**, centralizado no hero, leva diretamente aos produtos e transfere o foco ao título, respeitando a preferência por movimento reduzido. Ao lado de **FAÇA SEU PEDIDO.**, **Como pedir** abre uma ajuda central com três passos: escolher, criar/pagar o pedido e apresentar o QR após a confirmação do pagamento. A ajuda só aparece por ação do cliente; **Entendi**, fechar, Escape e clique no fundo encerram o diálogo e devolvem o foco ao botão. Os controles novos têm área de toque mínima de 48 px.
+
 1. `POST /clientes` cria a identificação anônima, preservada em `localStorage.uuid_cliente`.
 2. `GET /cardapio` fornece os itens disponíveis. A interface oferece busca, Bebidas/Combos e categorias adicionais retornadas pela API.
 3. O carrinho persistido aceita até 20 produtos diferentes e 20 unidades por produto.
@@ -103,3 +105,5 @@ npm run test:e2e
 ```
 
 Os testes iniciam e encerram um servidor de desenvolvimento na porta 4175, usam Chromium nos tamanhos desktop/celular e verificam gestão real, contratos de API, senha exibida uma vez, redefinição, login, Bearer, restauração, `401`, logout, retirada, acesso legado, prévias e layout. As chamadas da API são interceptadas apenas nos testes, sem criar contas ou usar credenciais reais no Render; a câmera é substituída nos testes de retirada. Capturas ficam em `.qa-artifacts/`, ignorada pelo Git, e rastros de falha em `test-results/`.
+
+`e2e/menu-help.spec.js` também verifica a ajuda do cardápio, fechamento e foco, navegação pelo hero, busca/categorias, persistência do carrinho e uso em 320 px com movimento reduzido. As capturas para revisão desse fluxo ficam em `docs/capturas/cardapio-inicio-{desktop,mobile}.png` e `docs/capturas/cardapio-como-pedir-{desktop,mobile}.png`, com dados fictícios interceptados nos testes.

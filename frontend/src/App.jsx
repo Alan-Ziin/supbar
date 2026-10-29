@@ -251,8 +251,10 @@ export default function App() {
   const [versaoPedidos, setVersaoPedidos] = useState(0)
   const [paidCount, setPaidCount] = useState(0)
   const [cartOpen, setCartOpen] = useState(false)
+  const [helpOpen, setHelpOpen] = useState(false)
   const [detalhe, setDetalhe] = useState(null)
   const searchRef = useRef(null)
+  const menuTitleRef = useRef(null)
 
   useEffect(() => {
     let ativo = true
@@ -483,6 +485,16 @@ export default function App() {
                   fetchPriority="high"
                 />
               </picture>
+              <button
+                type="button"
+                className="hero-menu-button"
+                onClick={() => {
+                  menuTitleRef.current?.focus({ preventScroll: true })
+                  menuTitleRef.current?.scrollIntoView({ block: 'start' })
+                }}
+              >
+                Ver cardápio <Icon name="arrow" size={18} />
+              </button>
               <div className="hero-image-caption">
                 <span>SUPBAR EXPERIENCE</span>
                 <span>
@@ -514,29 +526,27 @@ export default function App() {
               </div>
             </div>
           </section>
-          <div className="benefits-strip">
-            <span>
-              <Icon name="user" size={17} /> Compra sem cadastro
-            </span>
-            <span>
-              <Icon name="shield" size={17} /> Pagamento via Mercado Pago
-            </span>
-            <span>
-              <Icon name="qr" size={17} /> QR Code para retirar
-            </span>
-          </div>
           <div className="menu-layout">
             <section className="menu-section" aria-labelledby="menu-title">
               <div className="section-heading">
                 <div>
-                  <span className="eyebrow">FAÇA SEU PEDIDO</span>
-                  <h2 id="menu-title">O que vai sair hoje?</h2>
+                  <h2 id="menu-title" ref={menuTitleRef} tabIndex={-1}>
+                    FAÇA SEU PEDIDO.
+                  </h2>
+                  <span className="menu-count">
+                    {carregando
+                      ? 'Carregando…'
+                      : `${itens.length} ${itens.length === 1 ? 'opção' : 'opções'}`}
+                  </span>
                 </div>
-                <span className="menu-count">
-                  {carregando
-                    ? 'Carregando…'
-                    : `${itens.length} ${itens.length === 1 ? 'opção' : 'opções'}`}
-                </span>
+                <button
+                  type="button"
+                  className="menu-help-button"
+                  aria-haspopup="dialog"
+                  onClick={() => setHelpOpen(true)}
+                >
+                  <Icon name="info" size={17} /> Como pedir
+                </button>
               </div>
               <div className="menu-toolbar">
                 <div
@@ -777,6 +787,64 @@ export default function App() {
           <strong>{moeda(total)}</strong>
           <Icon name="arrow" size={18} />
         </button>
+      )}
+      {helpOpen && (
+        <Dialog
+          title="Como pedir"
+          className="menu-help-dialog"
+          onClose={() => setHelpOpen(false)}
+        >
+          <div className="menu-help-content">
+            <h2>Seu pedido em 3 passos.</h2>
+            <ol className="menu-help-steps">
+              <li>
+                <span className="menu-help-number" aria-hidden="true">
+                  01
+                </span>
+                <div>
+                  <h3>Escolha seus itens</h3>
+                  <p>
+                    Veja as bebidas e combos. Toque em + para adicionar ao
+                    carrinho e em − para diminuir a quantidade.
+                  </p>
+                </div>
+              </li>
+              <li>
+                <span className="menu-help-number" aria-hidden="true">
+                  02
+                </span>
+                <div>
+                  <h3>Confira e pague</h3>
+                  <p>
+                    Abra o carrinho, confira os itens e toque em Criar pedido.
+                    Em Pedidos, toque em Pagar pedido para pagar pelo Mercado
+                    Pago.
+                  </p>
+                </div>
+              </li>
+              <li>
+                <span className="menu-help-number" aria-hidden="true">
+                  03
+                </span>
+                <div>
+                  <h3>Retire no balcão</h3>
+                  <p>
+                    Depois de pagar, volte à aba Pedidos. Quando o pagamento for
+                    confirmado, mostre o QR de retirada no balcão. Toque em
+                    Ampliar QR Code para facilitar a leitura.
+                  </p>
+                </div>
+              </li>
+            </ol>
+            <button
+              type="button"
+              className="button button-primary"
+              onClick={() => setHelpOpen(false)}
+            >
+              Entendi <Icon name="check" size={18} />
+            </button>
+          </div>
+        </Dialog>
       )}
       {cartOpen && (
         <Dialog

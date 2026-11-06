@@ -1,0 +1,419 @@
+# SUPBAR
+
+Cardápio digital com pedidos, pagamento online e retirada por QR Code.
+
+O SUPBAR conecta o cliente, o estabelecimento e a equipe do balcão em um único fluxo: escolher os produtos, pagar pelo Mercado Pago e apresentar o QR Code para retirar o pedido.
+
+## Funcionalidades
+
+### Cliente
+
+- Consulta do cardápio organizado por categorias.
+- Carrinho com seleção de quantidades e cálculo do total.
+- Identificação automática no navegador, sem formulário de cadastro.
+- Pagamento em checkout hospedado pelo Mercado Pago.
+- Acompanhamento dos pedidos e da confirmação do pagamento.
+- QR Code de retirada com opção de ampliação.
+- Instruções de uso acessíveis pelo próprio cardápio.
+
+Os meios de pagamento apresentados no checkout dependem da conta vendedora e da disponibilidade do Mercado Pago.
+
+### Dono do estabelecimento
+
+- Área protegida por chave de acesso.
+- Cadastro e edição de produtos.
+- Controle de disponibilidade no cardápio.
+- Exclusão lógica de produtos, preservando os vínculos com pedidos anteriores.
+- Cadastro de bartenders com login e senha inicial gerados automaticamente.
+- Ativação e desativação de contas.
+- Redefinição de senhas.
+
+### Bartender
+
+- Login individual.
+- Consulta dos pedidos pagos.
+- Leitura do QR Code pela câmera.
+- Conferência dos itens antes da entrega.
+- Confirmação da retirada.
+- Bloqueio de uma segunda retirada do mesmo pedido.
+
+Desativar uma conta ou redefinir sua senha encerra as sessões existentes.
+
+## Como funciona
+
+1. O cliente acessa o cardápio e escolhe os produtos.
+2. O backend cria o pedido e calcula seu valor usando os preços do banco.
+3. O cliente abre o checkout do Mercado Pago.
+4. O Mercado Pago envia uma notificação ao webhook do SUPBAR.
+5. O backend valida a assinatura e consulta o pagamento antes de atualizar o pedido.
+6. Após a confirmação, o cliente recebe o QR Code de retirada.
+7. O bartender confere o pedido e registra a entrega.
+
+Os parâmetros da URL de retorno do checkout não são usados como comprovação de pagamento.
+
+## Tecnologias
+
+| Camada | Tecnologias |
+| --- | --- |
+| Frontend | React, Vite e CSS |
+| Backend | Python e FastAPI |
+| Banco de dados | PostgreSQL e SQLAlchemy |
+| Pagamentos | Mercado Pago — Orders API e checkout hospedado |
+| Autenticação da equipe | Sessões com token e senhas protegidas com Argon2 |
+| QR Code | qrcode.react e React QR Scanner |
+| Testes do frontend | Node.js e Playwright |
+| Hospedagem | Render |
+
+## Estrutura do projeto
+
+```text
+supbar/
+├── models/
+│   └── models.py           # Modelos do banco e schemas
+├── src/
+│   ├── main.py             # Aplicação, CORS e registro dos routers
+│   ├── config.py           # Variáveis de ambiente
+│   ├── database.py         # Conexão e inicialização do banco
+│   ├── limites.py          # Limites de requisições
+│   ├── seguranca.py        # Proteção das rotas
+│   ├── senhas.py           # Geração e hash de senhas
+│   ├── sessoes.py          # Sessões dos bartenders
+│   ├── pagamento_mp.py     # Comunicação com o Mercado Pago
+│   ├── routers/
+│   │   ├── cliente.py
+│   │   ├── dono.py
+│   │   ├── bar.py
+│   │   ├── bartenders.py
+│   │   └── webhook.py
+│   └── services/
+│       └── pagamentos.py   # Atualização dos pagamentos
+├── frontend/
+│   ├── src/
+│   ├── tests/
+│   ├── e2e/
+│   └── package.json
+├── requirements.txt
+└── README.md
+```
+
+## Executando localmente
+
+### Pré-requisitos
+
+- Python compatível com as dependências de `requirements.txt`.
+- Node.js compatível com o Vite 8 e npm.
+- PostgreSQL em execução.
+- Credenciais do Mercado Pago para os testes de pagamento.
+
+### 1. Clonar o repositório
+
+```bash
+git clone https://github.com/Alan-Ziin/supbar.git
+cd supbar
+```
+
+### 2. Preparar o backend
+
+Crie o ambiente virtual:
+
+```bash
+python -m venv venv
+```
+
+Ative no Windows PowerShell:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+```
+
+Ou no Linux/macOS:
+
+```bash
+source venv/bin/activate
+```
+
+Instale as dependências:
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+### 3. Configurar as variáveis de ambiente
+
+Crie um arquivo `.env` na raiz:
+
+```dotenv
+APP_ENV=development
+
+DB_HOST=localhost
+DB_PORT=5432
+DB_NAME=supbar
+DB_USER=seu_usuario
+DB_PASSWORD=sua_senha
+
+FRONTEND_URL=http://localhost:5173
+
+BAR_API_KEY=substitua_por_uma_chave_secreta
+DONO_API_KEY=substitua_por_outra_chave_secreta
+
+MP_ACCESS_TOKEN=seu_access_token
+MP_WEBHOOK_SECRET=seu_segredo_de_webhook
+MP_MODO_TESTE=1
+MP_EMAIL_PAGADOR=test@testuser.com
+```
+
+| Variável | Finalidade |
+| --- | --- |
+| `APP_ENV` | Com `production`, desativa `/docs`, `/redoc` e `/openapi.json`. |
+| `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | Conexão com o PostgreSQL. |
+| `FRONTEND_URL` | Origem permitida no CORS e endereço de retorno do checkout. |
+| `BAR_API_KEY` | Chave do acesso legado ao bar. |
+| `DONO_API_KEY` | Chave de acesso às operações do dono. |
+| `MP_ACCESS_TOKEN` | Credencial usada nas chamadas ao Mercado Pago. |
+| `MP_WEBHOOK_SECRET` | Segredo usado para validar as notificações recebidas. |
+| `MP_MODO_TESTE` | Ativa o comportamento de teste do Pix direto quando vale `1`. |
+| `MP_EMAIL_PAGADOR` | E-mail usado na criação do Pix direto. |
+
+**`MP_MODO_TESTE=1` não transforma credenciais de produção em credenciais de teste.** O ambiente de pagamento também depende das credenciais e das contas utilizadas.
+
+Nunca envie o `.env`, tokens ou chaves de acesso para o GitHub. Variáveis do frontend com prefixo `VITE_` são públicas e não devem conter segredos.
+
+O banco deve existir antes da primeira execução. Na inicialização, o backend cria as tabelas ausentes e aplica os ajustes de estrutura previstos em `src/database.py`.
+
+### 4. Iniciar a API
+
+Execute a partir da raiz do projeto:
+
+```bash
+python -m uvicorn src.main:app --reload --host 0.0.0.0 --port 8000
+```
+
+API local:
+
+```text
+http://localhost:8000
+```
+
+Documentação em desenvolvimento:
+
+```text
+http://localhost:8000/docs
+```
+
+### 5. Preparar e iniciar o frontend
+
+Em outro terminal:
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+Abra o endereço informado pelo Vite, normalmente:
+
+```text
+http://localhost:5173
+```
+
+Por padrão, o frontend em desenvolvimento usa `/api`, que o proxy do Vite encaminha para `http://localhost:8000`.
+
+Para usar outra API, crie `frontend/.env.local`:
+
+```dotenv
+VITE_API_URL=https://sua-api.example.com
+```
+
+Opcionalmente, configure o nome apresentado pela aplicação:
+
+```dotenv
+VITE_EVENT_NAME=Nome do evento
+```
+
+Reinicie o Vite após alterar essas variáveis.
+
+## Telas principais
+
+| Caminho no frontend | Acesso |
+| --- | --- |
+| `/` | Cardápio e pedidos do cliente |
+| `/dono` | Gestão do estabelecimento |
+| `/bartender/login` | Login individual do bartender |
+| `/bartender/bar` | Operação do bartender |
+| `/bar` | Acesso legado ao bar |
+
+Esses caminhos pertencem ao frontend. A API possui suas próprias rotas.
+
+## Rotas principais da API
+
+### Cliente
+
+| Método | Rota | Finalidade |
+| --- | --- | --- |
+| `POST` | `/clientes` | Criar identificação do cliente |
+| `GET` | `/cardapio` | Consultar produtos disponíveis |
+| `POST` | `/pedido` | Criar pedido |
+| `GET` | `/clientes/{uuid_client}/pedidos` | Consultar pedidos do cliente |
+| `POST` | `/pedido/{pedido_id}/checkout` | Abrir ou recuperar o checkout |
+
+### Dono
+
+As rotas abaixo exigem o cabeçalho `X-API-Key` com a chave do dono.
+
+| Método | Rota | Finalidade |
+| --- | --- | --- |
+| `GET` | `/dono/verificar` | Validar acesso |
+| `GET` | `/dono/cardapio` | Listar produtos |
+| `POST` | `/dono/cardapio` | Criar produto |
+| `POST` | `/dono/cardapio/{item_id}/editar` | Editar produto |
+| `POST` | `/dono/cardapio/{item_id}/disponibilidade` | Alterar disponibilidade |
+| `POST` | `/dono/cardapio/{item_id}/excluir` | Excluir produto logicamente |
+| `GET` | `/dono/bartenders` | Listar bartenders |
+| `POST` | `/dono/bartenders` | Criar conta |
+| `POST` | `/dono/bartenders/{bartender_id}/status` | Ativar ou desativar conta |
+| `POST` | `/dono/bartenders/{bartender_id}/redefinir-senha` | Gerar nova senha |
+
+### Bartender e retirada
+
+| Método | Rota | Finalidade |
+| --- | --- | --- |
+| `POST` | `/bartenders/login` | Iniciar sessão |
+| `GET` | `/bartenders/me` | Consultar sessão |
+| `POST` | `/bartenders/logout` | Encerrar sessão |
+| `GET` | `/bar/verificar` | Validar acesso ao bar |
+| `GET` | `/pedidos` | Consultar pedidos pagos |
+| `GET` | `/retirada/{codigo}` | Conferir pedido |
+| `POST` | `/retirada/{codigo}` | Confirmar retirada |
+
+As chamadas autenticadas do bartender utilizam:
+
+```http
+Authorization: Bearer <access_token>
+```
+
+## Integração com o Mercado Pago
+
+Configure a URL pública do webhook na aplicação do Mercado Pago:
+
+```text
+https://sua-api.example.com/webhooks/mercadopago
+```
+
+A integração atual recebe notificações de Orders, valida a assinatura e consulta a ordem antes de confirmar o pagamento.
+
+Para receber notificações durante o desenvolvimento local, a API precisa estar acessível por uma URL pública HTTPS.
+
+### Produção
+
+- Utilize as credenciais da conta vendedora correta.
+- Configure o segredo de assinatura correspondente ao webhook.
+- Defina `FRONTEND_URL` com o endereço público do frontend, sem barra final.
+- Defina `APP_ENV=production`.
+- Desative o comportamento de teste do Pix direto com `MP_MODO_TESTE=0`.
+- Para disponibilizar Pix, verifique os requisitos e a habilitação da conta vendedora no Mercado Pago.
+
+Pagamentos com credenciais de produção podem gerar cobranças e taxas reais.
+
+## Publicação no Render
+
+### Backend — Web Service
+
+Execute os comandos a partir da raiz do repositório.
+
+**Build Command:**
+
+```bash
+pip install -r requirements.txt
+```
+
+**Start Command:**
+
+```bash
+python -m uvicorn src.main:app --host 0.0.0.0 --port $PORT
+```
+
+Cadastre as variáveis do backend no painel do Render e configure a conexão com o PostgreSQL de produção.
+
+### Frontend — Static Site
+
+**Root Directory:**
+
+```text
+frontend
+```
+
+**Build Command:**
+
+```bash
+npm ci && npm run build
+```
+
+**Publish Directory:**
+
+```text
+dist
+```
+
+Configure:
+
+```dotenv
+VITE_API_URL=https://sua-api.example.com
+```
+
+Para permitir acesso direto às telas internas, adicione uma regra de rewrite:
+
+```text
+Source: /*
+Destination: /index.html
+Action: Rewrite
+```
+
+As variáveis `VITE_` são incorporadas durante o build. Alterá-las exige uma nova publicação.
+
+### CORS
+
+As origens permitidas são configuradas em `src/main.py`.
+
+Ao trocar o domínio do frontend, atualize `FRONTEND_URL` e revise a lista de origens, removendo endereços de prévia que não sejam mais necessários.
+
+## Verificações do frontend
+
+Dentro de `frontend/`:
+
+```bash
+npm run lint
+npm test
+npm run build
+```
+
+Para executar os testes de navegador:
+
+```bash
+npx playwright install chromium
+npm run test:e2e
+```
+
+Os testes automatizados complementam a validação em celulares reais, principalmente para câmera, leitura de QR Code e retorno do pagamento.
+
+## Cuidados de operação
+
+- Mantenha backups do PostgreSQL e valide a restauração.
+- Preserve as chaves do dono e do Mercado Pago.
+- Desative as contas de funcionários que deixarem a operação.
+- Utilize HTTPS para o acesso público e para a câmera.
+- Acompanhe erros do backend e falhas de entrega do webhook.
+- Evite usar pagamentos reais para testes rotineiros.
+
+A identificação do cliente fica no navegador. Limpar os dados do site ou trocar de navegador pode impedir o acesso aos pedidos associados à identificação anterior.
+
+## Estado atual e evolução
+
+O projeto atende atualmente a operação de um estabelecimento, com cardápio, pedidos, pagamento e retirada.
+
+Próximas evoluções:
+
+- Upload, substituição e remoção de imagens dos produtos com Cloudinary.
+- Atendimento a múltiplos estabelecimentos com isolamento de dados e acessos.
+- Evolução do processo de migração do banco de dados.
+
+Os campos de imagem já existem no banco e nas respostas do cardápio. O gerenciamento dos arquivos ainda está em desenvolvimento.

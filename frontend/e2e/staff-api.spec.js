@@ -417,22 +417,14 @@ test('bar legado usa somente chave, inclusive no POST com origem configurada', a
   ).toBe(token)
 })
 
-test('prévia pública continua simulada mesmo com uma sessão real no navegador', async ({
-  page,
-}) => {
-  await seedSession(page)
-  const requests = []
-  page.on('request', (request) => {
-    if (request.url().startsWith(API)) requests.push(request.url())
-  })
+test('links antigos abrem os acessos reais sem exibir contas fictícias', async ({ page }) => {
   await page.goto('/dono/bartenders')
-  await expect(page.getByText('bar.demo-101', { exact: true })).toBeVisible()
-  await page
-    .getByRole('link', { name: 'Ver login simulado', exact: true })
-    .click()
-  await expect(page).toHaveURL(/\/previa\/bartender\/login$/)
-  await expect(
-    page.getByText('Prévia com dados simulados', { exact: true })
-  ).toBeVisible()
-  expect(requests).toEqual([])
+  await expect(page).toHaveURL(/\/dono$/)
+  await expect(page.getByLabel('Chave de acesso', { exact: true })).toBeVisible()
+  await expect(page.getByText('bar.demo-101', { exact: true })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: /prévia/i })).toHaveCount(0)
+  await page.goto('/previa/bartender/login')
+  await expect(page).toHaveURL(/\/bartender\/login$/)
+  await expect(page.getByRole('button', { name: 'Entrar', exact: true })).toBeVisible()
+  await expect(page.getByText('Prévia com dados simulados', { exact: true })).toHaveCount(0)
 })

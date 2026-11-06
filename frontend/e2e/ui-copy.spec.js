@@ -89,7 +89,7 @@ test('cardápio e pedidos removem os textos redundantes e compartilham o novo ro
 test('login do bartender tem título e descrição centralizados sem os blocos removidos', async ({
   page,
 }) => {
-  for (const path of ['/bartender/login', '/previa/bartender/login']) {
+  for (const path of ['/bartender/login']) {
     await page.goto(path)
     await expect(
       page.getByRole('heading', { name: 'Entrar como bartender.' })

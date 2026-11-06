@@ -512,7 +512,13 @@ test('hover é aplicado com mouse e não altera os botões em dispositivos de to
     page.getByRole('button', { name: 'Confirmar retirada', exact: true })
   )
 
-  await page.goto('/dono/bartenders')
+  await page.route(`${API}/dono/verificar`, (route) => route.fulfill({ json: { ok: true } }))
+  await page.route(`${API}/dono/cardapio`, (route) => route.fulfill({ json: products }))
+  await page.route(`${API}/dono/bartenders`, (route) => route.fulfill({ json: [bartender] }))
+  await page.goto('/dono')
+  await page.getByLabel('Chave de acesso', { exact: true }).fill('owner-test-key')
+  await page.getByRole('button', { name: 'Entrar', exact: true }).click()
+  await page.getByRole('button', { name: /Bartenders/ }).click()
   await page
     .getByRole('button', { name: 'Novo bartender', exact: true })
     .click()

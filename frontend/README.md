@@ -76,7 +76,7 @@ npm run images:optimize
 
 O script usa `sharp`, uma dependência apenas de desenvolvimento, e gera as versões já incluídas em `public/assets/`: logo em 160/320/480 px, com transparência, e banner em 640/960/1672 px. As proporções e o enquadramento da interface são mantidos. O build usa os arquivos gerados e não precisa executar o otimizador.
 
-`src/Router.jsx` mantém as entradas `/`, `/bar` e `/dono` e acrescenta a operação individual e as prévias descritas abaixo. A gestão de produtos existente, os estilos globais e o proxy de desenvolvimento são preservados. `src/Bar.jsx` é compartilhado entre o acesso por chave e o acesso individual; consulta e confirmação usam a origem configurada em ambos. O backend, os modelos, o banco e a integração de pagamento do servidor permanecem no projeto original.
+`src/Router.jsx` mantém as entradas `/`, `/bar` e `/dono` e acrescenta a operação individual descrita abaixo. A gestão de produtos existente, os estilos globais e o proxy de desenvolvimento são preservados. `src/Bar.jsx` é compartilhado entre o acesso por chave e o acesso individual; consulta e confirmação usam a origem configurada em ambos. O backend, os modelos, o banco e a integração de pagamento do servidor permanecem no projeto original.
 
 ## Contas e acesso de bartenders
 
@@ -95,7 +95,7 @@ Criação e redefinição retornam os dados da conta e `senha_inicial` no mesmo 
 
 O token é guardado exclusivamente em `sessionStorage["supbar.bartender.session.v1"]` com sua validade, separado de `chave_bar`. A senha nunca é persistida. Logout ou `401` limpam a sessão individual e retornam ao login. Falha de conexão no logout também limpa o acesso local e informa a limitação de revogação remota.
 
-As prévias públicas continuam exclusivamente simuladas em `/dono/bartenders` e `/previa/bartender/login`, mesmo havendo uma sessão real no navegador. As fixtures têm 8 caracteres com maiúscula, minúscula, número e símbolo, por exemplo `Ex7!mP2a`. Dados fictícios ficam somente em memória e são restaurados ao recarregar. Contratos, rotas e tratamento de sessão estão em [docs/BARTENDERS-API.md](docs/BARTENDERS-API.md).
+As prévias públicas foram retiradas. Os endereços antigos redirecionam para os acessos reais, que exigem autenticação. Dados fictícios ficam somente em `tests/fixtures/`, fora do código da aplicação.
 
 ### Testar as telas no navegador
 
@@ -104,6 +104,6 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Os testes iniciam e encerram um servidor de desenvolvimento na porta 4175, usam Chromium nos tamanhos desktop/celular e verificam gestão real, contratos de API, senha exibida uma vez, redefinição, login, Bearer, restauração, `401`, logout, retirada, acesso legado, prévias e layout. As chamadas da API são interceptadas apenas nos testes, sem criar contas ou usar credenciais reais no Render; a câmera é substituída nos testes de retirada. Capturas ficam em `.qa-artifacts/`, ignorada pelo Git, e rastros de falha em `test-results/`.
+Os testes iniciam e encerram um servidor de desenvolvimento na porta 4175, usam Chromium nos tamanhos desktop/celular e verificam gestão real, contratos de API, senha exibida uma vez, redefinição, login, Bearer, restauração, `401`, logout, retirada, acesso legado e layout. As chamadas da API são interceptadas apenas nos testes, sem criar contas ou usar credenciais reais no Render; a câmera é substituída nos testes de retirada. Capturas ficam em `.qa-artifacts/`, ignorada pelo Git, e rastros de falha em `test-results/`.
 
 `e2e/menu-help.spec.js` também verifica a ajuda do cardápio, fechamento e foco, navegação pelo hero, busca/categorias, persistência do carrinho e uso em 320 px com movimento reduzido. As capturas para revisão desse fluxo ficam em `docs/capturas/cardapio-inicio-{desktop,mobile}.png` e `docs/capturas/cardapio-como-pedir-{desktop,mobile}.png`, com dados fictícios interceptados nos testes.

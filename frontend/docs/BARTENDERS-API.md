@@ -1,4 +1,4 @@
-# Bartenders — integração e prévias
+# Bartenders — integração
 
 O frontend usa as rotas existentes em `https://supbar.onrender.com`, configuráveis por `VITE_API_URL`, sem prefixo `/api` no servidor. Esta integração não altera o backend, o cardápio do cliente ou os pagamentos.
 
@@ -10,10 +10,10 @@ O frontend usa as rotas existentes em `https://supbar.onrender.com`, configuráv
 | `/bartender/login`        | Login individual real. Havendo token válido, consulta `/bartenders/me` antes de abrir a operação.                                                                             |
 | `/bartender/bar`          | Scanner e confirmação de retirada com Bearer. Sem sessão validada, retorna ao login.                                                                                          |
 | `/bar`                    | Acesso existente exclusivamente pela chave do bar, sem conversão automática de token.                                                                                         |
-| `/dono/bartenders`        | Prévia pública exclusivamente simulada, identificada na tela.                                                                                                                 |
-| `/previa/bartender/login` | Login da prévia exclusivamente simulado, identificado na tela.                                                                                                                |
+| `/dono/bartenders` | Endereço antigo: redireciona para `/dono`, com autenticação real. |
+| `/previa/bartender/login` | Endereço antigo: redireciona para `/bartender/login`. |
 
-As prévias usam somente `mockService.js`, mesmo que exista um token real no navegador. As contas fictícias ficam em memória; recarregar restaura os exemplos. O login da prévia não cria token nem abre a operação real.
+As telas públicas de simulação foram removidas. O serviço fictício foi movido para `tests/fixtures/mockBartenders.js` e não é importado pela aplicação.
 
 ## Dono
 
@@ -88,8 +88,8 @@ O backend existente revoga sessões ao desativar ou redefinir senha. O frontend 
 - `ownerApi.js`: contratos do dono, chave, tratamento de `401` e respostas públicas.
 - `bartenderApi.js` e `bartenderSession.js`: login, sessão, Bearer, `/me`, logout e invalidação.
 - `BartenderArea.jsx`: validação e operação autenticada; reutiliza `Bar.jsx` sem substituir `/bar`.
-- `StaffPreview.jsx` e `mockService.js`: prévias públicas com fixtures de 8 caracteres, sem chamadas da API.
+- `tests/fixtures/mockBartenders.js`: dados exclusivos dos testes unitários.
 
-Execute `npm test`, `npm run lint`, `npm run build` e `npm run test:e2e`. Para preparar o Chromium, execute `npx playwright install chromium`. Os testes de integração executam as telas em desktop e celular, interceptando as respostas no navegador com os contratos reais. Eles verificam headers, corpos, senha exibida uma vez, sessões, erros `401`, logout, scanner/retirada, isolamento das prévias e compatibilidade com chave. A câmera é substituída somente nos testes de retirada. Não são usadas credenciais reais nem criadas contas no Render durante os testes.
+Execute `npm test`, `npm run lint`, `npm run build` e `npm run test:e2e`. Para preparar o Chromium, execute `npx playwright install chromium`. Os testes de integração executam as telas em desktop e celular, interceptando as respostas no navegador com os contratos reais. Eles verificam headers, corpos, senha exibida uma vez, sessões, erros `401`, logout, scanner/retirada, redirecionamento dos links antigos e compatibilidade com chave. A câmera é substituída somente nos testes de retirada. Não são usadas credenciais reais nem criadas contas no Render durante os testes.
 
 Para uso direto no Render, a origem do frontend deve estar na configuração CORS existente, permitindo `Authorization`, `X-API-Key`, `Content-Type`, `GET` e `POST`. A hospedagem do frontend deve servir `index.html` nas rotas da interface. Nenhuma alteração do backend é incluída nesta branch.

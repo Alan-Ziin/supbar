@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { API_URL } from './api'
 import BartendersPanel from './staff/BartendersPanel'
-import { followInternalLink } from './navigation'
 import { createOwnerBartendersApi } from './staff/ownerApi'
 import OperationsLayout from './operations/OperationsLayout'
 import OperationNotice from './operations/OperationNotice'
@@ -267,14 +266,7 @@ function Dono() {
           onSubmit={entrar}
           busy={ocupado}
           error={erro}
-        >
-          <a
-            href="/dono/bartenders"
-            onClick={(evento) => followInternalLink(evento, '/dono/bartenders')}
-          >
-            Ver prévia com dados simulados de bartenders
-          </a>
-        </KeyAccess>
+        />
       </OperationsLayout>
     )
   }

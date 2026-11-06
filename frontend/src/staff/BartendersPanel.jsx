@@ -3,14 +3,12 @@ import Dialog from '../Dialog'
 import Icon from '../Icon'
 import { normalizarBusca } from '../cart'
 import { followInternalLink } from '../navigation'
-import { bartenderService } from './mockService'
 import { splitCreatedBartender } from './contracts'
-import SimulationNotice from './SimulationNotice'
 import './staff.css'
 
 const fullName = (account) => `${account.nome} ${account.sobrenome}`
 
-function CreateDialog({ onClose, onCreate, busy, error, simulated }) {
+function CreateDialog({ onClose, onCreate, busy, error }) {
   const [nome, setNome] = useState('')
   const [sobrenome, setSobrenome] = useState('')
   return (
@@ -60,9 +58,7 @@ function CreateDialog({ onClose, onCreate, busy, error, simulated }) {
         <div className="staff-inline-note">
           <Icon name="shield" size={18} />
           <p>
-            {simulated
-              ? 'Ao criar, você recebe um login único e uma senha fictícia para testar esta prévia.'
-              : 'O servidor gera o login e a senha. Copie os dados no próximo passo; a senha será exibida uma única vez.'}
+            O servidor gera o login e a senha. Copie os dados no próximo passo; a senha será exibida uma única vez.
           </p>
         </div>
         {error && (
@@ -91,7 +87,7 @@ function CreateDialog({ onClose, onCreate, busy, error, simulated }) {
   )
 }
 
-function CredentialDialog({ response, reason, onClose, simulated }) {
+function CredentialDialog({ response, reason, onClose }) {
   const [copied, setCopied] = useState(false)
   const [copyError, setCopyError] = useState('')
   const { bartender, credencial } = response
@@ -115,7 +111,7 @@ function CredentialDialog({ response, reason, onClose, simulated }) {
         <Icon name="check" size={25} />
       </div>
       <span className="staff-eyebrow">
-        {simulated ? 'CREDENCIAL SIMULADA' : 'DADOS DE ACESSO'}
+        DADOS DE ACESSO
       </span>
       <h2>
         {reason === 'create' ? 'Tudo pronto para começar.' : 'Uma nova senha.'}
@@ -139,8 +135,7 @@ function CredentialDialog({ response, reason, onClose, simulated }) {
       </dl>
       {!bartender.ativo && (
         <p className="staff-muted">
-          A conta permanece inativa. Ative-a para permitir o login
-          {simulated ? ' simulado' : ''}.
+          A conta permanece inativa. Ative-a para permitir o login.
         </p>
       )}
       {copyError && (
@@ -227,12 +222,8 @@ function ConfirmationDialog({
   )
 }
 
-export default function BartendersPanel({
-  service = bartenderService,
-  headingLevel = 1,
-}) {
+export default function BartendersPanel({ service, headingLevel = 1 }) {
   const Title = headingLevel === 2 ? 'h2' : 'h1'
-  const simulated = service.mode === 'simulation'
   const [accounts, setAccounts] = useState([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
@@ -308,7 +299,7 @@ export default function BartendersPanel({
       const response = splitCreatedBartender(await service.create(names))
       upsert(response.bartender)
       setModal({ kind: 'credential', response, reason: 'create' })
-      setMessage(simulated ? 'Conta criada na simulação.' : 'Conta criada.')
+      setMessage('Conta criada.')
     })
   }
   function confirm() {
@@ -320,7 +311,7 @@ export default function BartendersPanel({
         upsert(response.bartender)
         setModal({ kind: 'credential', response, reason: 'reset' })
         setMessage(
-          simulated ? 'Senha redefinida na simulação.' : 'Senha redefinida.'
+          'Senha redefinida.'
         )
       } else {
         const account = await service.setActive(
@@ -330,7 +321,7 @@ export default function BartendersPanel({
         upsert(account)
         setModal(null)
         setMessage(
-          `Conta ${account.ativo ? 'ativada' : 'desativada'}${simulated ? ' na simulação' : ''}.`
+          `Conta ${account.ativo ? 'ativada' : 'desativada'}.`
         )
       }
     })
@@ -355,7 +346,6 @@ export default function BartendersPanel({
 
   return (
     <section className="staff-panel" aria-labelledby="bartenders-title">
-      {simulated && <SimulationNotice />}
       <div className="staff-heading">
         <div>
           <span className="staff-eyebrow">ÁREA DO DONO / EQUIPE</span>
@@ -420,7 +410,7 @@ export default function BartendersPanel({
         )}
         {loading ? (
           <div className="staff-empty" role="status">
-            {simulated ? 'Carregando contas simuladas…' : 'Carregando contas…'}
+            Carregando contas…
           </div>
         ) : loadError ? (
           <div className="staff-empty" role="alert">
@@ -450,7 +440,7 @@ export default function BartendersPanel({
           <div className="staff-table-wrap">
             <table className="staff-table">
               <caption className="staff-sr-only">
-                Contas de bartenders{simulated ? ' simuladas' : ''}
+                Contas de bartenders
               </caption>
               <thead>
                 <tr>
@@ -533,15 +523,15 @@ export default function BartendersPanel({
           </p>
         </div>
         <a
-          href={simulated ? '/previa/bartender/login' : '/bartender/login'}
+          href="/bartender/login"
           onClick={(event) =>
             followInternalLink(
               event,
-              simulated ? '/previa/bartender/login' : '/bartender/login'
+              '/bartender/login'
             )
           }
         >
-          {simulated ? 'Ver login simulado' : 'Login do bartender'}{' '}
+          Login do bartender{' '}
           <Icon name="arrow" size={16} />
         </a>
       </div>
@@ -551,7 +541,6 @@ export default function BartendersPanel({
           onCreate={create}
           busy={busy}
           error={error}
-          simulated={simulated}
         />
       )}
       {modal?.kind === 'confirm' && (
@@ -569,7 +558,6 @@ export default function BartendersPanel({
           response={modal.response}
           reason={modal.reason}
           onClose={close}
-          simulated={simulated}
         />
       )}
     </section>

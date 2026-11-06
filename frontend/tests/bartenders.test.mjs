@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createMockBartenderService } from '../src/staff/mockService.js'
+import { createMockBartenderService } from './fixtures/mockBartenders.js'
 import {
   publicBartender,
   splitCreatedBartender,

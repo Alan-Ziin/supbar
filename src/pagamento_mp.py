@@ -89,6 +89,9 @@ def criar_order_checkout(
             "unit_price": valor,
         }],
         "config": {
+            "payment_method": {
+                "not_allowed_types": ["ticket"],
+            },
             "online": {
                 "success_url": url_retorno,
                 "failure_url": url_retorno,

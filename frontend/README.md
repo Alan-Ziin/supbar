@@ -66,7 +66,7 @@ Falhas ao criar pedido não causam reenvio automático. A interface orienta a co
 - `src/cart.js` e `src/orders.js`: limites, valores, contrato do pedido e estados de retirada.
 - `src/api.js` e `src/http.js`: origem configurável, requisições e identificação anônima. Cancelamento e limite de 45 segundos usam `AbortController` e temporizador, sem depender de `AbortSignal.any` ou `AbortSignal.timeout`. Timers e listeners são removidos ao terminar, inclusive em falhas.
 - `assets-src/`: logo e hero originais, preservados fora da pasta publicada.
-- `public/assets/`: imagens otimizadas. O navegador escolhe o tamanho pelo `srcset` e usa WebP quando disponível, com PNG/JPEG de fallback. O banner mantém prioridade de carregamento; a logo do rodapé carrega sob demanda. Produtos continuam usando ilustrações genéricas identificadas porque a API não fornece fotos.
+- `public/assets/`: imagens otimizadas. O navegador escolhe o tamanho pelo `srcset` e usa WebP quando disponível, com PNG/JPEG de fallback. O banner mantém prioridade de carregamento; a logo do rodapé carrega sob demanda. Produtos continuam usando ilustrações genéricas identificadas; integrar fotos pelo campo `imagem_url` fica para uma etapa própria, conforme o novo MD.
 - `tests/cart.test.mjs` e `tests/http.test.mjs`: limites, valores, payload, disponibilidade do QR e compatibilidade das requisições, incluindo cancelamento, timeout e limpeza de recursos.
 
 ### Regenerar as imagens

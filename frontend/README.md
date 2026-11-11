@@ -45,7 +45,7 @@ As chamadas enviadas ao Render continuam usando `/cardapio`, `/clientes`, `/pedi
 
 ## Fluxo do cliente
 
-O botão **Ver cardápio**, centralizado no hero, leva diretamente aos produtos e transfere o foco ao título, respeitando a preferência por movimento reduzido. Ao lado de **FAÇA SEU PEDIDO.**, **Como pedir** abre uma ajuda central com três passos: escolher, criar/pagar o pedido e apresentar o QR após a confirmação do pagamento. A ajuda só aparece por ação do cliente; **Entendi**, fechar, Escape e clique no fundo encerram o diálogo e devolvem o foco ao botão. Os controles novos têm área de toque mínima de 48 px.
+O botão **Ver cardápio**, dentro do hero com título e subtítulo, leva diretamente aos produtos e transfere o foco ao título, respeitando a preferência por movimento reduzido. Ao lado de **FAÇA SEU PEDIDO.**, o único **Como pedir** abre uma ajuda central com três passos: escolher, criar/pagar o pedido e apresentar o QR após a confirmação do pagamento. A ajuda só aparece por ação do cliente; **Entendi**, fechar, Escape e clique no fundo encerram o diálogo e devolvem o foco ao botão. Detalhes e capturas da camada de redesign estão em [docs/REDESIGN-STREETWEAR.md](docs/REDESIGN-STREETWEAR.md).
 
 1. `POST /clientes` cria a identificação anônima, preservada em `localStorage.uuid_cliente`.
 2. `GET /cardapio` fornece os itens disponíveis. A interface oferece busca, Bebidas/Combos e categorias adicionais retornadas pela API.
@@ -60,6 +60,7 @@ Falhas ao criar pedido não causam reenvio automático. A interface orienta a co
 ## Organização e escopo
 
 - `src/App.jsx` e `src/App.css`: cardápio, busca, carrinho e navegação do cliente.
+- `src/redesign.css`: camada visual streetwear, baseada no patch aprovado, restrita à área do cliente e seus diálogos. Header e rodapé escuros, rosa como destaque, títulos em Anton e carrinho em bottom sheet no celular.
 - `src/MeusPedidos.jsx`: histórico, pagamento e QR de retirada.
 - `src/Dialog.jsx`, `src/QrDialog.jsx`, `src/Icon.jsx`, `src/ProductArt.jsx`: componentes da interface.
 - `src/cart.js` e `src/orders.js`: limites, valores, contrato do pedido e estados de retirada.

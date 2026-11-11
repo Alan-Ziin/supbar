@@ -1,5 +1,7 @@
 export default function Icon({ name, size = 20, ...props }) {
   const paths = {
+    pause: <path d="M9 5v14M15 5v14" />,
+    play: <path d="m8 4 12 8-12 8V4Z" />,
     logout: (
       <>
         <path d="M10 4H4v16h6m4-13 5 5-5 5m-6-5h11" />

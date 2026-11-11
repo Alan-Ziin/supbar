@@ -21,6 +21,7 @@ async function capture(page, name, testInfo) {
     path: `docs/capturas/${name}-${testInfo.project.name}.png`,
     fullPage: !mobile,
     scale: 'css',
+    animations: 'disabled',
   })
 }
 

@@ -16,6 +16,7 @@ import ProductArt from './ProductArt'
 import Dialog from './Dialog'
 import MeusPedidos from './MeusPedidos'
 import './App.css'
+import './redesign.css'
 
 function readCart() {
   try {
@@ -24,6 +25,13 @@ function readCart() {
     return {}
   }
 }
+
+const MARQUEE_TEXTS = [
+  'FACILITANDO SEU PEDIDO.',
+  'DO CELULAR AO BALCÃO.',
+  'SEU PEDIDO. SEU QR. SEU ROLÊ.',
+]
+const MARQUEE_ITEMS = Array.from({ length: 3 }, () => MARQUEE_TEXTS).flat()
 
 function Quantity({
   value,
@@ -34,7 +42,9 @@ function Quantity({
   min = 0,
 }) {
   return (
-    <div className="quantity-control">
+    <div
+      className={`quantity-control${value === 0 && min === 0 ? ' is-empty' : ''}`}
+    >
       <button
         type="button"
         onClick={() => onChange(-1)}
@@ -43,7 +53,12 @@ function Quantity({
       >
         <Icon name="minus" size={15} />
       </button>
-      <span aria-live="polite" aria-atomic="true">
+      <span
+        key={value}
+        className="qty-value"
+        aria-live="polite"
+        aria-atomic="true"
+      >
         {value}
       </span>
       <button
@@ -65,7 +80,7 @@ function ProductDetails({ item, existing, onAdd, onClose, disabled }) {
     <Dialog
       title="Detalhes do item"
       onClose={onClose}
-      className="product-dialog"
+      className="product-dialog customer-dialog"
     >
       <div className="product-detail-picture">
         <ProductArt item={item} large />
@@ -252,6 +267,7 @@ export default function App() {
   const [paidCount, setPaidCount] = useState(0)
   const [cartOpen, setCartOpen] = useState(false)
   const [helpOpen, setHelpOpen] = useState(false)
+  const [motionPaused, setMotionPaused] = useState(false)
   const [detalhe, setDetalhe] = useState(null)
   const searchRef = useRef(null)
   const menuTitleRef = useRef(null)
@@ -415,14 +431,35 @@ export default function App() {
     onRetrySession: () => setSessaoTentativa((value) => value + 1),
   }
   return (
-    <div className="supbar-app">
+    <div className="supbar-app" data-motion-paused={motionPaused || undefined}>
       <a className="skip-link" href="#conteudo">
         Pular para o conteúdo
       </a>
       <div className="announcement-bar">
-        <span>FACILITANDO SEU PEDIDO.</span>
-        <span className="announcement-divider">✳</span>
-        <span>DO CELULAR AO BALCÃO.</span>
+        <span className="marquee-copy">{MARQUEE_TEXTS.join(' ')}</span>
+        <div className="marquee-track" aria-hidden="true">
+          {[0, 1].map((copy) => (
+            <div className="marquee-group" key={copy} aria-hidden={copy === 1}>
+              {MARQUEE_ITEMS.map((texto, i) => (
+                <span key={i}>
+                  {texto}
+                  <i className="announcement-divider" aria-hidden="true">
+                    ✳
+                  </i>
+                </span>
+              ))}
+            </div>
+          ))}
+        </div>
+        <button
+          type="button"
+          className="motion-toggle"
+          aria-label={motionPaused ? 'Retomar animações' : 'Pausar animações'}
+          aria-pressed={motionPaused}
+          onClick={() => setMotionPaused((value) => !value)}
+        >
+          <Icon name={motionPaused ? 'play' : 'pause'} size={16} />
+        </button>
       </div>
       <header className="site-header">
         <div className="header-inner">
@@ -455,7 +492,7 @@ export default function App() {
           >
             <Icon name="bag" />
             <span>Carrinho</span>
-            <b>{quantidade}</b>
+            <b key={quantidade}>{quantidade}</b>
           </button>
         </div>
       </header>
@@ -470,13 +507,13 @@ export default function App() {
                 <source
                   type="image/webp"
                   srcSet="/assets/supbarHero-640.webp 640w, /assets/supbarHero-960.webp 960w, /assets/supbarHero-1672.webp 1672w"
-                  sizes="(max-width: 650px) calc(100vw - 32px), (max-width: 1280px) calc(100vw - 64px), 1216px"
+                  sizes="(max-width: 650px) 100vw, (max-width: 1280px) calc(100vw - 64px), 1216px"
                 />
                 <img
                   className="hero-image"
                   src="/assets/supbarHero-1672.jpg"
                   srcSet="/assets/supbarHero-640.jpg 640w, /assets/supbarHero-960.jpg 960w, /assets/supbarHero-1672.jpg 1672w"
-                  sizes="(max-width: 650px) calc(100vw - 32px), (max-width: 1280px) calc(100vw - 64px), 1216px"
+                  sizes="(max-width: 650px) 100vw, (max-width: 1280px) calc(100vw - 64px), 1216px"
                   width="1672"
                   height="941"
                   alt=""
@@ -485,44 +522,57 @@ export default function App() {
                   fetchPriority="high"
                 />
               </picture>
-              <button
-                type="button"
-                className="hero-menu-button"
-                onClick={() => {
-                  menuTitleRef.current?.focus({ preventScroll: true })
-                  menuTitleRef.current?.scrollIntoView({ block: 'start' })
-                }}
+              <svg
+                className="hero-stamp"
+                viewBox="0 0 120 120"
+                aria-hidden="true"
               >
-                Ver cardápio <Icon name="arrow" size={18} />
-              </button>
-              <div className="hero-image-caption">
-                <span>SUPBAR EXPERIENCE</span>
-                <span>
-                  FEITO PARA O SEU ROLÊ <Icon name="sparkle" size={13} />
-                </span>
-              </div>
-            </div>
-            <div className="hero-intro">
-              <div>
-                <div className="event-line">
+                <defs>
+                  <path
+                    id="hero-stamp-circle"
+                    d="M60 60m-44 0a44 44 0 1 1 88 0a44 44 0 1 1-88 0"
+                  />
+                </defs>
+                <text>
+                  <textPath
+                    href="#hero-stamp-circle"
+                    textLength="272"
+                    lengthAdjust="spacing"
+                  >
+                    PEÇA NO CELULAR • RETIRE NO BALCÃO •
+                  </textPath>
+                </text>
+                <circle cx="60" cy="60" r="5" />
+              </svg>
+              <div className="hero-content">
+                <span className="hero-chip">
                   <span className="subtle-dot" />
                   {EVENT_NAME}
-                </div>
-                <h1>
-                  Sua próxima rodada
-                  <br className="mobile-break" /> começa aqui.
+                </span>
+                <h1 className="hero-title">
+                  <span className="hero-line">
+                    <span>Sua próxima</span>
+                  </span>
+                  <span className="hero-line">
+                    <span>
+                      rodada <em>começa</em>
+                    </span>
+                  </span>
+                  <span className="hero-line">
+                    <span>aqui.</span>
+                  </span>
                 </h1>
-                <p>Uma maneira mais rápida e prática de realizar seu pedido.</p>
-              </div>
-              <div className="hero-pickup">
-                <div className="pickup-icon">
-                  <Icon name="location" size={21} />
-                </div>
-                <div>
-                  <strong>Retirada no balcão</strong>
-                  <span>Peça do seu jeito. Sem cadastro.</span>
-                </div>
-                <Icon name="arrow" size={17} />
+                <p className="hero-sub">Escolha, pague e retire no balcão.</p>
+                <button
+                  type="button"
+                  className="hero-menu-button"
+                  onClick={() => {
+                    menuTitleRef.current?.focus({ preventScroll: true })
+                    menuTitleRef.current?.scrollIntoView({ block: 'start' })
+                  }}
+                >
+                  Ver cardápio <Icon name="arrow" size={18} />
+                </button>
               </div>
             </div>
           </section>
@@ -657,10 +707,11 @@ export default function App() {
                 </div>
               ) : (
                 <div className="product-grid">
-                  {visiveis.map((item) => (
+                  {visiveis.map((item, index) => (
                     <article
                       className={`product-card${carrinho[item.id] ? ' is-selected' : ''}`}
                       key={item.id}
+                      style={{ '--i': Math.min(index, 8) }}
                     >
                       <button
                         className="product-summary"
@@ -739,24 +790,26 @@ export default function App() {
         </section>
       </main>
       <footer className="site-footer">
-        <div className="footer-top">
-          <button
-            className="brand footer-brand"
-            onClick={() => navigate('cardapio')}
-            aria-label="SupBar, voltar ao cardápio"
-          >
-            <BrandLogo loading="lazy" />
-          </button>
-          <p>Todos os direitos reservados.</p>
-          <span className="footer-pickup">
-            <Icon name="qr" size={18} /> Seu pedido. Seu QR. Seu rolê.
-          </span>
-        </div>
-        <div className="footer-bottom">
-          <span>
-            © {new Date().getFullYear()} SUPPLYUS © 2026. Website by Alan Sales
-          </span>
-          <span>Pagamento processado pelo Mercado Pago.</span>
+        <div className="footer-inner">
+          <div className="footer-top">
+            <button
+              className="brand footer-brand"
+              onClick={() => navigate('cardapio')}
+              aria-label="SupBar, voltar ao cardápio"
+            >
+              <BrandLogo loading="lazy" />
+            </button>
+            <p>Todos os direitos reservados.</p>
+          </div>
+          <p className="footer-mega" aria-hidden="true">
+            <span>Seu pedido.</span> <span>Seu QR.</span> <span>Seu rolê.</span>
+          </p>
+          <div className="footer-bottom">
+            <span>
+              © {new Date().getFullYear()} SUPPLYUS · Website by Alan Sales
+            </span>
+            <span>Pagamento processado pelo Mercado Pago.</span>
+          </div>
         </div>
       </footer>
       <nav className="mobile-nav" aria-label="Navegação no celular">
@@ -791,7 +844,7 @@ export default function App() {
       {helpOpen && (
         <Dialog
           title="Como pedir"
-          className="menu-help-dialog"
+          className="menu-help-dialog customer-dialog"
           onClose={() => setHelpOpen(false)}
         >
           <div className="menu-help-content">
@@ -850,7 +903,7 @@ export default function App() {
         <Dialog
           title="Seu carrinho"
           onClose={() => setCartOpen(false)}
-          className="cart-dialog"
+          className="cart-dialog customer-dialog"
         >
           <Cart {...cartProps} />
         </Dialog>

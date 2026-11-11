@@ -51,6 +51,7 @@ async function capture(page, name, testInfo) {
   await page.screenshot({
     path: `docs/capturas/${name}-${testInfo.project.name}.png`,
     scale: 'css',
+    animations: 'disabled',
   })
 }
 
@@ -147,7 +148,7 @@ test('ajuda abre centralizada, explica o fluxo e fecha devolvendo o foco', async
   }
 })
 
-test('botão central do hero leva aos produtos e preserva o carrinho', async ({
+test('botão do hero leva aos produtos e preserva o carrinho', async ({
   page,
 }) => {
   const heroButton = page.getByRole('button', {
@@ -156,12 +157,11 @@ test('botão central do hero leva aos produtos e preserva o carrinho', async ({
   })
   const hero = await page.locator('.hero-image-wrap').boundingBox()
   const button = await heroButton.boundingBox()
-  expect(
-    Math.abs(button.x + button.width / 2 - hero.x - hero.width / 2)
-  ).toBeLessThan(2)
-  expect(
-    Math.abs(button.y + button.height / 2 - hero.y - hero.height / 2)
-  ).toBeLessThan(2)
+  // o botão fica dentro do hero (texto à esquerda no desktop, embaixo no celular)
+  expect(button.x).toBeGreaterThanOrEqual(hero.x)
+  expect(button.x + button.width).toBeLessThanOrEqual(hero.x + hero.width)
+  expect(button.y).toBeGreaterThanOrEqual(hero.y)
+  expect(button.y + button.height).toBeLessThanOrEqual(hero.y + hero.height)
   expect(button.height).toBeGreaterThanOrEqual(48)
   await page
     .getByRole('button', {

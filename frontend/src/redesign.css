@@ -1,0 +1,756 @@
+/* ==========================================================================
+   SupBar — camada de redesign (streetwear / Supplyus)
+   Importado depois de App.css e restrito ao cliente e seus diálogos.
+   Para reverter por completo, reverta também a marcação nova do App.jsx.
+   ========================================================================== */
+
+.supbar-app,
+.customer-dialog {
+  --night: #0e0e0e;
+  --muted: #686862;
+  --pink: #f9499c; /* o mesmo rosa do botão atual */
+  --pink-deep: #d92f80;
+  --pink-soft: #ffe6f1;
+  --font-display: 'Anton', 'Arial Narrow', Impact, sans-serif;
+  --font-mono: 'Space Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  --hard: 4px 4px 0 var(--night);
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  font-family: 'Inter', 'Avenir Next', 'Segoe UI', sans-serif;
+}
+
+/* ---------- Animações (todas com fill "backwards": se o movimento for
+   reduzido, o estado final já é o visível) ---------- */
+@keyframes rise-up {
+  from {
+    transform: translateY(110%);
+  }
+}
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+@keyframes hero-zoom {
+  from {
+    transform: scale(1.12);
+  }
+}
+@keyframes pop {
+  40% {
+    transform: scale(1.28);
+  }
+}
+@keyframes marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+/* ---------- Faixa superior: marquee ---------- */
+:where(.supbar-app, .customer-dialog) .announcement-bar {
+  position: relative;
+  padding-right: 48px;
+  display: block;
+  overflow: hidden;
+  padding: 0;
+  min-height: 32px;
+  background: var(--pink);
+  color: var(--night);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+:where(.supbar-app, .customer-dialog) .marquee-track {
+  display: flex;
+  width: max-content;
+  animation: marquee 40s linear infinite;
+}
+.supbar-app .marquee-copy {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.supbar-app .motion-toggle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  min-height: 48px;
+  height: 100%;
+  width: 48px;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid #0e0e0e50;
+  border-radius: 0;
+  background: var(--pink);
+  color: var(--night);
+}
+.supbar-app .announcement-bar {
+  min-height: 48px;
+}
+.supbar-app[data-motion-paused] :is(.marquee-track, .hero-stamp) {
+  animation-play-state: paused;
+}
+.supbar-app[data-motion-paused]
+  :is(
+    .hero-image,
+    .hero-chip,
+    .hero-line > span,
+    .hero-sub,
+    .hero-menu-button,
+    .product-card,
+    .qty-value,
+    .header-cart b,
+    .mobile-cart-bar
+  ) {
+  animation: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  :where(.supbar-app, .customer-dialog) .announcement-bar:hover .marquee-track {
+    animation-play-state: paused;
+  }
+}
+:where(.supbar-app, .customer-dialog) .marquee-group {
+  display: flex;
+  flex-shrink: 0;
+}
+:where(.supbar-app, .customer-dialog) .marquee-group > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 22px;
+  padding: 9px 0 9px 22px;
+  white-space: nowrap;
+}
+:where(.supbar-app, .customer-dialog) .announcement-divider {
+  font-style: normal;
+  color: var(--night);
+  font-size: 13px;
+}
+
+/* ---------- Header escuro: a logo cromada aparece de verdade ---------- */
+:where(.supbar-app, .customer-dialog) .site-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: var(--night);
+  border-bottom: 1px solid #2a2a2a;
+}
+:where(.supbar-app, .customer-dialog) .header-nav > button {
+  color: #a9a9a2;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+:where(.supbar-app, .customer-dialog) .header-nav > button.is-active {
+  color: #fff;
+}
+:where(.supbar-app, .customer-dialog) .header-nav > button::after {
+  background: var(--pink);
+  height: 3px;
+}
+:where(.supbar-app, .customer-dialog) .nav-count {
+  background: var(--pink);
+  color: var(--night);
+  font-weight: 700;
+}
+:where(.supbar-app, .customer-dialog) .header-cart {
+  color: #fff;
+}
+:where(.supbar-app, .customer-dialog) .header-cart b {
+  background: var(--pink);
+  color: var(--night);
+  font-weight: 700;
+  animation: pop 0.35s var(--ease-out);
+}
+:where(.supbar-app, .customer-dialog) .header-cart:focus-visible,
+:where(.supbar-app, .customer-dialog) .header-nav > button:focus-visible,
+:where(.supbar-app, .customer-dialog) .brand:focus-visible {
+  outline-color: var(--pink);
+}
+
+/* ---------- Hero ---------- */
+:where(.supbar-app, .customer-dialog) .hero-image-wrap {
+  height: auto;
+  min-height: clamp(340px, 44vw, 460px);
+  display: flex;
+  align-items: flex-end;
+  border: 2px solid var(--night);
+  border-radius: 4px;
+  isolation: isolate;
+}
+:where(.supbar-app, .customer-dialog) .hero-picture {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+}
+:where(.supbar-app, .customer-dialog) .hero-image {
+  object-position: 72% 55%;
+  animation: hero-zoom 1.6s var(--ease-out) backwards;
+}
+:where(.supbar-app, .customer-dialog) .hero-image-wrap::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    90deg,
+    rgba(10, 6, 9, 0.9) 0%,
+    rgba(10, 6, 9, 0.55) 42%,
+    transparent 80%
+  );
+}
+:where(.supbar-app, .customer-dialog) .hero-content {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  max-width: 740px;
+  min-width: 0;
+  padding: clamp(24px, 2.5vw, 34px);
+  color: #fff;
+}
+:where(.supbar-app, .customer-dialog) .hero-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid #ffffff80;
+  border-radius: 2px;
+  background: #0000006b;
+  backdrop-filter: blur(4px);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  animation: fade-up 0.6s var(--ease-out) backwards;
+}
+:where(.supbar-app, .customer-dialog) .hero-chip .subtle-dot {
+  background: var(--pink);
+}
+.supbar-app .hero-title {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(46px, 6.4vw, 82px);
+  line-height: 1.03;
+  letter-spacing: 0.005em;
+  text-transform: uppercase;
+}
+:where(.supbar-app, .customer-dialog) .hero-title em {
+  font-style: normal;
+  color: var(--pink);
+}
+/* a máscara deixa a linha "subir" de baixo; o padding evita cortar acentos */
+:where(.supbar-app, .customer-dialog) .hero-line {
+  display: block;
+  overflow: hidden;
+  padding-top: 0.14em;
+  margin-top: -0.14em;
+  padding-bottom: 0.12em;
+  margin-bottom: -0.12em;
+}
+:where(.supbar-app, .customer-dialog) .hero-line > span {
+  display: block;
+  animation: rise-up 0.75s var(--ease-out) backwards;
+}
+:where(.supbar-app, .customer-dialog) .hero-line:nth-child(2) > span {
+  animation-delay: 0.08s;
+}
+:where(.supbar-app, .customer-dialog) .hero-line:nth-child(3) > span {
+  animation-delay: 0.16s;
+}
+.supbar-app .hero-sub {
+  max-width: 34ch;
+  color: #ffffffdb;
+  font-size: clamp(15px, 1.6vw, 18px);
+  line-height: 1.5;
+  animation: fade-up 0.6s var(--ease-out) 0.3s backwards;
+}
+:where(.supbar-app, .customer-dialog) .hero-menu-button {
+  position: static;
+  transform: none;
+  min-height: 52px;
+  padding: 14px 26px;
+  border: 2px solid var(--night);
+  border-radius: 3px;
+  background: var(--pink);
+  color: var(--night);
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  box-shadow: 4px 4px 0 #fff;
+  transition:
+    transform 0.15s,
+    box-shadow 0.15s;
+  animation: fade-up 0.6s var(--ease-out) 0.4s backwards;
+}
+:where(.supbar-app, .customer-dialog) .hero-menu-button:active {
+  transform: translate(3px, 3px);
+  box-shadow: 1px 1px 0 #fff;
+}
+@media (hover: hover) and (pointer: fine) {
+  :where(.supbar-app, .customer-dialog) .hero-menu-button:hover {
+    transform: translate(-2px, -2px);
+    box-shadow: 6px 6px 0 #fff;
+  }
+}
+:where(.supbar-app, .customer-dialog) .hero-stamp {
+  position: absolute;
+  top: 26px;
+  right: 28px;
+  width: 112px;
+  height: 112px;
+  color: #fff;
+  animation: spin 18s linear infinite;
+}
+:where(.supbar-app, .customer-dialog) .hero-stamp text {
+  fill: currentColor;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+:where(.supbar-app, .customer-dialog) .hero-stamp circle {
+  fill: var(--pink);
+}
+
+/* ---------- Títulos de seção e tipografia de apoio ---------- */
+.supbar-app .section-heading h2 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(34px, 5vw, 52px);
+  line-height: 1;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+:where(.supbar-app, .customer-dialog) .menu-count,
+:where(.supbar-app, .customer-dialog) .product-category,
+:where(.supbar-app, .customer-dialog) .eyebrow {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+:where(.supbar-app, .customer-dialog) .menu-help-button {
+  border: 1.5px solid var(--night);
+  border-radius: 3px;
+  font-weight: 600;
+}
+
+/* ---------- Abas (pílulas) e busca ---------- */
+:where(.supbar-app, .customer-dialog) .category-tabs {
+  gap: 8px;
+  border-bottom: 0;
+  padding: 4px 4px 12px 0;
+}
+:where(.supbar-app, .customer-dialog) .category-button {
+  padding: 0 16px;
+  min-height: 40px;
+  margin: 0;
+  border: 1.5px solid var(--night);
+  border-radius: 3px;
+  background: #fff;
+  color: var(--night);
+  font-weight: 700;
+  transition:
+    background 0.15s,
+    color 0.15s,
+    transform 0.15s;
+}
+:where(.supbar-app, .customer-dialog) .category-button.is-active {
+  background: var(--night);
+  color: #fff;
+  border-color: var(--night);
+}
+:where(.supbar-app, .customer-dialog) .category-button > span {
+  color: inherit;
+  opacity: 0.6;
+  font-family: var(--font-mono);
+}
+:where(.supbar-app, .customer-dialog) .search-box {
+  background: #fff;
+  border: 1.5px solid var(--night);
+  border-radius: 3px;
+}
+:where(.supbar-app, .customer-dialog) .search-box:focus-within {
+  box-shadow: 3px 3px 0 var(--pink);
+}
+
+/* ---------- Cards de produto ---------- */
+:where(.supbar-app, .customer-dialog) .product-card {
+  border: 1.5px solid var(--night);
+  border-radius: 4px;
+  transition:
+    transform 0.18s var(--ease-out),
+    box-shadow 0.18s var(--ease-out);
+  animation: card-in 0.5s var(--ease-out) backwards;
+  animation-delay: calc(var(--i, 0) * 60ms);
+}
+@media (hover: hover) and (pointer: fine) {
+  :where(.supbar-app, .customer-dialog) .product-card:hover {
+    border-color: var(--night);
+    transform: translate(-2px, -2px);
+    box-shadow: var(--hard);
+  }
+}
+:where(.supbar-app, .customer-dialog) .product-card.is-selected {
+  border-color: var(--night);
+  box-shadow: 4px 4px 0 var(--pink);
+}
+:where(.supbar-app, .customer-dialog) .product-picture {
+  background: var(--pink-soft);
+  border-radius: 3px;
+}
+.supbar-app .product-price {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 24px;
+  letter-spacing: 0.01em;
+}
+:where(.supbar-app, .customer-dialog) .product-unit {
+  font-size: 12px;
+}
+:where(.supbar-app, .customer-dialog) .selected-marker {
+  background: var(--pink);
+  color: var(--night);
+}
+
+/* Seletor de quantidade: com 0 itens vira um botão "ADICIONAR" */
+:is(.supbar-app, .customer-dialog) .quantity-control {
+  border: 1.5px solid var(--night);
+  border-radius: 3px;
+  height: 48px;
+}
+:is(.supbar-app, .customer-dialog) .quantity-control button {
+  width: 48px;
+  min-height: 48px;
+}
+.customer-dialog .cart-line-actions .quantity-control {
+  height: 48px;
+}
+.customer-dialog .cart-line-actions .quantity-control button {
+  width: 48px;
+  min-height: 48px;
+}
+.customer-dialog .icon-button {
+  width: 48px;
+  height: 48px;
+}
+:where(.supbar-app, .customer-dialog) .qty-value {
+  animation: pop 0.3s var(--ease-out);
+}
+:where(.supbar-app, .customer-dialog) .quantity-control.is-empty {
+  background: var(--pink);
+  box-shadow: 3px 3px 0 var(--night);
+  transition:
+    transform 0.15s,
+    box-shadow 0.15s;
+}
+:where(.supbar-app, .customer-dialog)
+  .quantity-control.is-empty
+  > button:first-child,
+:where(.supbar-app, .customer-dialog) .quantity-control.is-empty > span {
+  display: none;
+}
+:where(.supbar-app, .customer-dialog)
+  .quantity-control.is-empty
+  > button:last-child {
+  width: auto;
+  padding: 0 14px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--night);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+:where(.supbar-app, .customer-dialog)
+  .quantity-control.is-empty
+  > button:last-child::after {
+  content: 'ADICIONAR';
+}
+:where(.supbar-app, .customer-dialog) .quantity-control.is-empty:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--night);
+}
+@media (hover: hover) and (pointer: fine) {
+  :where(.supbar-app, .customer-dialog)
+    .quantity-control.is-empty
+    > button:hover:not(:disabled) {
+    background: var(--pink-deep);
+  }
+}
+
+:where(.supbar-app, .customer-dialog) .catalog-footnote {
+  font-size: 12px;
+}
+
+/* ---------- Carrinho ---------- */
+:where(.supbar-app, .customer-dialog) .cart-panel {
+  top: 102px;
+  max-height: calc(100dvh - 122px);
+  overflow-y: auto;
+  border: 2px solid var(--night);
+  border-radius: 4px;
+  box-shadow: var(--hard);
+}
+:where(.supbar-app, .customer-dialog) .cart-title > span,
+:where(.supbar-app, .customer-dialog) .cart-inner .cart-title > span {
+  background: var(--night);
+  color: #fff;
+}
+:where(.supbar-app, .customer-dialog) .cart-grand-total strong:last-child {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 30px;
+  letter-spacing: 0.01em;
+}
+:where(.supbar-app, .customer-dialog) .button {
+  border-radius: 3px;
+}
+:where(.supbar-app, .customer-dialog) .cart-checkout:not(:disabled) {
+  background: var(--pink);
+  border: 2px solid var(--night);
+  color: var(--night);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  box-shadow: var(--hard);
+  transition:
+    transform 0.15s,
+    box-shadow 0.15s;
+}
+:where(.supbar-app, .customer-dialog) .cart-checkout:active:not(:disabled) {
+  transform: translate(3px, 3px);
+  box-shadow: 1px 1px 0 var(--night);
+}
+@media (hover: hover) and (pointer: fine) {
+  :where(.supbar-app, .customer-dialog) .cart-checkout:hover:not(:disabled) {
+    background: var(--pink);
+    border-color: var(--night);
+    transform: translate(-2px, -2px);
+    box-shadow: 6px 6px 0 var(--night);
+  }
+}
+:where(.supbar-app, .customer-dialog) .cart-inner .cart-payment-note {
+  font-size: 12px;
+}
+
+/* ---------- Rodapé escuro ---------- */
+.supbar-app .site-footer {
+  max-width: none;
+  margin: 0;
+  border-top: 0;
+  background: var(--night);
+  color: #fff;
+}
+:where(.supbar-app, .customer-dialog) .footer-inner {
+  max-width: 1216px;
+  margin: 0 auto;
+  padding: 0 32px;
+}
+:where(.supbar-app, .customer-dialog) .footer-top {
+  padding: 36px 0 8px;
+}
+:where(.supbar-app, .customer-dialog) .footer-top > p {
+  color: #b9b9b2;
+}
+:where(.supbar-app, .customer-dialog) .footer-mega {
+  margin: 10px 0 6px !important;
+  font-family: var(--font-display);
+  font-size: min(7.4vw, 92px);
+  line-height: 1;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  color: transparent;
+  -webkit-text-stroke: 1.5px #ffffff59;
+  white-space: nowrap;
+}
+:where(.supbar-app, .customer-dialog) .footer-mega span:nth-child(3) {
+  -webkit-text-stroke: 0;
+  color: var(--pink);
+}
+:where(.supbar-app, .customer-dialog) .footer-bottom {
+  border-top: 1px solid #2a2a2a;
+  color: #9a9a92;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+/* ---------- Celular ---------- */
+@media (max-width: 650px) {
+  :where(.supbar-app, .customer-dialog) .announcement-bar {
+    font-size: 10px;
+  }
+  :where(.supbar-app, .customer-dialog) .marquee-group > span {
+    padding: 8px 0 8px 18px;
+    gap: 18px;
+  }
+
+  /* hero de ponta a ponta, texto embaixo */
+  :where(.supbar-app, .customer-dialog) .hero-image-wrap {
+    min-height: 420px;
+    margin: -16px -16px 0;
+    border-width: 0 0 2px;
+    border-radius: 0;
+  }
+  :where(.supbar-app, .customer-dialog) .hero-image {
+    object-position: 28% 50%;
+  }
+  :where(.supbar-app, .customer-dialog) .hero-image-wrap::before {
+    background: linear-gradient(
+      0deg,
+      rgba(10, 6, 9, 0.93) 0%,
+      rgba(10, 6, 9, 0.55) 55%,
+      rgba(10, 6, 9, 0.08) 100%
+    );
+  }
+  :where(.supbar-app, .customer-dialog) .hero-content {
+    padding: 22px 18px 26px;
+  }
+  .supbar-app .hero-title {
+    font-size: clamp(40px, 12.5vw, 68px);
+  }
+  :where(.supbar-app, .customer-dialog) .hero-stamp {
+    top: 16px;
+    right: 14px;
+    width: 78px;
+    height: 78px;
+  }
+
+  :where(.supbar-app, .customer-dialog) .category-button {
+    min-height: 44px;
+  }
+  .supbar-app .product-price {
+    font-size: 22px;
+  }
+
+  :where(.supbar-app, .customer-dialog) .footer-inner {
+    padding: 0 18px;
+  }
+  :where(.supbar-app, .customer-dialog) .footer-top {
+    padding-top: 28px;
+  }
+  :where(.supbar-app, .customer-dialog) .footer-mega {
+    font-size: 13.5vw;
+    white-space: normal;
+  }
+  :where(.supbar-app, .customer-dialog) .footer-mega span {
+    display: block;
+  }
+  :where(.supbar-app, .customer-dialog) .footer-bottom {
+    font-size: 12px;
+    flex-direction: column;
+  }
+
+  /* barra do carrinho */
+  :where(.supbar-app, .customer-dialog) .mobile-cart-bar {
+    border: 2px solid var(--night);
+    border-radius: 4px;
+    background: var(--night);
+    box-shadow: 4px 4px 0 var(--pink);
+    animation: fade-up 0.3s var(--ease-out) backwards;
+  }
+  :where(.supbar-app, .customer-dialog) .mobile-cart-qty {
+    background: var(--pink);
+    border: 0;
+    color: var(--night);
+    font-weight: 800;
+  }
+
+  /* navegação inferior */
+  :where(.supbar-app, .customer-dialog) .mobile-nav {
+    border-top: 2px solid var(--night);
+  }
+  :where(.supbar-app, .customer-dialog) .mobile-nav > button {
+    position: relative;
+    font-weight: 600;
+  }
+  :where(.supbar-app, .customer-dialog) .mobile-nav > button.is-active {
+    color: var(--night);
+  }
+  :where(.supbar-app, .customer-dialog) .mobile-nav > button.is-active::before {
+    content: '';
+    position: absolute;
+    top: -9px;
+    left: 22%;
+    right: 22%;
+    height: 3px;
+    background: var(--pink);
+  }
+  :where(.supbar-app, .customer-dialog) .mobile-order-icon > b {
+    background: var(--pink);
+    color: var(--night);
+  }
+
+  /* carrinho vira bottom sheet */
+  .dialog-backdrop:has(> .cart-dialog.customer-dialog) {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .cart-dialog.customer-dialog {
+    max-width: none;
+    max-height: 88dvh;
+    border-radius: 16px 16px 0 0;
+    animation: sheet-up 0.32s var(--ease-out) backwards;
+  }
+}
+
+@media (max-width: 370px) {
+  .supbar-app .hero-image-wrap {
+    margin-inline: -14px;
+  }
+}
+@media (hover: none), (pointer: coarse) {
+  .supbar-app .product-card:hover {
+    border-color: var(--night);
+    transform: none;
+    box-shadow: none;
+  }
+  .supbar-app .product-card.is-selected:hover {
+    box-shadow: 4px 4px 0 var(--pink);
+  }
+  :where(.supbar-app, .customer-dialog) .cart-checkout:hover:not(:disabled) {
+    background: var(--pink);
+    border-color: var(--night);
+    transform: none;
+    box-shadow: var(--hard);
+  }
+  :where(.supbar-app, .customer-dialog)
+    .quantity-control
+    button:hover:not(:disabled) {
+    background: transparent;
+  }
+  :where(.supbar-app, .customer-dialog)
+    .quantity-control.is-empty
+    > button:hover:not(:disabled) {
+    background: var(--pink);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .supbar-app .motion-toggle {
+    display: none;
+  }
+  .supbar-app .announcement-bar {
+    padding-right: 0;
+  }
+}

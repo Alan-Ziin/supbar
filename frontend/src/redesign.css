@@ -583,7 +583,10 @@
   text-transform: uppercase;
   color: transparent;
   -webkit-text-stroke: 1.5px #ffffff59;
-  white-space: nowrap;
+  white-space: normal;
+}
+:where(.supbar-app, .customer-dialog) .footer-mega span {
+  display: inline-block;
 }
 :where(.supbar-app, .customer-dialog) .footer-mega span:nth-child(3) {
   -webkit-text-stroke: 0;

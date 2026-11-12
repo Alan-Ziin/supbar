@@ -1,0 +1,275 @@
+import { test, expect } from '@playwright/test'
+
+const API = 'https://supbar.onrender.com'
+const uuid = '22222222-2222-4222-8222-222222222222'
+const initial = {
+  pedido_id: 71,
+  total: '12.50',
+  status: 'novo',
+  tentativa_id: null,
+  itens: [{ nome: 'Água mineral', quantidade: 2, preco_unitario: '6.25' }],
+}
+const configuration = {
+  public_key: 'TEST-public-only',
+  apple_pay: { enabled: false },
+  google_pay: { enabled: false },
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(
+    (value) => localStorage.setItem('uuid_cliente', value),
+    uuid
+  )
+  await page.route(`${API}/**`, (route) =>
+    route.fulfill({
+      status: 501,
+      json: { detail: 'Rota não prevista no teste' },
+    })
+  )
+  await page.route(`${API}/pagamentos/config`, (route) =>
+    route.fulfill({ json: configuration })
+  )
+  await page.route(`${API}/pedido/71/pagamento/status`, (route) =>
+    route.fulfill({ json: initial })
+  )
+  await page.route('https://sdk.mercadopago.com/js/v2', (route) =>
+    route.fulfill({
+      contentType: 'application/javascript',
+      body: `
+    window.MercadoPago = class {
+      constructor(key) { window.testPublicKey = key }
+      bricks() { return { create: async (type, id, settings) => {
+        window.testCardSettings = settings;
+        const target = document.getElementById(id);
+        const input = document.createElement('input'); input.setAttribute('aria-label', 'Nome no cartão'); target.append(input);
+        const button = document.createElement('button'); button.textContent = 'Pagar com cartão'; button.type = 'button'; target.append(button);
+        button.onclick = () => settings.callbacks.onSubmit({ token: 'unit-card-token', payment_method_id: 'visa', transaction_amount: 0.01 }, { paymentTypeId: 'credit_card' });
+        settings.callbacks.onReady();
+        return { unmount: () => { button.remove(); input.remove() } };
+      } } }
+      quickCheckout() { return { create: async (id, settings) => {
+        const button = document.createElement('button'); button.textContent = 'Pagar com Apple Pay';
+        document.getElementById(id).append(button);
+        button.onclick = () => settings.applePay.callbacks.onTokenGenerated('unit-apple-token', '123456', 'visa');
+        return { unmount: () => button.remove() };
+      } } }
+    }
+  `,
+    })
+  )
+})
+
+async function dados(page) {
+  await page.getByLabel('E-mail', { exact: true }).fill('buyer@example.test')
+  await page.getByLabel('CPF', { exact: true }).fill('12345678909')
+  await page.getByRole('button', { name: 'Continuar para pagamento' }).click()
+}
+
+test('checkout mantém resumo, fica no site e não oferece boleto ou frete', async ({
+  page,
+}) => {
+  await page.goto('/checkout/71')
+  await expect(
+    page.getByRole('heading', { name: '1. Seus dados' })
+  ).toBeVisible()
+  await expect(page.getByLabel('Resumo do pedido')).toContainText(
+    'Água mineral'
+  )
+  await expect(page.getByLabel('Resumo do pedido')).toContainText('12,50')
+  await expect(page.getByLabel('CEP', { exact: true })).toHaveCount(0)
+  await dados(page)
+  await expect(page.getByRole('button', { name: /^Pix/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Cartão/ })).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: /boleto|Google Pay|Apple Pay/i })
+  ).toHaveCount(0)
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth
+    )
+  ).toBe(true)
+})
+
+test('Pix usa tentativa única, restaura após reload e só libera retirada após confirmação', async ({
+  page,
+}) => {
+  const writes = []
+  let state = initial
+  await page.route(`${API}/pedido/71/pagamento/status`, (route) =>
+    route.fulfill({ json: state })
+  )
+  await page.route(`${API}/pedido/71/pagamento`, async (route) => {
+    const body = route.request().postDataJSON()
+    writes.push(body)
+    await new Promise((resolve) => setTimeout(resolve, 150))
+    state = {
+      ...initial,
+      status: 'pendente',
+      metodo: 'pix',
+      tentativa_id: body.tentativa_id,
+      qr_code: 'PIX-UNIT-ONLY',
+    }
+    await route.fulfill({ json: state })
+  })
+  await page.goto('/checkout/71')
+  await dados(page)
+  await page.getByRole('button', { name: /Gerar Pix de/ }).click()
+  await expect(page.getByText('Seu Pix está pronto.')).toBeVisible()
+  expect(writes).toHaveLength(1)
+  expect(writes[0]).toMatchObject({
+    uuid_client: uuid,
+    metodo: 'pix',
+    payer: { email: 'buyer@example.test' },
+  })
+  expect(writes[0]).not.toHaveProperty('total')
+  await page.reload()
+  await expect(page.getByText('Seu Pix está pronto.')).toBeVisible()
+  expect(writes).toHaveLength(1)
+  await expect(
+    page.getByRole('link', { name: /Ver QR de retirada/ })
+  ).toHaveCount(0)
+  state = { ...state, status: 'pago' }
+  await page
+    .getByRole('button', { name: 'Consultar pagamento', exact: true })
+    .click()
+  await expect(
+    page.getByRole('heading', { name: 'Pagamento confirmado.' })
+  ).toBeVisible()
+  await expect(
+    page.getByRole('link', { name: /Ver QR de retirada/ })
+  ).toBeVisible()
+})
+
+test('cartão usa token do SDK e não armazena dados sensíveis', async ({
+  page,
+}) => {
+  let body
+  await page.route(`${API}/pedido/71/pagamento`, async (route) => {
+    body = route.request().postDataJSON()
+    await route.fulfill({ json: { ...initial, status: 'pago' } })
+  })
+  await page.goto('/checkout/71')
+  await dados(page)
+  await page.getByRole('button', { name: /^Cartão/ }).click()
+  await page
+    .getByRole('button', { name: 'Pagar com cartão', exact: true })
+    .click()
+  await expect(
+    page.getByRole('heading', { name: 'Pagamento confirmado.' })
+  ).toBeVisible()
+  expect(body).toMatchObject({
+    metodo: 'cartao',
+    token: 'unit-card-token',
+    payment_method_id: 'visa',
+    installments: 1,
+  })
+  expect(body).not.toHaveProperty('transaction_amount')
+  const stored = await page.evaluate(() =>
+    JSON.stringify({ ...localStorage, ...sessionStorage })
+  )
+  expect(stored).not.toMatch(/unit-card-token|12345678909|buyer@example/)
+  expect(
+    await page.evaluate(() => window.testCardSettings.initialization.amount)
+  ).toBe(12.5)
+})
+
+test('timeout bloqueia outra modalidade e retoma exatamente a mesma tentativa', async ({
+  page,
+}) => {
+  const bodies = []
+  let state = initial
+  await page.route(`${API}/pedido/71/pagamento/status`, (route) =>
+    route.fulfill({ json: state })
+  )
+  await page.route(`${API}/pedido/71/pagamento`, async (route) => {
+    const body = route.request().postDataJSON()
+    bodies.push(body)
+    state = {
+      ...initial,
+      status: bodies.length === 1 ? 'incerto' : 'pendente',
+      tentativa_id: body.tentativa_id,
+      metodo: 'pix',
+      qr_code: bodies.length === 1 ? null : 'PIX-UNIT-ONLY',
+    }
+    await route.fulfill({ json: state })
+  })
+  await page.goto('/checkout/71')
+  await dados(page)
+  await page.getByRole('button', { name: /Gerar Pix de/ }).click()
+  await expect(
+    page.getByRole('heading', { name: 'Aguardando confirmação.' })
+  ).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Cartão/ })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Retomar a mesma tentativa' }).click()
+  await expect(page.getByText('Seu Pix está pronto.')).toBeVisible()
+  expect(bodies).toHaveLength(2)
+  expect(bodies[0]).toEqual(bodies[1])
+})
+
+test('Apple Pay só aparece habilitado e compatível e envia o token do SDK', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    window.ApplePaySession = { canMakePayments: () => true }
+  })
+  await page.route(`${API}/pagamentos/config`, (route) =>
+    route.fulfill({
+      json: {
+        ...configuration,
+        apple_pay: {
+          enabled: true,
+          merchant_id: 'merchant.unit',
+          certificate_hash: 'hash-unit',
+          domain: '127.0.0.1',
+        },
+      },
+    })
+  )
+  let body
+  await page.route(`${API}/pedido/71/pagamento`, async (route) => {
+    body = route.request().postDataJSON()
+    await route.fulfill({ json: { ...initial, status: 'pago' } })
+  })
+  await page.goto('/checkout/71')
+  await dados(page)
+  await page.getByRole('button', { name: /^Apple Pay/ }).click()
+  await page
+    .getByRole('button', { name: 'Pagar com Apple Pay', exact: true })
+    .click()
+  await expect(
+    page.getByRole('heading', { name: 'Pagamento confirmado.' })
+  ).toBeVisible()
+  expect(body).toMatchObject({
+    metodo: 'apple_pay',
+    token: 'unit-apple-token',
+    payment_method_id: 'visa',
+  })
+})
+
+test('SDK indisponível tem recuperação e permite escolher Pix', async ({
+  page,
+}) => {
+  await page.route('https://sdk.mercadopago.com/js/v2', (route) =>
+    route.abort()
+  )
+  await page.goto('/checkout/71')
+  await dados(page)
+  await page.getByRole('button', { name: /^Cartão/ }).click()
+  await expect(
+    page.getByText('Não foi possível carregar este meio de pagamento.')
+  ).toBeVisible()
+  await page.getByRole('button', { name: /^Pix/ }).click()
+  await expect(page.getByRole('button', { name: /Gerar Pix de/ })).toBeVisible()
+})
+
+test('sem Public Key mantém Pix e informa indisponibilidade do cartão', async ({
+  page,
+}) => {
+  await page.route(`${API}/pagamentos/config`, (route) =>
+    route.fulfill({ json: { ...configuration, public_key: null } })
+  )
+  await page.goto('/checkout/71')
+  await dados(page)
+  await expect(page.getByRole('button', { name: /^Cartão/ })).toBeDisabled()
+  await expect(page.getByRole('button', { name: /Gerar Pix de/ })).toBeVisible()
+})

@@ -59,11 +59,14 @@ def criar_order_pix(pedido_id: int, total: Decimal, chave_idempotencia: str) -> 
     return resposta.json()
 
 def consultar_order(order_id: str) -> dict:
-    resposta = requests.get(
-        f"https://api.mercadopago.com/v1/orders/{order_id}",
-        headers={"Authorization": f"Bearer {MP_ACCESS_TOKEN}"},
-        timeout=15,
-    )
+    try:
+        resposta = requests.get(
+            f"https://api.mercadopago.com/v1/orders/{order_id}",
+            headers={"Authorization": f"Bearer {MP_ACCESS_TOKEN}"},
+            timeout=15,
+        )
+    except requests.RequestException:
+        raise HTTPException(status_code=502, detail="Não foi possível consultar o pagamento agora.")
     if resposta.status_code != 200:
         print("Erro Mercado Pago:", resposta.status_code)  # só o status, o corpo fica de fora
         raise HTTPException(status_code=502, detail="Não foi possível consultar o pagamento agora.")

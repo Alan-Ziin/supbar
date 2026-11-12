@@ -5,7 +5,7 @@ from decimal import Decimal
 
 from fastapi import HTTPException
 
-from models.models import Pedido
+from models.models import Pedido, TentativaPagamento
 from src.database import Session
 from src.pagamento_mp import consultar_order
 
@@ -15,13 +15,21 @@ def atualizar_pedido_por_webhook(order_id: str):
             id_pagamento_externo=order_id
         ).first()
 
-        if not pedido:
+        if not pedido and not session.query(TentativaPagamento).filter(
+            TentativaPagamento.estado.in_(["preparado", "incerto"])
+        ).first():
             return
-
-        pedido_id = pedido.id
+        pedido_id = pedido.id if pedido else None
 
     # Consulta o Mercado Pago, sem confiar no status enviado no webhook.
     dados = consultar_order(order_id)
+    if dados.get("id") != order_id:
+        raise HTTPException(502, "Identificador de pagamento divergente")
+    from src.services.checkout import receber_order_transparente
+    if receber_order_transparente(dados):
+        return
+    if pedido_id is None:
+        return
 
     if (
         dados.get("id") != order_id

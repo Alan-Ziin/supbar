@@ -26,3 +26,8 @@ DB_NAME = os.getenv("DB_NAME")
 
 FRONTEND_URL = os.environ["FRONTEND_URL"]
 PRODUCAO = os.getenv("APP_ENV") == "production"
+# Somente a Public Key é enviada ao SDK do navegador.
+MP_PUBLIC_KEY = os.getenv("MP_PUBLIC_KEY", "")
+MP_APPLE_PAY_ENABLED = os.getenv("MP_APPLE_PAY_ENABLED") == "1"
+MP_APPLE_MERCHANT_ID = os.getenv("MP_APPLE_MERCHANT_ID", "")
+MP_APPLE_CERTIFICATE_HASH = os.getenv("MP_APPLE_CERTIFICATE_HASH", "")

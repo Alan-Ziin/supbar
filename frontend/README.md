@@ -108,3 +108,11 @@ npm run test:e2e
 Os testes iniciam e encerram um servidor de desenvolvimento na porta 4175, usam Chromium nos tamanhos desktop/celular e verificam gestão real, contratos de API, senha exibida uma vez, redefinição, login, Bearer, restauração, `401`, logout, retirada, acesso legado e layout. As chamadas da API são interceptadas apenas nos testes, sem criar contas ou usar credenciais reais no Render; a câmera é substituída nos testes de retirada. Capturas ficam em `.qa-artifacts/`, ignorada pelo Git, e rastros de falha em `test-results/`.
 
 `e2e/menu-help.spec.js` também verifica a ajuda do cardápio, fechamento e foco, navegação pelo hero, busca/categorias, persistência do carrinho e uso em 320 px com movimento reduzido. As capturas para revisão desse fluxo ficam em `docs/capturas/cardapio-inicio-{desktop,mobile}.png` e `docs/capturas/cardapio-como-pedir-{desktop,mobile}.png`, com dados fictícios interceptados nos testes.
+
+## Checkout dentro do SUPBAR
+
+O botão Pagar pedido abre `/checkout/{id}` no próprio site. O backend fornece o
+resumo e processa Pix/cartão pela Orders API. Apple Pay tem adaptador condicionado
+à configuração e habilitação. Google Pay depende de suporte confirmado do
+processador e não é oferecido nesta versão. Configuração, testes e limitações:
+[Checkout Transparente](../docs/CHECKOUT-TRANSPARENTE.md).

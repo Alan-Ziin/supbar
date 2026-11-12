@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, ForeignKey, DateTime, Numeric, Boolean, text
+from sqlalchemy import Column, Integer, String, ForeignKey, DateTime, Numeric, Boolean, text, Text
 from sqlalchemy.orm import declarative_base, relationship
 from pydantic import BaseModel, Field
 from decimal import Decimal
@@ -102,3 +102,19 @@ class SessaoBartender(Base):
         nullable=False,
         index=True,
     )
+
+class TentativaPagamento(Base):
+    """Uma tentativa por chave; nenhum dado bruto de cartão é persistido."""
+    __tablename__ = "tentativas_pagamento"
+
+    id = Column(String(36), primary_key=True)
+    pedido_id = Column(Integer, ForeignKey("pedidos.id"), nullable=False, index=True)
+    metodo = Column(String(20), nullable=False)
+    fingerprint = Column(String(64), nullable=False)
+    estado = Column(String(24), nullable=False, default="enviando")
+    order_id = Column(String(50), unique=True)
+    qr_code = Column(Text)
+    criado_em = Column(DateTime(timezone=True), nullable=False,
+                       default=lambda: datetime.now(timezone.utc))
+    atualizado_em = Column(DateTime(timezone=True), nullable=False,
+                           default=lambda: datetime.now(timezone.utc))

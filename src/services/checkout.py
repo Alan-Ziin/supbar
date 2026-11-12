@@ -1,0 +1,270 @@
+"""Checkout Transparente via Orders: total do banco e tentativas idempotentes."""
+import hashlib
+import json
+import re
+import uuid
+from datetime import datetime, timezone
+from decimal import Decimal, InvalidOperation
+
+import requests
+from fastapi import HTTPException
+
+from models.models import Client, Pedido, TentativaPagamento
+from src import config
+from src.database import Session
+from src.pagamento_mp import consultar_order
+
+TERMINAIS = {"failed", "canceled", "cancelled", "expired"}
+
+
+def configuracao_publica():
+    from urllib.parse import urlparse
+    dominio = urlparse(config.FRONTEND_URL).hostname
+    apple = bool(config.MP_APPLE_PAY_ENABLED and config.MP_PUBLIC_KEY
+                 and config.MP_APPLE_MERCHANT_ID and config.MP_APPLE_CERTIFICATE_HASH)
+    return {
+        "public_key": config.MP_PUBLIC_KEY or None,
+        "apple_pay": {
+            "enabled": apple,
+            "merchant_id": config.MP_APPLE_MERCHANT_ID if apple else None,
+            "certificate_hash": config.MP_APPLE_CERTIFICATE_HASH if apple else None,
+            "domain": dominio if apple else None,
+        },
+        "google_pay": {"enabled": False},
+    }
+
+
+def buscar_pedido(session, pedido_id, cliente_uuid):
+    cliente = session.query(Client).filter_by(uuid=str(cliente_uuid)).first()
+    pedido = (session.query(Pedido).filter_by(id=pedido_id, client_id=cliente.id)
+              .with_for_update().first()) if cliente else None
+    if not pedido:
+        raise HTTPException(404, "Pedido não encontrado")
+    return pedido
+
+
+def impedir_fluxo_legado(session, pedido_id):
+    if session.query(TentativaPagamento).filter_by(pedido_id=pedido_id).first():
+        raise HTTPException(409, "Continue o pagamento na tela de checkout do SUPBAR.")
+
+
+def referencia(tentativa):
+    return f"supbar-{tentativa.pedido_id}-{tentativa.id}"
+
+
+def _validar_order(dados, pedido, tentativa):
+    try:
+        total = Decimal(str(dados.get("total_amount")))
+    except (InvalidOperation, ValueError, TypeError):
+        raise HTTPException(502, "Resposta inválida do pagamento.")
+    if (not dados.get("id") or not total.is_finite() or total != pedido.total
+            or dados.get("external_reference") != referencia(tentativa)
+            or (tentativa.order_id and tentativa.order_id != dados["id"])):
+        raise HTTPException(502, "Não foi possível conferir o pagamento.")
+
+
+def aplicar_order(session, pedido, tentativa, dados):
+    _validar_order(dados, pedido, tentativa)
+    tentativa.order_id = dados["id"]
+    status = dados.get("status")
+    # A confirmação nunca é baseada em parâmetros do navegador.
+    if status == "processed" and dados.get("status_detail") == "accredited":
+        tentativa.estado = "pago"
+        if pedido.status_pagamento != "pago":
+            pedido.status_pagamento = "pago"
+            pedido.pago_em = datetime.now(timezone.utc)
+            pedido.codigo_retirada = str(uuid.uuid4())
+    elif tentativa.estado != "pago":
+        tentativa.estado = "recusado" if status in TERMINAIS else "pendente"
+    pagamentos = dados.get("transactions", {}).get("payments", [])
+    if tentativa.metodo == "pix":
+        codigo = next((p.get("payment_method", {}).get("qr_code") for p in pagamentos
+                       if p.get("payment_method", {}).get("id") == "pix"), None)
+        if isinstance(codigo, str) and len(codigo) <= 10000:
+            tentativa.qr_code = codigo
+    ultima = (session.query(TentativaPagamento).filter_by(pedido_id=pedido.id)
+              .order_by(TentativaPagamento.criado_em.desc()).first())
+    if not ultima or ultima.id == tentativa.id or tentativa.estado == "pago":
+        pedido.id_pagamento_externo = dados["id"]
+    tentativa.atualizado_em = datetime.now(timezone.utc)
+
+
+def resposta_publica(pedido, tentativa=None, dados=None):
+    status = "pago" if pedido.status_pagamento == "pago" else (
+        tentativa.estado if tentativa else "novo")
+    resposta = {"pedido_id": pedido.id, "total": f"{pedido.total:.2f}",
+                "status": status, "tentativa_id": tentativa.id if tentativa else None,
+                "metodo": tentativa.metodo if tentativa else None}
+    resposta["itens"] = [{"nome": linha.produto.nome, "quantidade": linha.quantidade,
+                          "preco_unitario": str(linha.preco_unitario)} for linha in pedido.itens]
+    if tentativa and tentativa.metodo == "pix":
+        resposta["qr_code"] = tentativa.qr_code
+    if status == "pago":
+        return resposta
+    if dados and tentativa and tentativa.metodo == "pix":
+        pagamentos = dados.get("transactions", {}).get("payments", [])
+        metodo = next((p.get("payment_method", {}) for p in pagamentos
+                       if p.get("payment_method", {}).get("id") == "pix"), {})
+        # Nunca retornar payer, card token ou a resposta bruta do provedor.
+        resposta["qr_code"] = metodo.get("qr_code")
+    return resposta
+
+
+def _criar_no_mp(pedido, tentativa, corpo):
+    valor = f"{pedido.total:.2f}"
+    metodo = {"id": "pix", "type": "bank_transfer"} if corpo.metodo == "pix" else {
+        "id": corpo.payment_method_id, "type": "credit_card", "token": corpo.token,
+        "installments": 1,
+    }
+    pagamento = {"amount": valor, "payment_method": metodo}
+    if corpo.metodo == "pix":
+        pagamento["expiration_time"] = "PT30M"
+    payer = corpo.payer.model_dump()
+    if config.MP_MODO_TESTE and corpo.metodo == "pix":
+        payer["first_name"] = "APRO"
+    return requests.post(
+        "https://api.mercadopago.com/v1/orders",
+        json={"type": "online", "processing_mode": "automatic",
+              "total_amount": valor, "external_reference": referencia(tentativa),
+              "payer": payer, "transactions": {"payments": [pagamento]}},
+        headers={"Authorization": f"Bearer {config.MP_ACCESS_TOKEN}",
+                 "X-Idempotency-Key": tentativa.id}, timeout=15,
+    )
+
+
+def criar_pagamento(pedido_id, corpo):
+    if not config.MP_ACCESS_TOKEN:
+        raise HTTPException(503, "Pagamento indisponível no momento.")
+    if corpo.metodo != "pix" and not config.MP_PUBLIC_KEY:
+        raise HTTPException(503, "Pagamento com cartão indisponível no momento.")
+    if corpo.metodo == "apple_pay" and not configuracao_publica()["apple_pay"]["enabled"]:
+        raise HTTPException(409, "Apple Pay ainda não foi habilitado.")
+    fingerprint = hashlib.sha256(json.dumps(
+        corpo.model_dump(mode="json", exclude={"uuid_client", "tentativa_id"}),
+        sort_keys=True, separators=(",", ":"),
+    ).encode()).hexdigest()
+    tentativa_id = str(corpo.tentativa_id)
+    # Persiste a chave ANTES da chamada externa. A trava do pedido serializa cliques.
+    with Session() as session:
+        pedido = buscar_pedido(session, pedido_id, corpo.uuid_client)
+        if pedido.status_pagamento == "pago":
+            return resposta_publica(pedido)
+        tentativa = session.get(TentativaPagamento, tentativa_id)
+        nova_tentativa = tentativa is None
+        ultima = (session.query(TentativaPagamento).filter_by(pedido_id=pedido.id)
+                  .order_by(TentativaPagamento.criado_em.desc()).first())
+        if tentativa and (tentativa.pedido_id != pedido.id or tentativa.fingerprint != fingerprint):
+            raise HTTPException(409, "Esta tentativa já foi usada com outros dados.")
+        ativa = (session.query(TentativaPagamento).filter(
+            TentativaPagamento.pedido_id == pedido.id,
+            TentativaPagamento.estado != "recusado",
+            TentativaPagamento.id != tentativa_id,
+        ).first())
+        if ativa:
+            raise HTTPException(409, "Já existe um pagamento em andamento. Consulte seu estado.")
+        if not tentativa:
+            if pedido.id_pagamento_externo and not ultima:
+                raise HTTPException(409, "Este pedido já tem um pagamento. Continue pelo pagamento anterior.")
+            if pedido.total is None or pedido.total <= 0:
+                raise HTTPException(422, "Valor do pedido inválido.")
+            tentativa = TentativaPagamento(id=tentativa_id, pedido_id=pedido.id,
+                                          metodo=corpo.metodo, fingerprint=fingerprint,
+                                          estado="preparado")
+            session.add(tentativa)
+            session.commit()
+        elif tentativa.estado in {"pago", "recusado", "pendente"}:
+            return resposta_publica(pedido, tentativa)
+
+    with Session() as session:
+        pedido = buscar_pedido(session, pedido_id, corpo.uuid_client)
+        tentativa = session.get(TentativaPagamento, tentativa_id)
+        if pedido.status_pagamento == "pago" or tentativa.estado in {"pago", "recusado", "pendente"}:
+            return resposta_publica(pedido, tentativa)
+        # Mantém a mesma chave e os mesmos dados após timeout, inclusive entre processos.
+        era_incerto = not nova_tentativa or tentativa.estado == "incerto"
+        try:
+            resposta = _criar_no_mp(pedido, tentativa, corpo)
+        except requests.RequestException:
+            tentativa.estado = "incerto"
+            tentativa.atualizado_em = datetime.now(timezone.utc)
+            session.commit()
+            return resposta_publica(pedido, tentativa)
+        if resposta.status_code not in (200, 201):
+            # Erros de validação não criam uma order; conflitos e falhas de rede
+            # continuam incertos.
+            if resposta.status_code in (400, 422) and not era_incerto:
+                tentativa.estado = "recusado"
+                session.commit()
+                raise HTTPException(422, "O pagamento não foi aceito. Confira os dados e tente novamente.")
+            # Um conflito pode esconder uma order de uma requisição anterior. Nunca liberar nova
+            # cobrança automaticamente sem confirmação de estado terminal da order.
+            tentativa.estado = "incerto"
+            tentativa.atualizado_em = datetime.now(timezone.utc)
+            session.commit()
+            raise HTTPException(502, "Não foi possível confirmar a cobrança. Consulte o pagamento antes de tentar novamente.")
+        try:
+            dados = resposta.json()
+            if not isinstance(dados, dict):
+                raise ValueError
+            aplicar_order(session, pedido, tentativa, dados)
+        except (ValueError, HTTPException):
+            tentativa.estado = "incerto"
+            session.commit()
+            raise HTTPException(502, "Não foi possível conferir a cobrança. Aguarde a confirmação.")
+        session.commit()
+        return resposta_publica(pedido, tentativa, dados)
+
+
+def consultar_pagamento(pedido_id, cliente_uuid, atualizar=False):
+    with Session() as session:
+        pedido = buscar_pedido(session, pedido_id, cliente_uuid)
+        tentativa = (session.query(TentativaPagamento).filter_by(pedido_id=pedido.id)
+                     .order_by(TentativaPagamento.criado_em.desc()).first())
+        if pedido.status_pagamento == "pago":
+            return resposta_publica(pedido, tentativa)
+        order_id = tentativa.order_id if tentativa else pedido.id_pagamento_externo
+        if not order_id or (tentativa and not atualizar):
+            return resposta_publica(pedido, tentativa)
+        # O status não cria cobrança nem repete POST de pagamento.
+        dados = consultar_order(order_id)
+        if tentativa:
+            aplicar_order(session, pedido, tentativa, dados)
+            session.commit()
+            return resposta_publica(pedido, tentativa, dados)
+        # Pedidos criados antes da migração continuam associados à mesma cobrança.
+        try:
+            valor = Decimal(str(dados.get("total_amount")))
+        except (InvalidOperation, ValueError, TypeError):
+            raise HTTPException(502, "Resposta inválida do pagamento anterior.")
+        if (dados.get("id") != order_id or dados.get("external_reference") != str(pedido.id)
+                or not valor.is_finite() or valor != pedido.total):
+            raise HTTPException(502, "Não foi possível conferir o pagamento anterior.")
+        if dados.get("status") == "processed" and dados.get("status_detail") == "accredited":
+            pedido.status_pagamento = "pago"
+            pedido.pago_em = datetime.now(timezone.utc)
+            pedido.codigo_retirada = pedido.codigo_retirada or str(uuid.uuid4())
+            session.commit()
+            return resposta_publica(pedido)
+        pagamentos = dados.get("transactions", {}).get("payments", [])
+        pix = next((p.get("payment_method", {}) for p in pagamentos
+                    if p.get("payment_method", {}).get("id") == "pix"), None)
+        if pix:
+            return {**resposta_publica(pedido), "status": "pendente", "metodo": "pix",
+                    "qr_code": pix.get("qr_code")}
+        return {**resposta_publica(pedido), "status": "legado",
+                "checkout_url": dados.get("checkout_url")}
+
+
+def receber_order_transparente(dados):
+    ref = dados.get("external_reference", "")
+    match = re.fullmatch(r"supbar-([0-9]+)-([a-f0-9-]{36})", ref) if isinstance(ref, str) else None
+    if not match:
+        return False
+    with Session() as session:
+        pedido = session.query(Pedido).filter_by(id=int(match[1])).with_for_update().first()
+        tentativa = session.get(TentativaPagamento, match[2])
+        if not pedido or not tentativa or tentativa.pedido_id != pedido.id:
+            return True
+        aplicar_order(session, pedido, tentativa, dados)
+        session.commit()
+    return True

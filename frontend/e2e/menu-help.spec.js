@@ -72,6 +72,10 @@ test('cardápio simplificado mantém ajuda discreta, categorias e busca', async 
   ]) {
     await expect(page.getByText(text, { exact: true })).toHaveCount(0)
   }
+  // O hero aprovado no redesign ocupa a primeira dobra em algumas alturas.
+  await page
+    .getByRole('button', { name: 'Como pedir', exact: true })
+    .scrollIntoViewIfNeeded()
   await expect(
     page.getByRole('button', { name: 'Como pedir', exact: true })
   ).toBeInViewport()

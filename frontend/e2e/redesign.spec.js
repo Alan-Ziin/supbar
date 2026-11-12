@@ -212,20 +212,21 @@ test('o novo carrinho preserva criação do pedido e abertura do checkout', asyn
         : [],
     })
   )
-  await page.route(`${API}/pedido/99/checkout`, async (route) => {
-    writes.push({
-      path: '/pedido/99/checkout',
-      method: route.request().method(),
-      body: route.request().postDataJSON(),
-    })
-    await route.fulfill({
-      json: { checkout_url: 'https://checkout.supbar.test/pagar' },
-    })
-  })
-  await page.route('https://checkout.supbar.test/**', (route) =>
+  await page.route(`${API}/pagamentos/config`, (route) =>
     route.fulfill({
-      contentType: 'text/html',
-      body: '<title>Checkout de teste</title>',
+      json: { public_key: 'TEST-public', apple_pay: { enabled: false } },
+    })
+  )
+  await page.route(`${API}/pedido/99/pagamento/status`, (route) =>
+    route.fulfill({
+      json: {
+        pedido_id: 99,
+        total: '6.00',
+        status: 'novo',
+        itens: [
+          { nome: 'Água mineral', quantidade: 1, preco_unitario: '6.00' },
+        ],
+      },
     })
   )
   await page
@@ -249,7 +250,8 @@ test('o novo carrinho preserva criação do pedido e abertura do checkout', asyn
     page.getByRole('button', { name: 'Abrir carrinho, 0 itens', exact: true })
   ).toBeVisible()
   await page.getByRole('button', { name: 'Pagar pedido', exact: true }).click()
-  await expect(page).toHaveURL('https://checkout.supbar.test/pagar')
+  await expect(page).toHaveURL(/\/checkout\/99$/)
+  await expect(page.getByRole('heading', { name: /Sua rodada/ })).toBeVisible()
   expect(writes).toEqual([
     {
       path: '/pedido',
@@ -258,11 +260,6 @@ test('o novo carrinho preserva criação do pedido e abertura do checkout', asyn
         uuid_client: 'cliente-do-teste',
         itens: [{ item_id: 1, quantidade: 1 }],
       },
-    },
-    {
-      path: '/pedido/99/checkout',
-      method: 'POST',
-      body: { uuid_client: 'cliente-do-teste' },
     },
   ])
 })

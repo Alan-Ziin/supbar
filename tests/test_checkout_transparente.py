@@ -1,0 +1,328 @@
+"""Contrato do checkout com gateway simulado e banco isolado em memória.
+
+python -m unittest discover -s tests -p test_checkout_transparente.py -v
+"""
+import hashlib
+import hmac
+import importlib
+import json
+import os
+import sys
+import types
+import unittest
+import uuid
+from decimal import Decimal
+from unittest.mock import Mock, patch
+
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from models.models import Base, Client, Pedido, TentativaPagamento
+
+
+class CheckoutTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.env = patch.dict(os.environ, {
+            "BAR_API_KEY": "unit-only", "FRONTEND_URL": "https://checkout.example.test",
+            "MP_ACCESS_TOKEN": "unit-only", "MP_PUBLIC_KEY": "TEST-public-only",
+            "MP_WEBHOOK_SECRET": "unit-webhook", "MP_APPLE_PAY_ENABLED": "0",
+        })
+        cls.env.start()
+        cls.postgres = os.getenv("CHECKOUT_TEST_POSTGRES") == "1"
+        cls.engine = (create_engine("postgresql+psycopg2://postgres:unit-local-only@127.0.0.1:55439/supbar_checkout_test") if cls.postgres else
+                      create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool))
+        cls.Session = sessionmaker(cls.engine)
+        db = types.ModuleType("src.database")
+        db.Session, db.engine = cls.Session, cls.engine
+        cls.modules = patch.dict(sys.modules, {"src.database": db})
+        cls.modules.start()
+        cls.service = importlib.import_module("src.services.checkout")
+        cls.legacy = importlib.import_module("src.services.pagamentos")
+        cls.config = importlib.import_module("src.config")
+        from src.routers.checkout import router
+        from src.routers.webhook import router as webhook
+        from src.routers.cliente import router as cliente
+        from src.limites import limiter
+        app = FastAPI()
+        app.state.limiter = limiter
+        app.include_router(router)
+        app.include_router(webhook)
+        app.include_router(cliente)
+        cls.app = app
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.engine.dispose()
+        cls.modules.stop()
+        cls.env.stop()
+
+    def setUp(self):
+        Base.metadata.create_all(self.engine)
+        self.owner = str(uuid.uuid4())
+        self.key = str(uuid.uuid4())
+        with self.Session() as session:
+            client = Client(uuid=self.owner)
+            session.add(client)
+            session.flush()
+            pedido = Pedido(client_id=client.id, total=Decimal("12.50"), status="criado",
+                            status_pagamento="aguardando_pagamento")
+            session.add(pedido)
+            session.commit()
+            self.pedido_id = pedido.id
+        self.client = TestClient(self.app, client=(uuid.uuid4().hex, 50000))
+        self.gateway = patch.object(self.service.requests, "post")
+        self.post = self.gateway.start()
+        self.post.side_effect = lambda *a, **kw: Mock(status_code=201, json=lambda: self.order())
+
+    def tearDown(self):
+        self.gateway.stop()
+        self.client.close()
+        Base.metadata.drop_all(self.engine)
+
+    def body(self, **changes):
+        result = {"uuid_client": self.owner, "tentativa_id": self.key, "metodo": "pix",
+                  "payer": {"email": "buyer@example.test", "identification": {"type": "CPF", "number": "12345678909"}}}
+        result.update(changes)
+        return result
+
+    def order(self, status="processed", detail="accredited", **changes):
+        result = {"id": "ORDUNIT01", "total_amount": "12.50", "status": status,
+                  "status_detail": detail, "external_reference": f"supbar-{self.pedido_id}-{self.key}",
+                  "transactions": {"payments": [{"payment_method": {"id": "pix", "qr_code": "PIX-UNIT-ONLY"}}]}}
+        result.update(changes)
+        return result
+
+    def pay(self, **changes):
+        return self.client.post(f"/pedido/{self.pedido_id}/pagamento", json=self.body(**changes))
+
+    def status(self, **changes):
+        return self.client.post(f"/pedido/{self.pedido_id}/pagamento/status",
+                                json={"uuid_client": self.owner, **changes})
+
+    def test_pix_total_from_database_and_private_data_not_returned(self):
+        response = self.pay()
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["status"], "pago")
+        sent = self.post.call_args.kwargs
+        self.assertEqual(sent["json"]["total_amount"], "12.50")
+        self.assertEqual(sent["headers"]["X-Idempotency-Key"], self.key)
+        self.assertNotIn("payer", response.json())
+        with self.Session() as session:
+            pedido = session.get(Pedido, self.pedido_id)
+            self.assertTrue(pedido.codigo_retirada)
+            self.assertEqual(pedido.status_pagamento, "pago")
+
+    def test_total_tampering_boleto_google_and_raw_card_fields_rejected(self):
+        for extra in [{"total": "0.01"}, {"metodo": "boleto"}, {"metodo": "google_pay"},
+                      {"card_number": "1111111111111111"}, {"payer": {"email": "x", "identification": {"type": "CPF", "number": "abc"}}}]:
+            with self.subTest(extra=extra):
+                self.assertEqual(self.pay(**extra).status_code, 422)
+        self.post.assert_not_called()
+
+    def test_wrong_customer_and_missing_order_cannot_charge_or_read(self):
+        self.assertEqual(self.pay(uuid_client=str(uuid.uuid4())).status_code, 404)
+        self.assertEqual(self.status(uuid_client=str(uuid.uuid4())).status_code, 404)
+        self.post.assert_not_called()
+
+    def test_duplicate_click_and_reload_do_not_create_another_charge(self):
+        self.post.side_effect = lambda *a, **k: Mock(status_code=201, json=lambda: self.order("created", "waiting_payment"))
+        first = self.pay().json()
+        self.assertEqual(first["qr_code"], "PIX-UNIT-ONLY")
+        self.assertEqual(self.pay().json()["status"], "pendente")
+        self.assertEqual(self.status().json()["qr_code"], "PIX-UNIT-ONLY")
+        self.assertEqual(self.pay(tentativa_id=str(uuid.uuid4())).status_code, 409)
+        self.assertEqual(self.post.call_count, 1)
+
+    def test_key_persisted_before_timeout_and_exact_retry_uses_same_key(self):
+        def timeout(*a, **kw):
+            with self.Session() as session:
+                self.assertIsNotNone(session.get(TentativaPagamento, self.key))
+            raise self.service.requests.Timeout()
+        self.post.side_effect = timeout
+        self.assertEqual(self.pay().json()["status"], "incerto")
+        self.assertEqual(self.pay(tentativa_id=str(uuid.uuid4())).status_code, 409)
+        self.post.side_effect = lambda *a, **k: Mock(status_code=201, json=lambda: self.order())
+        self.assertEqual(self.pay().json()["status"], "pago")
+        self.assertEqual(self.post.call_args.kwargs["headers"]["X-Idempotency-Key"], self.key)
+
+    def test_same_key_with_other_token_or_payer_is_rejected(self):
+        self.post.side_effect = self.service.requests.Timeout()
+        body = self.body(metodo="cartao", token="token-unit", payment_method_id="visa")
+        self.assertEqual(self.client.post(f"/pedido/{self.pedido_id}/pagamento", json=body).status_code, 200)
+        body["token"] = "other-token"
+        self.assertEqual(self.client.post(f"/pedido/{self.pedido_id}/pagamento", json=body).status_code, 409)
+        self.assertEqual(self.post.call_count, 1)
+
+    def test_mismatched_amount_reference_or_nan_never_marks_paid(self):
+        for changes in [{"total_amount": "0.01"}, {"total_amount": "NaN"}, {"external_reference": "foreign"}]:
+            with self.subTest(changes=changes):
+                self.post.side_effect = lambda *a, **k: Mock(status_code=201, json=lambda: self.order(**changes))
+                self.assertEqual(self.pay().status_code, 502)
+                with self.Session() as session:
+                    self.assertNotEqual(session.get(Pedido, self.pedido_id).status_pagamento, "pago")
+
+    def test_recusado_allows_new_attempt_but_pending_does_not(self):
+        self.post.side_effect = lambda *a, **k: Mock(status_code=201, json=lambda: self.order("failed", "rejected"))
+        self.assertEqual(self.pay().json()["status"], "recusado")
+        old = self.key
+        self.key = str(uuid.uuid4())
+        self.post.side_effect = lambda *a, **k: Mock(status_code=201, json=lambda: self.order("created", "waiting_payment", id="ORDUNIT02"))
+        self.assertEqual(self.pay().json()["status"], "pendente")
+        # Reentrega de webhook antigo não transforma a tentativa antiga na atual.
+        self.service.receber_order_transparente(self.order("failed", "rejected", id="ORDUNIT01", external_reference=f"supbar-{self.pedido_id}-{old}"))
+        self.assertEqual(self.status().json()["tentativa_id"], self.key)
+        self.assertEqual(self.pay(tentativa_id=str(uuid.uuid4())).status_code, 409)
+
+    def test_gateway_400_can_be_corrected_but_409_and_500_stay_uncertain(self):
+        self.post.side_effect = None
+        self.post.return_value = Mock(status_code=400)
+        self.assertEqual(self.pay().status_code, 422)
+        self.assertEqual(self.status().json()["status"], "recusado")
+        self.key = str(uuid.uuid4())
+        self.post.return_value = Mock(status_code=409)
+        self.assertEqual(self.pay().status_code, 502)
+        self.assertEqual(self.status().json()["status"], "incerto")
+        self.post.return_value = Mock(status_code=500)
+        self.assertEqual(self.pay().status_code, 502)
+        self.assertEqual(self.pay(tentativa_id=str(uuid.uuid4())).status_code, 409)
+
+    def test_webhook_recovers_timeout_without_external_id_and_is_idempotent(self):
+        self.post.side_effect = self.service.requests.Timeout()
+        self.pay()
+        with patch.object(self.legacy, "consultar_order", return_value=self.order()):
+            self.legacy.atualizar_pedido_por_webhook("ORDUNIT01")
+            with self.Session() as session:
+                pickup = session.get(Pedido, self.pedido_id).codigo_retirada
+            self.legacy.atualizar_pedido_por_webhook("ORDUNIT01")
+            with self.Session() as session:
+                self.assertEqual(session.get(Pedido, self.pedido_id).codigo_retirada, pickup)
+        self.assertEqual(self.status().json()["status"], "pago")
+
+    def test_unsigned_webhook_cannot_mark_paid(self):
+        response = self.client.post('/webhooks/mercadopago?data.id=ORDUNIT01', json={})
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(self.status().json()["status"], "novo")
+
+    def test_signed_webhook_reconciles_only_order_fetched_from_mp(self):
+        self.post.side_effect = self.service.requests.Timeout()
+        self.pay()
+        message = 'id:ordunit01;request-id:request-unit;ts:123;'
+        signature = hmac.new(b'unit-webhook', message.encode(), hashlib.sha256).hexdigest()
+        with patch.object(self.legacy, "consultar_order", return_value=self.order()):
+            response = self.client.post('/webhooks/mercadopago?data.id=ORDUNIT01', json={"status": "failed"},
+                headers={"x-request-id": "request-unit", "x-signature": f"ts=123,v1={signature}"})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(self.status().json()["status"], "pago")
+
+    def test_public_config_has_no_secrets_and_apple_needs_configuration(self):
+        response = self.client.get('/pagamentos/config')
+        self.assertEqual(response.headers['cache-control'], 'no-store')
+        self.assertNotIn('unit-only', response.text)
+        self.assertFalse(response.json()['apple_pay']['enabled'])
+        self.assertFalse(response.json()['google_pay']['enabled'])
+        self.assertEqual(self.pay(metodo='apple_pay', token='token-unit', payment_method_id='visa').status_code, 409)
+        self.post.assert_not_called()
+
+    def test_configured_apple_pay_uses_order_token_and_card_is_not_persisted(self):
+        with patch.multiple(self.config, MP_APPLE_PAY_ENABLED=True, MP_APPLE_MERCHANT_ID='merchant.unit', MP_APPLE_CERTIFICATE_HASH='public-hash'):
+            self.assertTrue(self.client.get('/pagamentos/config').json()['apple_pay']['enabled'])
+            self.assertEqual(self.pay(metodo='apple_pay', token='apple-token-unit', payment_method_id='visa').status_code, 200)
+        sent = self.post.call_args.kwargs['json']['transactions']['payments'][0]['payment_method']
+        self.assertEqual(sent['token'], 'apple-token-unit')
+        self.assertEqual(sent['type'], 'credit_card')
+        with self.Session() as session:
+            row = session.get(TentativaPagamento, self.key)
+            self.assertNotIn('apple-token-unit', json.dumps({k:v for k,v in row.__dict__.items() if k != '_sa_instance_state'}, default=str))
+
+    def test_legacy_routes_cannot_create_other_charge_after_transparent(self):
+        self.post.side_effect = self.service.requests.Timeout()
+        self.pay()
+        for suffix in ('pix', 'checkout'):
+            result = self.client.post(f'/pedido/{self.pedido_id}/{suffix}', json={"uuid_client": self.owner})
+            self.assertEqual(result.status_code, 409, result.text)
+        self.assertEqual(self.post.call_count, 1)
+
+    def test_order_from_old_checkout_cannot_receive_new_transparent_charge(self):
+        with self.Session() as session:
+            session.get(Pedido, self.pedido_id).id_pagamento_externo = 'ORDLEGACY01'
+            session.commit()
+        self.assertEqual(self.pay().status_code, 409)
+        self.post.assert_not_called()
+
+    def test_periodic_status_does_not_call_payment_gateway(self):
+        self.post.side_effect = lambda *a, **k: Mock(status_code=201, json=lambda: self.order("created", "waiting_payment"))
+        self.pay()
+        with patch.object(self.service, 'consultar_order') as get:
+            self.assertEqual(self.status().status_code, 200)
+            get.assert_not_called()
+        with patch.object(self.service, 'consultar_order', return_value=self.order()):
+            self.assertEqual(self.status(atualizar=True).json()['status'], 'pago')
+
+    def test_legacy_pix_restored_without_creating_another_order(self):
+        with self.Session() as session:
+            session.get(Pedido, self.pedido_id).id_pagamento_externo = 'ORDLEGACY01'
+            session.commit()
+        dados = self.order('created', 'waiting_payment', id='ORDLEGACY01', external_reference=str(self.pedido_id))
+        with patch.object(self.service, 'consultar_order', return_value=dados):
+            result = self.status()
+        self.assertEqual(result.json()['status'], 'pendente')
+        self.assertEqual(result.json()['qr_code'], 'PIX-UNIT-ONLY')
+        self.post.assert_not_called()
+
+    def test_legacy_paid_reconciles_without_regenerating_pickup(self):
+        with self.Session() as session:
+            session.get(Pedido, self.pedido_id).id_pagamento_externo = 'ORDLEGACY01'
+            session.commit()
+        dados = self.order(id='ORDLEGACY01', external_reference=str(self.pedido_id))
+        with patch.object(self.service, 'consultar_order', return_value=dados):
+            self.assertEqual(self.status().json()['status'], 'pago')
+        with self.Session() as session:
+            pickup = session.get(Pedido, self.pedido_id).codigo_retirada
+        self.assertEqual(self.status().json()['status'], 'pago')
+        with self.Session() as session:
+            self.assertEqual(session.get(Pedido, self.pedido_id).codigo_retirada, pickup)
+
+    def test_uncertain_attempt_cannot_be_released_by_later_validation_error(self):
+        self.post.side_effect = self.service.requests.Timeout()
+        self.assertEqual(self.pay().json()['status'], 'incerto')
+        self.post.side_effect = None
+        self.post.return_value = Mock(status_code=400)
+        self.assertEqual(self.pay().status_code, 502)
+        self.assertEqual(self.status().json()['status'], 'incerto')
+        self.assertEqual(self.pay(tentativa_id=str(uuid.uuid4())).status_code, 409)
+
+    @unittest.skipUnless(os.getenv("CHECKOUT_TEST_POSTGRES") == "1", "Requer PostgreSQL temporário local")
+    def test_postgres_concurrent_clicks_only_call_gateway_once(self):
+        import time
+        from concurrent.futures import ThreadPoolExecutor
+        def pending(*a, **k):
+            time.sleep(0.2)
+            return Mock(status_code=201, json=lambda: self.order("created", "waiting_payment"))
+        self.post.side_effect = pending
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            results = list(pool.map(lambda _: self.pay().status_code, range(3)))
+        self.assertEqual(results, [200, 200, 200])
+        self.assertEqual(self.post.call_count, 1)
+
+    @unittest.skipUnless(os.getenv("CHECKOUT_TEST_POSTGRES") == "1", "Requer PostgreSQL temporário local")
+    def test_postgres_simultaneous_different_keys_cannot_charge_twice(self):
+        import time
+        from concurrent.futures import ThreadPoolExecutor
+        def pending(*a, **k):
+            time.sleep(0.2)
+            return Mock(status_code=201, json=lambda: self.order("created", "waiting_payment",
+                external_reference=k['json']['external_reference']))
+        self.post.side_effect = pending
+        bodies = [self.body(tentativa_id=str(uuid.uuid4())), self.body(tentativa_id=str(uuid.uuid4()))]
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(lambda body: self.client.post(f"/pedido/{self.pedido_id}/pagamento", json=body).status_code, bodies))
+        self.assertEqual(sorted(results), [200, 409])
+        self.assertEqual(self.post.call_count, 1)
+
+
+if __name__ == '__main__':
+    unittest.main()

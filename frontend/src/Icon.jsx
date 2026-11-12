@@ -1,5 +1,11 @@
 export default function Icon({ name, size = 20, ...props }) {
   const paths = {
+    card: (
+      <>
+        <rect x="3" y="5" width="18" height="14" rx="2" />
+        <path d="M3 10h18M6 15h4" />
+      </>
+    ),
     pause: <path d="M9 5v14M15 5v14" />,
     play: <path d="m8 4 12 8-12 8V4Z" />,
     logout: (

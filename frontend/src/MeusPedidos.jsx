@@ -5,174 +5,24 @@ import { moeda } from './cart'
 import { podeRetirar, textoSituacao } from './orders'
 import Icon from './Icon'
 import QrDialog from './QrDialog'
-
-function PagarComPix({ pedidoId, pixInicial = null }) {
-  const [pix, setPix] = useState(pixInicial)
-  const [erro, setErro] = useState('')
-  const [carregando, setCarregando] = useState(false)
-  const [copiado, setCopiado] = useState(false)
-
-  async function gerar() {
-    setCarregando(true)
-    setErro('')
-    try {
-      setPix(
-        await request(`/pedido/${pedidoId}/pix`, {
-          method: 'POST',
-          body: { uuid_client: localStorage.getItem('uuid_cliente') },
-        })
-      )
-    } catch (error) {
-      setErro(error.message)
-    } finally {
-      setCarregando(false)
-    }
-  }
-  async function copiar() {
-    try {
-      await navigator.clipboard.writeText(pix.qr_code)
-      setCopiado(true)
-    } catch {
-      setErro('Abra “Ver código Pix” abaixo para selecionar e copiar o código.')
-    }
-  }
-  if (!pix)
-    return (
-      <div>
-        <button
-          className="button button-primary"
-          onClick={gerar}
-          disabled={carregando}
-        >
-          {carregando ? 'Gerando Pix…' : 'Pagar com Pix'}
-          <Icon name="arrow" />
-        </button>
-        {erro && (
-          <p className="inline-error" role="alert">
-            {erro}
-          </p>
-        )}
-      </div>
-    )
-  if (!pix.qr_code)
-    return (
-      <div className="payment-pending">
-        <Icon name="clock" />
-        <p>O Pix está sendo preparado.</p>
-        <button className="text-button" onClick={gerar} disabled={carregando}>
-          Atualizar Pix
-        </button>
-      </div>
-    )
-  return (
-    <div className="pix-panel">
-      <div className="pix-heading">
-        <Icon name="qr" />
-        <div>
-          <strong>Pague com Pix</strong>
-          <p>Use o aplicativo do seu banco ou copie o código.</p>
-        </div>
-      </div>
-      <div className="pix-code">
-        <QRCodeSVG
-          value={pix.qr_code}
-          size={232}
-          level="M"
-          marginSize={4}
-          title="QR Code de pagamento Pix"
-        />
-      </div>
-      <button className="button button-primary" onClick={copiar}>
-        <Icon name={copiado ? 'check' : 'copy'} />
-        {copiado ? 'Código copiado' : 'Copiar código Pix'}
-      </button>
-      <details className="pix-manual">
-        <summary>Ver código Pix</summary>
-        <textarea
-          aria-label="Código Pix para copiar manualmente"
-          readOnly
-          value={pix.qr_code}
-          onFocus={(event) => event.target.select()}
-        />
-      </details>
-      <p className="muted small">
-        Este é o QR de pagamento. O QR para retirar aparece depois da
-        confirmação.
-      </p>
-      {erro && (
-        <p className="inline-error" role="alert">
-          {erro}
-        </p>
-      )}
-    </div>
-  )
-}
+import { navigate } from './navigation'
 
 function PagarPedido({ pedidoId }) {
-  const [erro, setErro] = useState('')
-  const [carregando, setCarregando] = useState(false)
-  const [pixAntigo, setPixAntigo] = useState(null)
-  async function pagar() {
-    if (carregando) return
-    const uuid = localStorage.getItem('uuid_cliente')
-    if (!uuid) {
-      setErro('Sua sessão não foi encontrada. Atualize a página.')
-      return
-    }
-    setCarregando(true)
-    setErro('')
-    try {
-      const dados = await request(`/pedido/${pedidoId}/checkout`, {
-        method: 'POST',
-        body: { uuid_client: uuid },
-      })
-      if (dados.tipo_pagamento === 'pix') {
-        setPixAntigo(dados)
-        return
-      }
-      if (!dados.checkout_url)
-        throw new Error(
-          'O link do pagamento ainda não está disponível. Tente novamente.'
-        )
-      const destino = new URL(dados.checkout_url)
-      if (destino.protocol !== 'https:')
-        throw new Error('O link do pagamento não pôde ser aberto.')
-      localStorage.setItem('supbar.ultimo_pedido', String(pedidoId))
-      localStorage.setItem('supbar.aba.v1', 'pedidos')
-      window.location.assign(destino.href)
-    } catch (error) {
-      setErro(error.message)
-    } finally {
-      setCarregando(false)
-    }
-  }
-  if (pixAntigo)
-    return <PagarComPix pedidoId={pedidoId} pixInicial={pixAntigo} />
   return (
     <div className="pay-order">
       <button
         className="button button-primary"
-        onClick={pagar}
-        disabled={carregando}
+        onClick={() => {
+          localStorage.setItem('supbar.ultimo_pedido', String(pedidoId))
+          localStorage.setItem('supbar.aba.v1', 'pedidos')
+          navigate(`/checkout/${pedidoId}`)
+        }}
       >
-        {carregando ? (
-          <>
-            <span className="spinner" /> Abrindo pagamento…
-          </>
-        ) : (
-          <>
-            Pagar pedido <Icon name="arrow" />
-          </>
-        )}
+        Pagar pedido <Icon name="arrow" />
       </button>
       <span className="payment-provider">
         <Icon name="shield" size={14} /> Via Mercado Pago
       </span>
-      {erro && (
-        <p className="inline-error" role="alert">
-          {erro}
-        </p>
-      )}
     </div>
   )
 }

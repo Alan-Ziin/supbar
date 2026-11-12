@@ -16,6 +16,7 @@ from models.models import (
 )
 from src.database import Session
 from src.limites import limiter
+from src.services.checkout import impedir_fluxo_legado
 from src.pagamento_mp import (
     ChavePixInconsistente,
     consultar_order,
@@ -161,6 +162,7 @@ def gerar_pix(pedido_id: int, corpo: PagarPix, request: Request):
         if pedido.total is None:
             raise HTTPException(status_code=422, detail="O pedido não tem valor total.")
 
+        impedir_fluxo_legado(session, pedido.id)
         chave_antiga = f"pedido-{pedido.id}"
         if not pedido.id_pagamento_externo and not pedido.chave_idempotencia_pix:
             # Pedidos anteriores à migração mantêm a chave usada originalmente.
@@ -284,6 +286,7 @@ def gerar_checkout(
                 detail="O pedido não tem valor válido.",
             )
 
+        impedir_fluxo_legado(session, pedido.id)
         if pedido.id_pagamento_externo:
             dados = consultar_order(pedido.id_pagamento_externo)
 

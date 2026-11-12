@@ -11,6 +11,7 @@ from src.routers.cliente import router as cliente_router
 from src.routers.webhook import router as webhook_router
 from src.routers.dono import router as dono_router
 from src.routers.bartenders import router as bartenders_router
+from src.routers.checkout import router as checkout_router
 
 inicializar_banco()
 
@@ -42,3 +43,4 @@ app.include_router(cliente_router)
 app.include_router(webhook_router)
 app.include_router(dono_router)
 app.include_router(bartenders_router)
+app.include_router(checkout_router)

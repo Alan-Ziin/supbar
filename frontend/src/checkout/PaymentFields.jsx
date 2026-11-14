@@ -72,7 +72,29 @@ export default function PaymentFields({
           controller = await mp.bricks().create('cardPayment', id, {
             initialization: { amount: Number(amount), payer },
             customization: {
-              visual: { style: { theme: 'default' } },
+              visual: {
+                style: {
+                  theme: 'default',
+                  // Os campos do cartão ficam em iframes do Mercado Pago: o CSS
+                  // do site não alcança, só estas variáveis.
+                  customVariables: {
+                    baseColor: '#0e0e0e',
+                    baseColorFirstVariant: '#2b2b2b',
+                    baseColorSecondVariant: '#ffe6f1',
+                    textPrimaryColor: '#0e0e0e',
+                    textSecondaryColor: '#5f5f59',
+                    inputBackgroundColor: '#ffffff',
+                    formBackgroundColor: '#ffffff',
+                    outlinePrimaryColor: '#0e0e0e',
+                    outlineSecondaryColor: '#5f5f59',
+                    buttonTextColor: '#ffffff',
+                    errorColor: '#c4161f',
+                    borderRadiusSmall: '3px',
+                    borderRadiusMedium: '4px',
+                    borderRadiusLarge: '6px',
+                  },
+                },
+              },
               paymentMethods: {
                 minInstallments: 1,
                 maxInstallments: 1,

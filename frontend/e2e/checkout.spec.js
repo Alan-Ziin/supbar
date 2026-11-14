@@ -59,6 +59,42 @@ test.beforeEach(async ({ page }) => {
   )
 })
 
+async function capture(page, name, testInfo) {
+  await page.screenshot({
+    path: `docs/capturas/checkout-${name}-${testInfo.project.name}.png`,
+    fullPage: true,
+    scale: 'css',
+    animations: 'disabled',
+  })
+}
+async function currentStep(page, label) {
+  await expect(
+    page.locator('.checkout-steps [aria-current="step"]')
+  ).toHaveText(label)
+}
+async function noOverflow(page) {
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth
+    )
+  ).toBe(true)
+  const overlappingSteps = await page
+    .locator('.checkout-steps li')
+    .evaluateAll((steps) =>
+      steps.some((step, index) => {
+        const next = steps[index + 1]
+        const range = document.createRange()
+        range.selectNodeContents(step)
+        return (
+          next &&
+          range.getBoundingClientRect().right >
+            next.getBoundingClientRect().left
+        )
+      })
+    )
+  expect(overlappingSteps).toBe(false)
+}
+
 async function dados(page) {
   await page.getByLabel('E-mail', { exact: true }).fill('buyer@example.test')
   await page.getByLabel('CPF', { exact: true }).fill('12345678909')
@@ -67,7 +103,7 @@ async function dados(page) {
 
 test('checkout mantém resumo, fica no site e não oferece boleto ou frete', async ({
   page,
-}) => {
+}, testInfo) => {
   await page.goto('/checkout/71')
   await expect(
     page.getByRole('heading', { name: '1. Seus dados' })
@@ -77,7 +113,11 @@ test('checkout mantém resumo, fica no site e não oferece boleto ou frete', asy
   )
   await expect(page.getByLabel('Resumo do pedido')).toContainText('12,50')
   await expect(page.getByLabel('CEP', { exact: true })).toHaveCount(0)
+  await currentStep(page, '1Dados')
+  await expect(page.locator('.checkout-page')).toHaveCSS('margin', '0px')
+  await capture(page, 'dados', testInfo)
   await dados(page)
+  await currentStep(page, '2Pagamento')
   await expect(page.getByRole('button', { name: /^Pix/ })).toBeVisible()
   await expect(page.getByRole('button', { name: /^Cartão/ })).toBeVisible()
   await expect(
@@ -88,11 +128,14 @@ test('checkout mantém resumo, fica no site e não oferece boleto ou frete', asy
       () => document.documentElement.scrollWidth <= innerWidth
     )
   ).toBe(true)
+  await capture(page, 'pagamento', testInfo)
+  await page.setViewportSize({ width: 320, height: 760 })
+  await noOverflow(page)
 })
 
 test('Pix usa tentativa única, restaura após reload e só libera retirada após confirmação', async ({
   page,
-}) => {
+}, testInfo) => {
   const writes = []
   let state = initial
   await page.route(`${API}/pedido/71/pagamento/status`, (route) =>
@@ -115,6 +158,11 @@ test('Pix usa tentativa única, restaura após reload e só libera retirada apó
   await dados(page)
   await page.getByRole('button', { name: /Gerar Pix de/ }).click()
   await expect(page.getByText('Seu Pix está pronto.')).toBeVisible()
+  await currentStep(page, '3Confirmação')
+  await expect(
+    page.getByRole('button', { name: 'Copiar código Pix', exact: true })
+  ).toHaveCSS('background-color', 'rgb(249, 73, 156)')
+  await capture(page, 'pix', testInfo)
   expect(writes).toHaveLength(1)
   expect(writes[0]).toMatchObject({
     uuid_client: uuid,
@@ -138,6 +186,11 @@ test('Pix usa tentativa única, restaura após reload e só libera retirada apó
   await expect(
     page.getByRole('link', { name: /Ver QR de retirada/ })
   ).toBeVisible()
+  await expect(page.locator('.checkout-steps .is-done')).toHaveCount(3)
+  await expect(page.locator('.checkout-steps [aria-current]')).toHaveCount(0)
+  await capture(page, 'confirmado', testInfo)
+  await page.setViewportSize({ width: 320, height: 760 })
+  await noOverflow(page)
 })
 
 test('cartão usa token do SDK e não armazena dados sensíveis', async ({
@@ -151,6 +204,17 @@ test('cartão usa token do SDK e não armazena dados sensíveis', async ({
   await page.goto('/checkout/71')
   await dados(page)
   await page.getByRole('button', { name: /^Cartão/ }).click()
+  await expect(page.getByLabel('Nome no cartão')).toBeVisible()
+  const variables = await page.evaluate(
+    () => window.testCardSettings.customization.visual.style.customVariables
+  )
+  expect(variables).toMatchObject({
+    baseColor: '#0e0e0e',
+    buttonTextColor: '#ffffff',
+    outlinePrimaryColor: '#0e0e0e',
+    outlineSecondaryColor: '#5f5f59',
+  })
+  expect(variables).not.toHaveProperty('outlinedColor')
   await page
     .getByRole('button', { name: 'Pagar com cartão', exact: true })
     .click()
@@ -272,4 +336,49 @@ test('sem Public Key mantém Pix e informa indisponibilidade do cartão', async 
   await dados(page)
   await expect(page.getByRole('button', { name: /^Cartão/ })).toBeDisabled()
   await expect(page.getByRole('button', { name: /Gerar Pix de/ })).toBeVisible()
+})
+
+test('checkout respeita movimento reduzido e mantém Pix e confirmação visíveis em 320 px', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 320, height: 760 })
+  let state = {
+    ...initial,
+    status: 'pendente',
+    metodo: 'pix',
+    qr_code: 'PIX-UNIT-ONLY',
+  }
+  await page.route(`${API}/pedido/71/pagamento/status`, (route) =>
+    route.fulfill({ json: state })
+  )
+  await page.goto('/checkout/71')
+  await expect(
+    page.getByRole('heading', { name: 'Seu Pix está pronto.' })
+  ).toBeVisible()
+  await noOverflow(page)
+  await expect(page.locator('.checkout-pix')).toHaveCSS(
+    'animation-name',
+    'none'
+  )
+  await expect(page.locator('.checkout-pix svg')).toHaveCSS(
+    'background-color',
+    'rgba(0, 0, 0, 0)'
+  )
+  expect(
+    await page.locator('.checkout-pix svg').getAttribute('viewBox')
+  ).toBeTruthy()
+  state = { ...state, status: 'pago' }
+  await page
+    .getByRole('button', { name: 'Consultar pagamento', exact: true })
+    .click()
+  await expect(
+    page.getByRole('heading', { name: 'Pagamento confirmado.' })
+  ).toBeVisible()
+  await expect(page.locator('.checkout-confirmed')).toHaveCSS(
+    'animation-name',
+    'none'
+  )
+  await expect(page.locator('.checkout-stamp')).toHaveCSS('opacity', '1')
+  await noOverflow(page)
 })

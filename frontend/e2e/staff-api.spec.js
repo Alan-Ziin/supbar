@@ -114,7 +114,15 @@ async function assertDialogTouchTargets(dialog) {
 test('dono autentica, lista, cria, copia, altera status e redefine usando contratos reais', async ({
   page,
   context,
-}) => {
+}, testInfo) => {
+  async function capture(name) {
+    await page.screenshot({
+      path: `docs/capturas/${name}-${testInfo.project.name}.png`,
+      fullPage: (await page.getByRole('dialog').count()) === 0,
+      scale: 'css',
+      animations: 'disabled',
+    })
+  }
   const calls = []
   let active = true
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
@@ -157,12 +165,18 @@ test('dono autentica, lista, cria, copia, altera status e redefine usando contra
     .click()
   let dialog = page.getByRole('dialog')
   await assertDialogTouchTargets(dialog)
+  await capture('bartender-criar')
   await dialog.getByLabel('Nome', { exact: true }).fill('Joao')
   await dialog.getByLabel('Sobrenome', { exact: true }).fill('Silva')
   await dialog.getByRole('button', { name: 'Criar conta', exact: true }).click()
   dialog = page.getByRole('dialog', { name: 'Acesso criado', exact: true })
   await assertDialogTouchTargets(dialog)
   await expect(dialog.getByTestId('credential-password')).toHaveText('Ex7!mP2a')
+  await expect(dialog.locator('.staff-credentials')).toHaveCSS(
+    'background-color',
+    'rgb(255, 230, 241)'
+  )
+  await capture('bartender-credenciais')
   await dialog.getByRole('button', { name: 'Copiar dados de acesso' }).click()
   await expect(
     dialog.getByRole('button', { name: 'Dados copiados' })
@@ -173,6 +187,7 @@ test('dono autentica, lista, cria, copia, altera status e redefine usando contra
   )
   await dialog.getByRole('button', { name: 'Concluir e fechar' }).click()
   await expect(page.getByText('Ex7!mP2a', { exact: true })).toHaveCount(0)
+  await capture('bartenders-lista')
   const row = page.getByRole('row').filter({ hasText: account.login })
   for (const [action, title, status] of [
     ['Desativar', 'Desativar conta', 'Inativa'],
@@ -417,14 +432,22 @@ test('bar legado usa somente chave, inclusive no POST com origem configurada', a
   ).toBe(token)
 })
 
-test('links antigos abrem os acessos reais sem exibir contas fictícias', async ({ page }) => {
+test('links antigos abrem os acessos reais sem exibir contas fictícias', async ({
+  page,
+}) => {
   await page.goto('/dono/bartenders')
   await expect(page).toHaveURL(/\/dono$/)
-  await expect(page.getByLabel('Chave de acesso', { exact: true })).toBeVisible()
+  await expect(
+    page.getByLabel('Chave de acesso', { exact: true })
+  ).toBeVisible()
   await expect(page.getByText('bar.demo-101', { exact: true })).toHaveCount(0)
   await expect(page.getByRole('link', { name: /prévia/i })).toHaveCount(0)
   await page.goto('/previa/bartender/login')
   await expect(page).toHaveURL(/\/bartender\/login$/)
-  await expect(page.getByRole('button', { name: 'Entrar', exact: true })).toBeVisible()
-  await expect(page.getByText('Prévia com dados simulados', { exact: true })).toHaveCount(0)
+  await expect(
+    page.getByRole('button', { name: 'Entrar', exact: true })
+  ).toBeVisible()
+  await expect(
+    page.getByText('Prévia com dados simulados', { exact: true })
+  ).toHaveCount(0)
 })

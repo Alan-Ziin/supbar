@@ -2,6 +2,7 @@ import BrandLogo from '../BrandLogo'
 import Icon from '../Icon'
 import '../staff/staff.css'
 import './operations.css'
+import './ops-redesign.css'
 
 export default function OperationsLayout({
   children,

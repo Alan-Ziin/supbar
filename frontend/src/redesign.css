@@ -1,11 +1,10 @@
 /* ==========================================================================
    SupBar — camada de redesign (streetwear / Supplyus)
-   Importado depois de App.css e restrito ao cliente e seus diálogos.
+   Importado depois de App.css: tokens compartilhados; seletores do cliente e seus diálogos.
    Para reverter por completo, reverta também a marcação nova do App.jsx.
    ========================================================================== */
 
-.supbar-app,
-.customer-dialog {
+:root {
   --night: #0e0e0e;
   --muted: #686862;
   --pink: #f9499c; /* o mesmo rosa do botão atual */
@@ -15,6 +14,9 @@
   --font-mono: 'Space Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
   --hard: 4px 4px 0 var(--night);
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.supbar-app,
+.dialog-backdrop {
   font-family: 'Inter', 'Avenir Next', 'Segoe UI', sans-serif;
 }
 
@@ -116,6 +118,7 @@
     .hero-sub,
     .hero-menu-button,
     .product-card,
+    .order-card,
     .qty-value,
     .header-cart b,
     .mobile-cart-bar
@@ -755,5 +758,258 @@
   }
   .supbar-app .announcement-bar {
     padding-right: 0;
+  }
+}
+
+/* ==========================================================================
+   Botões primários (todas as telas do cliente, inclusive dentro de modais)
+   ========================================================================== */
+:is(.supbar-app, .customer-dialog, .qr-dialog) .button-primary {
+  background: var(--pink);
+  color: var(--night);
+  border: 2px solid var(--night);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  box-shadow: var(--hard);
+  transition:
+    transform 0.15s,
+    box-shadow 0.15s,
+    background 0.15s;
+}
+:is(.supbar-app, .customer-dialog, .qr-dialog)
+  .button-primary:active:not(:disabled) {
+  transform: translate(3px, 3px);
+  box-shadow: 1px 1px 0 var(--night);
+}
+:is(.supbar-app, .customer-dialog, .qr-dialog) .button-primary:disabled {
+  background: #dcdcd6;
+  border-color: #b9b9b2;
+  color: #6b6b66;
+  box-shadow: none;
+  opacity: 1;
+}
+@media (hover: hover) and (pointer: fine) {
+  :is(.supbar-app, .customer-dialog, .qr-dialog)
+    .button-primary:hover:not(:disabled) {
+    background: var(--pink);
+    border-color: var(--night);
+    transform: translate(-2px, -2px);
+    box-shadow: 6px 6px 0 var(--night);
+  }
+}
+:is(.supbar-app, .customer-dialog, .qr-dialog) .button-outline {
+  border: 2px solid var(--night);
+  font-weight: 700;
+}
+
+/* ==========================================================================
+   Meus pedidos
+   ========================================================================== */
+.supbar-app .orders-heading h1 {
+  margin-top: 8px;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(38px, 5vw, 56px);
+  line-height: 1;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+:is(.supbar-app, .customer-dialog, .qr-dialog) .orders-info {
+  background: var(--pink-soft);
+  color: var(--night);
+  border: 1.5px solid var(--night);
+  border-radius: 3px;
+}
+:is(.supbar-app, .customer-dialog, .qr-dialog) .orders-info strong {
+  color: var(--night);
+}
+:is(.supbar-app, .customer-dialog, .qr-dialog) .refresh-button {
+  border: 1.5px solid var(--night);
+  border-radius: 3px;
+  font-weight: 700;
+}
+
+/* estado vazio */
+:is(.supbar-app, .customer-dialog, .qr-dialog) .empty-icon {
+  background: var(--pink);
+  color: var(--night);
+  border: 2px solid var(--night);
+  border-radius: 4px;
+  box-shadow: var(--hard);
+  transform: rotate(-4deg);
+}
+.supbar-app .empty-orders h2 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(32px, 6vw, 48px);
+  line-height: 1;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+:is(.supbar-app, .customer-dialog, .qr-dialog) .empty-orders > p {
+  font-size: 15px;
+}
+:is(.supbar-app, .customer-dialog, .qr-dialog) .empty-steps {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--night);
+}
+
+/* cartões de pedido */
+:is(.supbar-app, .customer-dialog, .qr-dialog) .order-card {
+  border: 1.5px solid var(--night);
+  border-radius: 4px;
+  animation: card-in 0.5s var(--ease-out) backwards;
+  animation-delay: calc(var(--i, 0) * 70ms);
+}
+:is(.supbar-app, .customer-dialog, .qr-dialog) .order-paid {
+  border-color: var(--night);
+  box-shadow: 4px 4px 0 var(--pink);
+}
+.supbar-app .order-number h2 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 36px;
+  line-height: 1;
+  letter-spacing: 0.01em;
+}
+:is(.supbar-app, .customer-dialog, .qr-dialog) .status-label {
+  padding: 6px 9px;
+  border: 1.5px solid var(--night);
+  border-radius: 2px;
+  background: #fff;
+  color: var(--night);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+:is(.supbar-app, .customer-dialog, .qr-dialog) .status-paid {
+  background: var(--pink);
+  color: var(--night);
+}
+:is(.supbar-app, .customer-dialog, .qr-dialog) .order-items > li {
+  font-size: 14px;
+}
+:is(.supbar-app, .customer-dialog, .qr-dialog) .order-item-qty {
+  color: var(--night);
+  font-family: var(--font-mono);
+  font-weight: 700;
+}
+:is(.supbar-app, .customer-dialog, .qr-dialog) .order-total {
+  border-top: 1.5px solid var(--night);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--night);
+}
+.supbar-app .order-total strong {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 32px;
+  letter-spacing: 0.01em;
+  text-transform: none;
+}
+
+/* "ingresso" do QR de retirada */
+:is(.supbar-app, .customer-dialog, .qr-dialog) .pickup-section {
+  background: var(--pink-soft);
+  border: 1.5px dashed var(--night);
+  border-radius: 4px;
+}
+:is(.supbar-app, .customer-dialog, .qr-dialog) .pickup-code {
+  border: 2px solid var(--night);
+  border-radius: 3px;
+}
+:is(.supbar-app, .customer-dialog, .qr-dialog) .pickup-copy .eyebrow {
+  font-size: 10px;
+  letter-spacing: 0.12em;
+}
+.supbar-app .pickup-copy h3 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 28px;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+:is(.supbar-app, .customer-dialog, .qr-dialog) .pickup-copy > p {
+  font-size: 12px;
+  color: var(--muted);
+}
+:is(.supbar-app, .customer-dialog, .qr-dialog) .pickup-copy .button {
+  font-size: 12px;
+  min-height: 48px;
+}
+:is(.supbar-app, .customer-dialog, .qr-dialog) .order-payment > p:first-child {
+  font-size: 13px;
+}
+:is(.supbar-app, .customer-dialog, .qr-dialog) .payment-hint,
+:is(.supbar-app, .customer-dialog, .qr-dialog) .payment-provider,
+:is(.supbar-app, .customer-dialog, .qr-dialog) .orders-auto-update {
+  font-size: 12px;
+  color: var(--muted);
+}
+:is(.supbar-app, .customer-dialog, .qr-dialog) .collected-note {
+  background: #fff;
+  border: 1.5px solid var(--night);
+  border-radius: 3px;
+  color: var(--night);
+  font-size: 13px;
+}
+:is(.supbar-app, .customer-dialog, .qr-dialog) .pix-panel {
+  border: 1.5px solid var(--night);
+  border-radius: 4px;
+}
+
+/* QR ampliado (modal em tela cheia — mantém o fundo claro para leitura) */
+:is(.supbar-app, .customer-dialog, .qr-dialog) .qr-expanded-content h2 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(34px, 8vw, 48px);
+  line-height: 1;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+:is(.supbar-app, .customer-dialog, .qr-dialog) .qr-expanded-code {
+  padding: 6px;
+  border: 2px solid var(--night);
+  border-radius: 4px;
+  box-shadow: 6px 6px 0 var(--pink);
+}
+:is(.supbar-app, .customer-dialog, .qr-dialog) .qr-paid-label {
+  background: var(--pink);
+  color: var(--night);
+  border: 1.5px solid var(--night);
+  border-radius: 2px;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+:is(.supbar-app, .customer-dialog, .qr-dialog)
+  .qr-expanded-content
+  .qr-footnote {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+@media (max-width: 650px) {
+  .supbar-app .order-number h2 {
+    font-size: 32px;
+  }
+}
+
+/* O hover legado não deve substituir o rosa depois de um toque. */
+@media (hover: none), (pointer: coarse) {
+  :is(.supbar-app, .customer-dialog, .qr-dialog)
+    .button-primary:hover:not(:disabled) {
+    background: var(--pink);
+    border-color: var(--night);
   }
 }

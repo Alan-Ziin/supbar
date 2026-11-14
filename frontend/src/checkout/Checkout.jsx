@@ -7,6 +7,7 @@ import { moeda } from '../cart'
 import { navigate } from '../navigation'
 import PaymentFields from './PaymentFields'
 import './checkout.css'
+import './checkout-redesign.css'
 
 function voltarPedidos(event) {
   if (event) event.preventDefault()
@@ -18,8 +19,8 @@ function podeApple(config) {
   try {
     return Boolean(
       config?.apple_pay.enabled &&
-        config.apple_pay.domain === window.location.hostname &&
-        window.ApplePaySession?.canMakePayments()
+      config.apple_pay.domain === window.location.hostname &&
+      window.ApplePaySession?.canMakePayments()
     )
   } catch {
     return false
@@ -99,6 +100,17 @@ export default function Checkout({ pedidoId }) {
 
   const active = payment && !['novo', 'recusado'].includes(payment.status)
   const appleAvailable = podeApple(config)
+  // 1 dados · 2 pagamento · 3 confirmação · 4 concluído
+  const step =
+    !payment || !config
+      ? 1
+      : payment.status === 'pago'
+        ? 4
+        : active
+          ? 3
+          : contactReady
+            ? 2
+            : 1
 
   async function consultarAgora() {
     if (busyRef.current || !client) return
@@ -229,11 +241,34 @@ export default function Checkout({ pedidoId }) {
           </a>
           <span className="checkout-eyebrow">ÚLTIMO PASSO</span>
           <h1>
-            Sua rodada.
-            <br />
-            Do seu jeito.
+            <span className="checkout-line-mask">
+              <span>Sua rodada.</span>
+            </span>
+            <span className="checkout-line-mask">
+              <span>
+                Do seu <em>jeito.</em>
+              </span>
+            </span>
           </h1>
           <p className="checkout-lead">Pague por aqui. Retire no balcão.</p>
+          <ol className="checkout-steps" aria-label="Etapas do pagamento">
+            {['Dados', 'Pagamento', 'Confirmação'].map((label, index) => (
+              <li
+                key={label}
+                className={
+                  step > index + 1
+                    ? 'is-done'
+                    : step === index + 1
+                      ? 'is-current'
+                      : ''
+                }
+                aria-current={step === index + 1 ? 'step' : undefined}
+              >
+                <span aria-hidden="true">{index + 1}</span>
+                {label}
+              </li>
+            ))}
+          </ol>
           {error && (
             <div className="checkout-alert" role="alert">
               <Icon name="info" size={18} />
@@ -255,6 +290,9 @@ export default function Checkout({ pedidoId }) {
             </button>
           ) : payment.status === 'pago' ? (
             <div className="checkout-confirmed" role="status">
+              <span className="checkout-stamp" aria-hidden="true">
+                PAGO
+              </span>
               <Icon name="check" size={32} />
               <h2>Pagamento confirmado.</h2>
               <p>
@@ -299,6 +337,7 @@ export default function Checkout({ pedidoId }) {
                   <button
                     className="checkout-primary"
                     type="button"
+                    data-copied={String(copied)}
                     onClick={copiar}
                   >
                     {copied ? 'Código copiado!' : 'Copiar código Pix'}

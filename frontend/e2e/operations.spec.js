@@ -58,6 +58,7 @@ async function capture(page, name, testInfo) {
     path: `docs/capturas/${name}-${testInfo.project.name}.png`,
     fullPage: true,
     scale: 'css',
+    animations: 'disabled',
   })
 }
 async function assertUsable(page) {
@@ -341,6 +342,23 @@ test('câmera bloqueada orienta liberar a permissão e permite tentar novamente'
     page.getByRole('button', { name: 'Ler QR de teste' })
   ).toBeVisible()
   await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect
+    .poll(() =>
+      page
+        .locator('.ops-camera-frame')
+        .evaluate(
+          (element) => getComputedStyle(element, '::after').animationName
+        )
+    )
+    .toBe('ops-scan')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect
+    .poll(() =>
+      page
+        .locator('.ops-camera-frame')
+        .evaluate((element) => getComputedStyle(element, '::after').display)
+    )
+    .toBe('none')
 })
 
 for (const [status, title, name] of [
@@ -419,6 +437,10 @@ test('bar mantém itens visíveis, permite cancelar e só confirma após a segun
   await expect(
     page.getByRole('heading', { name: 'Pedido retirado!', exact: true })
   ).toBeVisible()
+  await expect(page.locator('.ops-result-success .ops-eyebrow')).toHaveCSS(
+    'color',
+    'rgb(210, 210, 203)'
+  )
   await capture(page, 'retirada-sucesso', testInfo)
   expect(posts).toBe(1)
   await page.getByRole('button', { name: 'Ler outro QR', exact: true }).click()
@@ -492,15 +514,20 @@ test('hover é aplicado com mouse e não altera os botões em dispositivos de to
     () => matchMedia('(hover: hover) and (pointer: fine)').matches
   )
   async function assertHover(button) {
+    const appearance = async () =>
+      button.evaluate(async (element) => {
+        await Promise.all(
+          element.getAnimations().map((animation) => animation.finished)
+        )
+        const style = getComputedStyle(element)
+        return [style.backgroundColor, style.boxShadow, style.transform]
+      })
     await page.mouse.move(0, 0)
-    const base = await button.evaluate(
-      (element) => getComputedStyle(element).backgroundColor
-    )
+    const base = await appearance()
     await button.hover()
-    const hovered = await button.evaluate(
-      (element) => getComputedStyle(element).backgroundColor
-    )
-    expect(hovered !== base).toBe(fineHover)
+    const hovered = await appearance()
+    if (fineHover) expect(hovered).not.toEqual(base)
+    else expect(hovered).toEqual(base)
   }
 
   await page.route(`${API}/retirada/codigo-do-teste`, (route) =>
@@ -512,11 +539,19 @@ test('hover é aplicado com mouse e não altera os botões em dispositivos de to
     page.getByRole('button', { name: 'Confirmar retirada', exact: true })
   )
 
-  await page.route(`${API}/dono/verificar`, (route) => route.fulfill({ json: { ok: true } }))
-  await page.route(`${API}/dono/cardapio`, (route) => route.fulfill({ json: products }))
-  await page.route(`${API}/dono/bartenders`, (route) => route.fulfill({ json: [bartender] }))
+  await page.route(`${API}/dono/verificar`, (route) =>
+    route.fulfill({ json: { ok: true } })
+  )
+  await page.route(`${API}/dono/cardapio`, (route) =>
+    route.fulfill({ json: products })
+  )
+  await page.route(`${API}/dono/bartenders`, (route) =>
+    route.fulfill({ json: [bartender] })
+  )
   await page.goto('/dono')
-  await page.getByLabel('Chave de acesso', { exact: true }).fill('owner-test-key')
+  await page
+    .getByLabel('Chave de acesso', { exact: true })
+    .fill('owner-test-key')
   await page.getByRole('button', { name: 'Entrar', exact: true }).click()
   await page.getByRole('button', { name: /Bartenders/ }).click()
   await page

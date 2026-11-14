@@ -155,7 +155,7 @@ export default function MeusPedidos({ onExplore, onCounts }) {
         </div>
       ) : (
         <div className="orders-grid">
-          {pedidos.map((pedido) => {
+          {pedidos.map((pedido, index) => {
             const disponivel = podeRetirar(pedido)
             const aguardando =
               pedido.status_pagamento === 'aguardando_pagamento' &&
@@ -164,6 +164,7 @@ export default function MeusPedidos({ onExplore, onCounts }) {
               <article
                 className={`order-card${disponivel ? ' order-paid' : ''}${pedido.status === 'retirado' ? ' order-collected' : ''}`}
                 key={pedido.id}
+                style={{ '--i': Math.min(index, 8) }}
               >
                 <header className="order-card-header">
                   <div className="order-number">

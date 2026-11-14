@@ -51,7 +51,7 @@ O botão **Ver cardápio**, dentro do hero com título e subtítulo, leva direta
 2. `GET /cardapio` fornece os itens disponíveis. A interface oferece busca, Bebidas/Combos e categorias adicionais retornadas pela API.
 3. O carrinho persistido aceita até 20 produtos diferentes e 20 unidades por produto.
 4. `POST /pedido` envia somente `uuid_client` e `itens: [{ item_id, quantidade }]`. O backend calcula o valor da compra.
-5. Em **Meus pedidos**, **Pagar pedido** chama `POST /pedido/{id}/checkout` e abre o `checkout_url` fornecido pelo servidor. Pedidos antigos com `tipo_pagamento: pix` preservam o QR Pix e o código para copiar.
+5. Em **Meus pedidos**, **Pagar pedido** abre `/checkout/{id}` no SUPBAR. A tela consulta o resumo/status da API e oferece Pix ou cartão pelo SDK. Pedidos legados continuam pelo pagamento anterior indicado pelo servidor.
 6. `GET /clientes/{uuid}/pedidos` atualiza a situação a cada cinco segundos. O frontend aguarda a confirmação do backend; parâmetros da URL de retorno não confirmam pagamento.
 7. O QR de retirada aparece para pedido pago, com código emitido pela API e ainda não retirado. A ampliação usa fundo branco, foco acessível e tenta manter a tela acordada quando há suporte a Wake Lock. O brilho físico é ajustado pelo participante.
 
@@ -116,3 +116,8 @@ resumo e processa Pix/cartão pela Orders API. Apple Pay tem adaptador condicion
 à configuração e habilitação. Google Pay depende de suporte confirmado do
 processador e não é oferecido nesta versão. Configuração, testes e limitações:
 [Checkout Transparente](../docs/CHECKOUT-TRANSPARENTE.md).
+
+O acabamento de pedidos, QR ampliado, dono, bar, login individual e checkout segue
+os patches aprovados, com preto, off-white, rosa e tipografia compartilhada. Veja
+as adaptações, validação e capturas de desktop/celular em
+[Redesign das telas e do checkout](docs/REDESIGN-TELAS.md).

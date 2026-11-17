@@ -293,3 +293,61 @@ test('imagem indisponível mantém o produto utilizável com ilustração de res
     page.getByRole('heading', { name: 'Água mineral', exact: true })
   ).toBeVisible()
 })
+
+test('foto fica dentro da moldura e alinhada ao conteúdo em todas as larguras', async ({
+  page,
+}) => {
+  await page.route(`${API}/clientes`, (route) =>
+    route.fulfill({ json: { uuid: 'cliente-do-teste' } })
+  )
+  await page.route(`${API}/clientes/cliente-do-teste/pedidos`, (route) =>
+    route.fulfill({ json: [] })
+  )
+  await page.route(`${API}/cardapio`, (route) =>
+    route.fulfill({ json: [{ ...produto, imagem_url: URL_FOTO }] })
+  )
+  await page.goto('/')
+  const card = page.locator('.product-card').first()
+  await expect(card.locator('img.product-photo')).toHaveAttribute(
+    'src',
+    URL_FOTO
+  )
+  for (const width of [320, 390, 487, 650, 651, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    await card.scrollIntoViewIfNeeded()
+    const sizes = await card.evaluate((element) => {
+      const rect = (selector) =>
+        element.querySelector(selector).getBoundingClientRect().toJSON()
+      return {
+        frame: rect('.product-picture'),
+        photo: rect('img.product-photo'),
+        summary: rect('.product-summary'),
+        bottom: rect('.product-bottom'),
+      }
+    })
+    expect(
+      sizes.photo.left,
+      `${width}px: borda esquerda`
+    ).toBeGreaterThanOrEqual(sizes.frame.left - 1)
+    expect(sizes.photo.right, `${width}px: borda direita`).toBeLessThanOrEqual(
+      sizes.frame.right + 1
+    )
+    expect(
+      sizes.photo.top,
+      `${width}px: borda superior`
+    ).toBeGreaterThanOrEqual(sizes.frame.top - 1)
+    expect(
+      sizes.photo.bottom,
+      `${width}px: borda inferior`
+    ).toBeLessThanOrEqual(sizes.frame.bottom + 1)
+    expect(
+      sizes.photo.bottom,
+      `${width}px: distância dos controles`
+    ).toBeLessThanOrEqual(sizes.bottom.top + 1)
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth
+      )
+    ).toBe(true)
+  }
+})

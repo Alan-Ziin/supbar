@@ -11,6 +11,7 @@ export async function fetchJson(
   }
 
   const controller = new AbortController()
+  const multipart = typeof FormData !== 'undefined' && body instanceof FormData
   const abortFromCaller = () => controller.abort(signal.reason)
   signal?.addEventListener('abort', abortFromCaller, { once: true })
   const timer = setTimeout(() => {
@@ -27,14 +28,17 @@ export async function fetchJson(
         ...(body !== undefined || Object.keys(headers).length
           ? {
               headers: {
-                ...(body !== undefined && {
-                  'Content-Type': 'application/json',
-                }),
+                ...(body !== undefined &&
+                  !multipart && {
+                    'Content-Type': 'application/json',
+                  }),
                 ...headers,
               },
             }
           : {}),
-        ...(body !== undefined && { body: JSON.stringify(body) }),
+        ...(body !== undefined && {
+          body: multipart ? body : JSON.stringify(body),
+        }),
         ...(cache && { cache }),
         signal: controller.signal,
       })

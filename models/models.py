@@ -141,3 +141,12 @@ class RegistroRetirada(Base):
     pagador_documento_tipo = Column(String(4), nullable=True)
     pagador_documento = Column(String(14), nullable=True)
     itens = Column(JSON, nullable=False)
+
+
+class ImagemParaExcluir(Base):
+    """Fila persistente: troca confirmada não depende da limpeza do provedor."""
+    __tablename__ = "imagens_para_excluir"
+
+    cloud_name = Column(String(128), primary_key=True)
+    public_id = Column(String(255), primary_key=True)
+    executar_apos = Column(DateTime(timezone=True), nullable=False, index=True)

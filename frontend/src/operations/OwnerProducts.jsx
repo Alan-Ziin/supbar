@@ -1,5 +1,6 @@
 import Icon from '../Icon'
 import OperationNotice from './OperationNotice'
+import ProductArt from '../ProductArt'
 
 const money = (value) =>
   Number(value).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -19,6 +20,7 @@ export default function OwnerProducts({
   onEdit,
   onAvailability,
   onDelete,
+  onImage,
   pendingDeletions,
   onRefresh,
 }) {
@@ -183,10 +185,7 @@ export default function OwnerProducts({
             {produtos.map((produto) => (
               <li className="ops-card ops-product" key={produto.id}>
                 <span className="ops-product-icon" aria-hidden="true">
-                  <Icon
-                    name={produto.tipo === 'Combos' ? 'bag' : 'glass'}
-                    size={28}
-                  />
+                  <ProductArt item={produto} />
                 </span>
                 <div>
                   <span className="ops-product-category">{produto.tipo}</span>
@@ -202,6 +201,15 @@ export default function OwnerProducts({
                   {money(produto.preco)}
                 </strong>
                 <div className="ops-product-actions">
+                  <button
+                    className="ops-button ops-button-outline"
+                    type="button"
+                    disabled={bloqueado || pendingDeletions.has(produto.id)}
+                    onClick={() => onImage(produto)}
+                    aria-label={`Gerenciar foto de ${produto.nome}`}
+                  >
+                    Foto
+                  </button>
                   <button
                     className="ops-button ops-button-outline"
                     type="button"

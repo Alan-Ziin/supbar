@@ -27,6 +27,7 @@ Os meios de pagamento apresentados no checkout dependem da conta vendedora e da 
 - Cadastro de bartenders com login e senha inicial gerados automaticamente.
 - Ativação e desativação de contas.
 - Redefinição de senhas.
+- Envio, substituição e remoção de fotos dos produtos pelo Cloudinary.
 - Histórico de retiradas com bartender responsável, horário, itens, valor e dados
   informados pelo pagador, restrito ao dono. [Detalhes e testes](docs/HISTORICO-RETIRADAS.md).
 
@@ -414,8 +415,7 @@ O projeto atende atualmente a operação de um estabelecimento, com cardápio, p
 
 Próximas evoluções:
 
-- Upload, substituição e remoção de imagens dos produtos com Cloudinary.
 - Atendimento a múltiplos estabelecimentos com isolamento de dados e acessos.
 - Evolução do processo de migração do banco de dados.
 
-Os campos de imagem já existem no banco e nas respostas do cardápio. O gerenciamento dos arquivos ainda está em desenvolvimento.
+O gerenciamento de fotos está documentado em [Imagens dos produtos](docs/IMAGENS-PRODUTOS.md), incluindo configuração do Cloudinary, limites e testes.

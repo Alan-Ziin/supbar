@@ -1,0 +1,50 @@
+.ops-photo-dialog {
+  width: min(100%, 560px);
+}
+.ops-photo-dialog h2 {
+  overflow-wrap: anywhere;
+}
+.ops-photo-preview {
+  display: grid;
+  place-items: center;
+  margin: 20px 0 8px;
+  height: 230px;
+  background: #f4f4f2;
+  border: 1px solid #ddd;
+}
+.ops-photo-preview img,
+.ops-photo-preview .product-art {
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 230px;
+  object-fit: contain;
+}
+.ops-photo-caption {
+  margin-bottom: 20px;
+  font-size: 13px;
+  color: #666;
+}
+.ops-photo-dialog input[type='file'] {
+  max-width: 100%;
+  min-height: 48px;
+  padding: 10px;
+  font-size: 13px;
+}
+.ops-photo-dialog .staff-dialog-actions {
+  flex-wrap: wrap;
+}
+.ops-photo-dialog .staff-dialog-actions button {
+  flex: 1 1 130px;
+}
+.ops-photo-confirm {
+  margin: 20px 0;
+  padding: 16px;
+  border: 1px solid #aaa;
+}
+.ops-photo-confirm p {
+  margin-bottom: 12px;
+}
+.ops-photo-confirm button {
+  margin: 0 8px 8px 0;
+}

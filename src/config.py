@@ -31,3 +31,8 @@ MP_PUBLIC_KEY = os.getenv("MP_PUBLIC_KEY", "")
 MP_APPLE_PAY_ENABLED = os.getenv("MP_APPLE_PAY_ENABLED") == "1"
 MP_APPLE_MERCHANT_ID = os.getenv("MP_APPLE_MERCHANT_ID", "")
 MP_APPLE_CERTIFICATE_HASH = os.getenv("MP_APPLE_CERTIFICATE_HASH", "")
+
+# Exclusivas do backend. Nunca usar prefixo VITE_ para estas credenciais.
+CLOUDINARY_CLOUD_NAME = os.getenv("CLOUDINARY_CLOUD_NAME", "")
+CLOUDINARY_API_KEY = os.getenv("CLOUDINARY_API_KEY", "")
+CLOUDINARY_API_SECRET = os.getenv("CLOUDINARY_API_SECRET", "")

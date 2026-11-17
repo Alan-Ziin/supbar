@@ -1,4 +1,23 @@
+import { useState } from 'react'
+import './product-photo.css'
+
 export default function ProductArt({ item, large = false }) {
+  const [falhou, setFalhou] = useState(null)
+  if (
+    item.imagem_url?.startsWith('https://res.cloudinary.com/') &&
+    falhou !== item.imagem_url
+  ) {
+    return (
+      <img
+        className={`product-art product-photo${large ? ' product-art-large' : ''}`}
+        src={item.imagem_url}
+        alt={`Foto de ${item.nome}`}
+        loading={large ? 'eager' : 'lazy'}
+        decoding="async"
+        onError={() => setFalhou(item.imagem_url)}
+      />
+    )
+  }
   const nome = String(item.nome).toLowerCase()
   const combo = /combo/i.test(item.tipo || '')
   const agua = /[aá]gua/.test(nome)

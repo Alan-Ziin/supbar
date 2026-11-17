@@ -32,5 +32,45 @@ export function createOwnerProductsApi({
       }
       return data
     },
+    async uploadImage(product, file) {
+      const body = new FormData()
+      body.append('arquivo', file)
+      body.append('imagem_atual', product.imagem_url || '')
+      const data = await request(
+        `${baseUrl}/dono/cardapio/${product.id}/imagem`,
+        {
+          ...options,
+          method: 'POST',
+          body,
+          timeoutMs: 90000,
+        }
+      )
+      if (
+        data?.id !== product.id ||
+        typeof data.imagem_url !== 'string' ||
+        !data.imagem_url.startsWith('https://res.cloudinary.com/')
+      ) {
+        throw new Error(
+          'Não foi possível conferir a foto enviada. Atualize a lista.'
+        )
+      }
+      return data
+    },
+    async removeImage(product) {
+      const data = await request(
+        `${baseUrl}/dono/cardapio/${product.id}/imagem/remover`,
+        {
+          ...options,
+          method: 'POST',
+          body: { imagem_atual: product.imagem_url || '' },
+        }
+      )
+      if (data?.id !== product.id || data.imagem_url !== null) {
+        throw new Error(
+          'Não foi possível confirmar a remoção da foto. Atualize a lista.'
+        )
+      }
+      return data
+    },
   }
 }

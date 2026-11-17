@@ -169,7 +169,10 @@ def criar_pagamento(pedido_id, corpo):
                 raise HTTPException(422, "Valor do pedido inválido.")
             tentativa = TentativaPagamento(id=tentativa_id, pedido_id=pedido.id,
                                           metodo=corpo.metodo, fingerprint=fingerprint,
-                                          estado="preparado")
+                                          estado="preparado",
+                                          pagador_email=corpo.payer.email,
+                                          pagador_documento_tipo=corpo.payer.identification.type,
+                                          pagador_documento=corpo.payer.identification.number)
             session.add(tentativa)
             session.commit()
         elif tentativa.estado in {"pago", "recusado", "pendente"}:

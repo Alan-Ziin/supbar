@@ -56,3 +56,12 @@ def inicializar_banco():
                 "ADD COLUMN IF NOT EXISTS imagem_public_id VARCHAR(255)"
             )
         )
+
+        conexao.execute(
+            text(
+                "ALTER TABLE tentativas_pagamento "
+                "ADD COLUMN IF NOT EXISTS pagador_email VARCHAR(254), "
+                "ADD COLUMN IF NOT EXISTS pagador_documento_tipo VARCHAR(4), "
+                "ADD COLUMN IF NOT EXISTS pagador_documento VARCHAR(14)"
+            )
+        )

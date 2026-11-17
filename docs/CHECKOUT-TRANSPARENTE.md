@@ -81,8 +81,10 @@ A disponibilidade presencial por aproximação não comprova suporte no checkout
 - Só uma tentativa não encerrada é permitida por pedido. Os endpoints legados
   também ficam bloqueados após iniciar o novo fluxo, evitando outra cobrança.
 - Após timeout, somente a mesma chave com os mesmos dados pode ser retomada.
-  Tokens de cartão, CPF e e-mail ficam em memória durante o envio; não são
-  persistidos pelo SUPBAR. O hash permite detectar alterações sem guardar o token.
+  Tokens de cartão ficam em memória durante o envio e não são persistidos pelo
+  SUPBAR. O hash permite detectar alterações sem guardar o token. CPF/CNPJ e
+  e-mail informados passam a ser persistidos na tentativa para o histórico
+  de retiradas, restrito ao dono. Veja [HISTORICO-RETIRADAS.md](HISTORICO-RETIRADAS.md).
 - Se a página for fechada com resultado incerto e sem ID externo, o webhook pode
   recuperar a tentativa pela referência `supbar-{pedido_id}-{tentativa_id}`.
   Se o webhook não chegar, é necessária conciliação pelo operador no Mercado Pago

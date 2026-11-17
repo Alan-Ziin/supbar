@@ -27,6 +27,8 @@ Os meios de pagamento apresentados no checkout dependem da conta vendedora e da 
 - Cadastro de bartenders com login e senha inicial gerados automaticamente.
 - Ativação e desativação de contas.
 - Redefinição de senhas.
+- Histórico de retiradas com bartender responsável, horário, itens, valor e dados
+  informados pelo pagador, restrito ao dono. [Detalhes e testes](docs/HISTORICO-RETIRADAS.md).
 
 ### Bartender
 

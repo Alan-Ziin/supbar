@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, ForeignKey, DateTime, Numeric, Boolean, text, Text
+from sqlalchemy import Column, Integer, String, ForeignKey, DateTime, Numeric, Boolean, text, Text, JSON
 from sqlalchemy.orm import declarative_base, relationship
 from pydantic import BaseModel, Field
 from decimal import Decimal
@@ -114,7 +114,30 @@ class TentativaPagamento(Base):
     estado = Column(String(24), nullable=False, default="enviando")
     order_id = Column(String(50), unique=True)
     qr_code = Column(Text)
+    # Dados informados no checkout; nunca número de cartão, CVV ou token.
+    pagador_email = Column(String(254), nullable=True)
+    pagador_documento_tipo = Column(String(4), nullable=True)
+    pagador_documento = Column(String(14), nullable=True)
     criado_em = Column(DateTime(timezone=True), nullable=False,
                        default=lambda: datetime.now(timezone.utc))
     atualizado_em = Column(DateTime(timezone=True), nullable=False,
                            default=lambda: datetime.now(timezone.utc))
+
+
+class RegistroRetirada(Base):
+    """Snapshot da entrega, gravado na mesma transação que encerra o pedido."""
+    __tablename__ = "registros_retirada"
+
+    id = Column(Integer, primary_key=True)
+    pedido_id = Column(Integer, ForeignKey("pedidos.id"), nullable=False, unique=True)
+    bartender_id = Column(Integer, ForeignKey("bartenders.id"), nullable=True, index=True)
+    bartender_nome = Column(String(181), nullable=True)
+    bartender_login = Column(String(120), nullable=True)
+    origem = Column(String(20), nullable=False)
+    retirado_em = Column(DateTime(timezone=True), nullable=False)
+    total = Column(Numeric(10, 2), nullable=False)
+    id_pagamento_externo = Column(String(50), nullable=True)
+    pagador_email = Column(String(254), nullable=True)
+    pagador_documento_tipo = Column(String(4), nullable=True)
+    pagador_documento = Column(String(14), nullable=True)
+    itens = Column(JSON, nullable=False)

@@ -5,6 +5,7 @@ import { createOwnerBartendersApi } from './staff/ownerApi'
 import OperationsLayout from './operations/OperationsLayout'
 import OperationNotice from './operations/OperationNotice'
 import OwnerProducts from './operations/OwnerProducts'
+import OwnerWithdrawals from './operations/OwnerWithdrawals'
 import KeyAccess from './operations/KeyAccess'
 import Icon from './Icon'
 import { fetchJson } from './http'
@@ -316,6 +317,14 @@ function Dono() {
         >
           <Icon name="user" size={18} /> Bartenders
         </button>
+        <button
+          type="button"
+          aria-pressed={area === 'retiradas'}
+          onClick={() => setArea('retiradas')}
+          disabled={ocupado}
+        >
+          <Icon name="check" size={18} /> Retiradas
+        </button>
       </nav>
       <div hidden={area !== 'cardapio'}>
         {erro && <OperationNotice variant="error" title={erro} />}
@@ -346,6 +355,7 @@ function Dono() {
       {area === 'bartenders' && (
         <BartendersPanel headingLevel={2} service={bartendersApi} />
       )}
+      {area === 'retiradas' && <OwnerWithdrawals ownerKey={chave} />}
       {produtoParaExcluir && (
         <DeleteProductDialog
           key={produtoParaExcluir.id}

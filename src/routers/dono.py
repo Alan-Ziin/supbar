@@ -1,9 +1,10 @@
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from models.models import Bartender, Cardapio, NovoItem, SessaoBartender
 from src.database import Session
 from src.seguranca import exigir_chave_dono
+from src.services.imagens import enfileirar_exclusao, processar_exclusoes
 import uuid
 
 from src.limites import limiter
@@ -279,7 +280,7 @@ def redefinir_senha_bartender(
         }
         
 @router.post("/cardapio/{item_id}/excluir")
-def excluir_item(item_id: int):
+def excluir_item(item_id: int, background_tasks: BackgroundTasks):
     with Session() as session:
         produto = (
             session.query(Cardapio)
@@ -296,7 +297,11 @@ def excluir_item(item_id: int):
 
         produto.excluido = True
         produto.disponivel = False
+        enfileirar_exclusao(session, produto.imagem_public_id, produto.imagem_url)
+        produto.imagem_url, produto.imagem_public_id = None, None
         session.commit()
+
+        background_tasks.add_task(processar_exclusoes)
 
         return {
             "id": produto.id,

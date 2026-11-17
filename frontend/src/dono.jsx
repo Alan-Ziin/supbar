@@ -6,6 +6,7 @@ import OperationsLayout from './operations/OperationsLayout'
 import OperationNotice from './operations/OperationNotice'
 import OwnerProducts from './operations/OwnerProducts'
 import OwnerWithdrawals from './operations/OwnerWithdrawals'
+import ProductImageDialog from './operations/ProductImageDialog'
 import KeyAccess from './operations/KeyAccess'
 import Icon from './Icon'
 import { fetchJson } from './http'
@@ -32,6 +33,7 @@ function Dono() {
   const [editandoId, setEditandoId] = useState(null)
   const editandoRef = useRef(null)
   const [produtoParaExcluir, setProdutoParaExcluir] = useState(null)
+  const [produtoFoto, setProdutoFoto] = useState(null)
   const [exclusoesAConferir, setExclusoesAConferir] = useState(new Set())
   const [ocupado, setOcupado] = useState(false)
   const [carregandoLista, setCarregandoLista] = useState(false)
@@ -51,6 +53,9 @@ function Dono() {
   const aplicarProdutos = useCallback(
     (dados) => {
       setProdutos(dados)
+      setProdutoFoto((atual) =>
+        atual ? dados.find((item) => item.id === atual.id) || null : null
+      )
       setExclusoesAConferir(new Set())
       setProdutoParaExcluir((atual) =>
         atual ? dados.find((item) => item.id === atual.id) || atual : null
@@ -239,6 +244,7 @@ function Dono() {
     setErroLista('')
     setMensagem('')
     setProdutoParaExcluir(null)
+    setProdutoFoto(null)
     setExclusoesAConferir(new Set())
   }
 
@@ -348,6 +354,7 @@ function Dono() {
           onEdit={editar}
           onAvailability={alterarDisponibilidade}
           onDelete={setProdutoParaExcluir}
+          onImage={setProdutoFoto}
           pendingDeletions={exclusoesAConferir}
           onRefresh={() => setVersaoLista((valor) => valor + 1)}
         />
@@ -356,6 +363,22 @@ function Dono() {
         <BartendersPanel headingLevel={2} service={bartendersApi} />
       )}
       {area === 'retiradas' && <OwnerWithdrawals ownerKey={chave} />}
+      {produtoFoto && (
+        <ProductImageDialog
+          key={produtoFoto.id}
+          product={produtoFoto}
+          service={productsApi}
+          onProduct={(produto) => {
+            setProdutos((atuais) =>
+              atuais.map((item) => (item.id === produto.id ? produto : item))
+            )
+            setProdutoFoto(produto)
+          }}
+          onList={aplicarProdutos}
+          onBusyChange={setOcupado}
+          onClose={() => setProdutoFoto(null)}
+        />
+      )}
       {produtoParaExcluir && (
         <DeleteProductDialog
           key={produtoParaExcluir.id}

@@ -1,0 +1,8 @@
+.product-photo {
+  object-fit: contain;
+}
+.ops-product-icon .product-art {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}

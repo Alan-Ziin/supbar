@@ -2,6 +2,29 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fetchJson } from '../src/http.js'
 
+test('multipart preserva FormData e deixa o navegador definir o boundary', async (t) => {
+  const body = new FormData()
+  body.append(
+    'arquivo',
+    new Blob(['file-unit'], { type: 'image/png' }),
+    'foto.png'
+  )
+  t.mock.method(globalThis, 'fetch', async (_, options) => {
+    assert.equal(options.body, body)
+    assert.equal(options.headers['X-API-Key'], 'unit-owner')
+    assert.equal('Content-Type' in options.headers, false)
+    return { ok: true, json: async () => ({ id: 1 }) }
+  })
+  assert.deepEqual(
+    await fetchJson('https://example.test/foto', {
+      method: 'POST',
+      headers: { 'X-API-Key': 'unit-owner' },
+      body,
+    }),
+    { id: 1 }
+  )
+})
+
 function disableAbortStatics(t, names = ['any', 'timeout']) {
   for (const name of names) {
     const original = Object.getOwnPropertyDescriptor(AbortSignal, name)

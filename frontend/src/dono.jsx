@@ -6,6 +6,7 @@ import OperationsLayout from './operations/OperationsLayout'
 import OperationNotice from './operations/OperationNotice'
 import OwnerProducts from './operations/OwnerProducts'
 import OwnerWithdrawals from './operations/OwnerWithdrawals'
+import OwnerStock from './operations/OwnerStock'
 import ProductImageDialog from './operations/ProductImageDialog'
 import KeyAccess from './operations/KeyAccess'
 import Icon from './Icon'
@@ -309,6 +310,14 @@ function Dono() {
       <nav className="ops-owner-tabs" aria-label="Seções da área do dono">
         <button
           type="button"
+          aria-pressed={area === 'estoque'}
+          onClick={() => setArea('estoque')}
+          disabled={ocupado}
+        >
+          <Icon name="glass" size={18} /> Estoque
+        </button>
+        <button
+          type="button"
           aria-pressed={area === 'cardapio'}
           onClick={() => setArea('cardapio')}
           disabled={ocupado}
@@ -363,6 +372,9 @@ function Dono() {
         <BartendersPanel headingLevel={2} service={bartendersApi} />
       )}
       {area === 'retiradas' && <OwnerWithdrawals ownerKey={chave} />}
+      {area === 'estoque' && (
+        <OwnerStock ownerKey={chave} onBusyChange={setOcupado} />
+      )}
       {produtoFoto && (
         <ProductImageDialog
           key={produtoFoto.id}

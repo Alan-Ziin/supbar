@@ -3,7 +3,7 @@ import hashlib
 import json
 import re
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 
 import requests
@@ -13,8 +13,13 @@ from models.models import Client, Pedido, TentativaPagamento
 from src import config
 from src.database import Session
 from src.pagamento_mp import consultar_order
+from src.services.estoque import reservar, encerrar_reserva
 
 TERMINAIS = {"failed", "canceled", "cancelled", "expired"}
+
+
+def em_utc(instante):
+    return instante.replace(tzinfo=timezone.utc) if instante.tzinfo is None else instante.astimezone(timezone.utc)
 
 
 def configuracao_publica():
@@ -46,6 +51,8 @@ def buscar_pedido(session, pedido_id, cliente_uuid):
 def impedir_fluxo_legado(session, pedido_id):
     if session.query(TentativaPagamento).filter_by(pedido_id=pedido_id).first():
         raise HTTPException(409, "Continue o pagamento na tela de checkout do SUPBAR.")
+    if not session.get(Pedido, pedido_id).id_pagamento_externo:
+        raise HTTPException(409, "Inicie o pagamento pelo checkout atual do SUPBAR.")
 
 
 def referencia(tentativa):
@@ -69,19 +76,34 @@ def aplicar_order(session, pedido, tentativa, dados):
     status = dados.get("status")
     # A confirmação nunca é baseada em parâmetros do navegador.
     if status == "processed" and dados.get("status_detail") == "accredited":
+        encerrar_reserva(session, tentativa, pago=True)
         tentativa.estado = "pago"
         if pedido.status_pagamento != "pago":
             pedido.status_pagamento = "pago"
             pedido.pago_em = datetime.now(timezone.utc)
             pedido.codigo_retirada = str(uuid.uuid4())
     elif tentativa.estado != "pago":
-        tentativa.estado = "recusado" if status in TERMINAIS else "pendente"
+        if status in TERMINAIS:
+            encerrar_reserva(session, tentativa, pago=False)
+            tentativa.estado = "recusado"
+        elif tentativa.estado != "recusado":
+            # Uma consulta antiga, recebida depois de um cancelamento,
+            # não pode reabrir a tentativa cuja reserva já foi liberada.
+            tentativa.estado = "pendente"
     pagamentos = dados.get("transactions", {}).get("payments", [])
     if tentativa.metodo == "pix":
         codigo = next((p.get("payment_method", {}).get("qr_code") for p in pagamentos
                        if p.get("payment_method", {}).get("id") == "pix"), None)
         if isinstance(codigo, str) and len(codigo) <= 10000:
             tentativa.qr_code = codigo
+            if tentativa.pix_limite_em is None and tentativa.estoque_estado is not None:
+                try:
+                    inicio = datetime.fromisoformat(str(dados.get("created_date")).replace("Z", "+00:00"))
+                    if inicio.tzinfo is None:
+                        raise ValueError
+                except ValueError:
+                    inicio = datetime.now(timezone.utc)
+                tentativa.pix_limite_em = inicio + timedelta(minutes=6)
     ultima = (session.query(TentativaPagamento).filter_by(pedido_id=pedido.id)
               .order_by(TentativaPagamento.criado_em.desc()).first())
     if not ultima or ultima.id == tentativa.id or tentativa.estado == "pago":
@@ -89,7 +111,7 @@ def aplicar_order(session, pedido, tentativa, dados):
     tentativa.atualizado_em = datetime.now(timezone.utc)
 
 
-def resposta_publica(pedido, tentativa=None, dados=None):
+def resposta_publica(pedido, tentativa=None):
     status = "pago" if pedido.status_pagamento == "pago" else (
         tentativa.estado if tentativa else "novo")
     resposta = {"pedido_id": pedido.id, "total": f"{pedido.total:.2f}",
@@ -99,14 +121,11 @@ def resposta_publica(pedido, tentativa=None, dados=None):
                           "preco_unitario": str(linha.preco_unitario)} for linha in pedido.itens]
     if tentativa and tentativa.metodo == "pix":
         resposta["qr_code"] = tentativa.qr_code
-    if status == "pago":
-        return resposta
-    if dados and tentativa and tentativa.metodo == "pix":
-        pagamentos = dados.get("transactions", {}).get("payments", [])
-        metodo = next((p.get("payment_method", {}) for p in pagamentos
-                       if p.get("payment_method", {}).get("id") == "pix"), {})
-        # Nunca retornar payer, card token ou a resposta bruta do provedor.
-        resposta["qr_code"] = metodo.get("qr_code")
+        resposta["pix_limite_em"] = em_utc(tentativa.pix_limite_em) if tentativa.pix_limite_em else None
+        resposta["servidor_agora"] = datetime.now(timezone.utc)
+        if tentativa.pix_limite_em and em_utc(tentativa.pix_limite_em) <= datetime.now(timezone.utc):
+            resposta["qr_code"] = None
+    # Nunca retornar payer, card token ou a resposta bruta do provedor.
     return resposta
 
 
@@ -174,6 +193,7 @@ def criar_pagamento(pedido_id, corpo):
                                           pagador_documento_tipo=corpo.payer.identification.type,
                                           pagador_documento=corpo.payer.identification.number)
             session.add(tentativa)
+            reservar(session, pedido, tentativa)
             session.commit()
         elif tentativa.estado in {"pago", "recusado", "pendente"}:
             return resposta_publica(pedido, tentativa)
@@ -197,6 +217,7 @@ def criar_pagamento(pedido_id, corpo):
             # continuam incertos.
             if resposta.status_code in (400, 422) and not era_incerto:
                 tentativa.estado = "recusado"
+                encerrar_reserva(session, tentativa, pago=False)
                 session.commit()
                 raise HTTPException(422, "O pagamento não foi aceito. Confira os dados e tente novamente.")
             # Um conflito pode esconder uma order de uma requisição anterior. Nunca liberar nova
@@ -209,16 +230,33 @@ def criar_pagamento(pedido_id, corpo):
             dados = resposta.json()
             if not isinstance(dados, dict):
                 raise ValueError
-            aplicar_order(session, pedido, tentativa, dados)
+            with session.begin_nested():
+                aplicar_order(session, pedido, tentativa, dados)
         except (ValueError, HTTPException):
             tentativa.estado = "incerto"
             session.commit()
             raise HTTPException(502, "Não foi possível conferir a cobrança. Aguarde a confirmação.")
         session.commit()
-        return resposta_publica(pedido, tentativa, dados)
+        return resposta_publica(pedido, tentativa)
 
 
 def consultar_pagamento(pedido_id, cliente_uuid, atualizar=False):
+    # Uma consulta manual após o prazo também acorda a conciliação. A chamada
+    # externa acontece fora da transação que trava o pedido.
+    expirada = None
+    if atualizar:
+        with Session() as session:
+            pedido = buscar_pedido(session, pedido_id, cliente_uuid)
+            tentativa = (session.query(TentativaPagamento).filter_by(pedido_id=pedido.id)
+                         .order_by(TentativaPagamento.criado_em.desc()).first())
+            if (pedido.status_pagamento != "pago" and tentativa and tentativa.order_id
+                    and tentativa.estado in {"pendente", "incerto", "preparado"}
+                    and tentativa.pix_limite_em and em_utc(tentativa.pix_limite_em) <= datetime.now(timezone.utc)):
+                expirada = (tentativa.id, tentativa.order_id)
+        if expirada:
+            from src.services.conciliacao_estoque import conciliar_tentativa
+            conciliar_tentativa(*expirada)
+            atualizar = False
     with Session() as session:
         pedido = buscar_pedido(session, pedido_id, cliente_uuid)
         tentativa = (session.query(TentativaPagamento).filter_by(pedido_id=pedido.id)
@@ -233,7 +271,7 @@ def consultar_pagamento(pedido_id, cliente_uuid, atualizar=False):
         if tentativa:
             aplicar_order(session, pedido, tentativa, dados)
             session.commit()
-            return resposta_publica(pedido, tentativa, dados)
+            return resposta_publica(pedido, tentativa)
         # Pedidos criados antes da migração continuam associados à mesma cobrança.
         try:
             valor = Decimal(str(dados.get("total_amount")))

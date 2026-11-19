@@ -30,9 +30,25 @@ Session = sessionmaker(engine)
 
 
 def inicializar_banco():
-    Base.metadata.create_all(engine)
-
     with engine.begin() as conexao:
+        # Serializa a atualização quando vários processos iniciam juntos.
+        conexao.execute(text("SELECT pg_advisory_xact_lock(1937072723)"))
+        Base.metadata.create_all(conexao)
+        conexao.execute(text("ALTER TABLE cardapio ADD COLUMN IF NOT EXISTS estoque_quantidade INTEGER, "
+                            "ADD COLUMN IF NOT EXISTS estoque_reservado INTEGER NOT NULL DEFAULT 0, "
+                            "ADD COLUMN IF NOT EXISTS estoque_versao INTEGER NOT NULL DEFAULT 0"))
+        conexao.execute(text("ALTER TABLE tentativas_pagamento ADD COLUMN IF NOT EXISTS estoque_reserva JSON, "
+                            "ADD COLUMN IF NOT EXISTS estoque_estado VARCHAR(20), "
+                            "ADD COLUMN IF NOT EXISTS estoque_revisado_em TIMESTAMPTZ, "
+                            "ADD COLUMN IF NOT EXISTS pix_limite_em TIMESTAMPTZ"))
+        conexao.execute(text("""DO $$ BEGIN
+            IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='ck_estoque_reservado' AND conrelid='cardapio'::regclass) THEN
+                ALTER TABLE cardapio ADD CONSTRAINT ck_estoque_reservado CHECK (estoque_reservado >= 0);
+            END IF;
+            IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='ck_estoque_saldo' AND conrelid='cardapio'::regclass) THEN
+                ALTER TABLE cardapio ADD CONSTRAINT ck_estoque_saldo CHECK (estoque_quantidade IS NULL OR estoque_quantidade >= estoque_reservado);
+            END IF;
+        END $$"""))
         conexao.execute(
             text(
                 "ALTER TABLE pedidos "

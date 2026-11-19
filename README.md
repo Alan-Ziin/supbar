@@ -12,7 +12,9 @@ O SUPBAR conecta o cliente, o estabelecimento e a equipe do balcão em um único
 - Carrinho com seleção de quantidades e cálculo do total.
 - Até 10 unidades no total por pedido, somando bebidas e combos, com validação no servidor.
 - Identificação automática no navegador, sem formulário de cadastro.
-- Pagamento em checkout hospedado pelo Mercado Pago.
+- Pix e cartão de crédito à vista no checkout do próprio SUPBAR, via Mercado Pago.
+- Prazo de 6 minutos após gerar um Pix novo, com solicitação de cancelamento ao vencer.
+- Aviso “Últimas unidades!” de 1 a 20 unidades livres; itens esgotados bloqueiam novas compras.
 - Acompanhamento dos pedidos e da confirmação do pagamento.
 - QR Code de retirada com opção de ampliação.
 - Instruções de uso acessíveis pelo próprio cardápio.
@@ -24,6 +26,7 @@ Os meios de pagamento apresentados no checkout dependem da conta vendedora e da 
 - Área protegida por chave de acesso.
 - Cadastro e edição de produtos.
 - Controle de disponibilidade no cardápio.
+- Contagem de estoque, composição dos combos e histórico de reservas, vendas e liberações na aba **Estoque**. [Configuração e testes](docs/ESTOQUE.md).
 - Exclusão lógica de produtos, preservando os vínculos com pedidos anteriores.
 - Cadastro de bartenders com login e senha inicial gerados automaticamente.
 - Ativação e desativação de contas.
@@ -47,9 +50,9 @@ Desativar uma conta ou redefinir sua senha encerra as sessões existentes.
 
 1. O cliente acessa o cardápio e escolhe os produtos.
 2. O backend cria o pedido e calcula seu valor usando os preços do banco.
-3. O cliente abre o checkout do Mercado Pago.
+3. Ao iniciar o pagamento no checkout do SUPBAR, o backend reserva as unidades; combos reservam seus componentes.
 4. O Mercado Pago envia uma notificação ao webhook do SUPBAR.
-5. O backend valida a assinatura e consulta o pagamento antes de atualizar o pedido.
+5. O backend valida a assinatura e consulta o pagamento antes de converter a reserva em venda. Recusa, cancelamento ou expiração confirmados liberam a reserva.
 6. Após a confirmação, o cliente recebe o QR Code de retirada.
 7. O bartender confere o pedido e registra a entrega.
 
@@ -62,11 +65,11 @@ Os parâmetros da URL de retorno do checkout não são usados como comprovação
 | Frontend | React, Vite e CSS |
 | Backend | Python e FastAPI |
 | Banco de dados | PostgreSQL e SQLAlchemy |
-| Pagamentos | Mercado Pago — Orders API e checkout hospedado |
+| Pagamentos | Mercado Pago — Checkout Transparente com Orders API; cobranças antigas preservadas |
 | Autenticação da equipe | Sessões com token e senhas protegidas com Argon2 |
 | QR Code | qrcode.react e React QR Scanner |
 | Testes do frontend | Node.js e Playwright |
-| Hospedagem | Render |
+| Hospedagem | Render (API/PostgreSQL) e Vercel (frontend) |
 
 ## Estrutura do projeto
 
@@ -174,9 +177,11 @@ MP_EMAIL_PAGADOR=test@testuser.com
 | `BAR_API_KEY` | Chave do acesso legado ao bar. |
 | `DONO_API_KEY` | Chave de acesso às operações do dono. |
 | `MP_ACCESS_TOKEN` | Credencial usada nas chamadas ao Mercado Pago. |
+| `MP_PUBLIC_KEY` | Public Key correspondente ao Access Token, usada pelo SDK de cartão. |
 | `MP_WEBHOOK_SECRET` | Segredo usado para validar as notificações recebidas. |
 | `MP_MODO_TESTE` | Ativa o comportamento de teste do Pix direto quando vale `1`. |
 | `MP_EMAIL_PAGADOR` | E-mail usado na criação do Pix direto. |
+| `ESTOQUE_RECONCILIACAO_ATIVA` | Padrão `1`: verifica pagamentos e solicita cancelamento de Pix vencido enquanto a API está ativa. `0` desliga o processo, para testes locais. |
 
 **`MP_MODO_TESTE=1` não transforma credenciais de produção em credenciais de teste.** O ambiente de pagamento também depende das credenciais e das contas utilizadas.
 

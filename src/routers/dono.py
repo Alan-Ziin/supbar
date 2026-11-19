@@ -5,6 +5,7 @@ from models.models import Bartender, Cardapio, NovoItem, SessaoBartender
 from src.database import Session
 from src.seguranca import exigir_chave_dono
 from src.services.imagens import enfileirar_exclusao, processar_exclusoes
+from src.services.estoque import travar, conferir_tipo
 import uuid
 
 from src.limites import limiter
@@ -67,6 +68,7 @@ def listar_itens():
 @router.post("/cardapio")
 def criar_item(item: NovoItem):
     with Session() as session:
+        travar(session)
         produto = Cardapio()
         preencher_produto(produto, item)
         session.add(produto)
@@ -77,6 +79,7 @@ def criar_item(item: NovoItem):
 @router.post("/cardapio/{item_id}/editar")
 def editar_item(item_id: int, corpo: NovoItem):
     with Session() as session:
+        travar(session)
         produto = (
             session.query(Cardapio)
             .filter_by(id=item_id, excluido=False)
@@ -90,6 +93,7 @@ def editar_item(item_id: int, corpo: NovoItem):
                 detail="Produto não encontrado",
             )
 
+        conferir_tipo(session, produto, corpo.tipo)
         preencher_produto(produto, corpo)
         session.commit()
         return dados_produto(produto)
@@ -105,6 +109,7 @@ def alterar_disponibilidade(
     corpo: AlterarDisponibilidade,
 ):
     with Session() as session:
+        travar(session)
         produto = (
             session.query(Cardapio)
             .filter_by(id=item_id, excluido=False)
@@ -282,6 +287,7 @@ def redefinir_senha_bartender(
 @router.post("/cardapio/{item_id}/excluir")
 def excluir_item(item_id: int, background_tasks: BackgroundTasks):
     with Session() as session:
+        travar(session)
         produto = (
             session.query(Cardapio)
             .filter_by(id=item_id)

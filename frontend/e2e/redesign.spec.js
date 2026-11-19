@@ -73,7 +73,7 @@ test('novo hero, produtos e carrinho seguem o patch em desktop e celular', async
   await expect(dialog).toBeVisible()
   await expect(
     dialog.getByRole('button', { name: 'Criar pedido', exact: true })
-  ).toHaveCSS('background-color', 'rgb(249, 73, 156)')
+  ).toHaveCSS('background-color', 'rgb(31, 30, 254)')
   await capture(page, 'carrinho', testInfo)
   for (const control of await dialog
     .locator('.quantity-control button')
@@ -84,10 +84,10 @@ test('novo hero, produtos e carrinho seguem o patch em desktop e celular', async
   }
   await expect(
     dialog.getByRole('button', { name: 'Criar pedido', exact: true })
-  ).toHaveCSS('background-color', 'rgb(249, 73, 156)')
+  ).toHaveCSS('background-color', 'rgb(31, 30, 254)')
   await expect(
     dialog.getByRole('button', { name: 'Criar pedido', exact: true })
-  ).toHaveCSS('color', 'rgb(14, 14, 14)')
+  ).toHaveCSS('color', 'rgb(255, 255, 255)')
   await dialog.getByRole('button', { name: 'Fechar', exact: true }).click()
   await page.locator('.site-footer').scrollIntoViewIfNeeded()
   await capture(page, 'rodape', testInfo)
@@ -168,10 +168,9 @@ test('pausa o movimento contínuo sem esconder o cardápio e retoma por ação e
     'animation-play-state',
     'paused'
   )
-  await expect(page.locator('.hero-stamp')).toHaveCSS(
-    'animation-play-state',
-    'paused'
-  )
+  for (const decoration of await page.locator('.mira-star, .mira-eye').all()) {
+    await expect(decoration).toHaveCSS('animation-play-state', 'paused')
+  }
   await expect(page.locator('.product-card').first()).toHaveCSS('opacity', '1')
   await page
     .getByRole('button', { name: 'Retomar animações', exact: true })

@@ -11,12 +11,14 @@ import {
   sanitizarCarrinho,
 } from './cart'
 import Icon from './Icon'
+import MiraStars from './MiraStars'
 import BrandLogo from './BrandLogo'
 import ProductArt from './ProductArt'
 import Dialog from './Dialog'
 import MeusPedidos from './MeusPedidos'
 import './App.css'
 import './redesign.css'
+import './mira.css'
 
 function readCart() {
   try {
@@ -268,6 +270,32 @@ export default function App() {
   const [cartOpen, setCartOpen] = useState(false)
   const [helpOpen, setHelpOpen] = useState(false)
   const [motionPaused, setMotionPaused] = useState(false)
+  const olharFrame = useRef(0)
+  useEffect(() => () => cancelAnimationFrame(olharFrame.current), [])
+  function olharParaPonteiro(event) {
+    if (
+      motionPaused ||
+      event.pointerType !== 'mouse' ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    )
+      return
+    const alvo = event.currentTarget
+    const { clientX, clientY } = event
+    cancelAnimationFrame(olharFrame.current)
+    olharFrame.current = requestAnimationFrame(() => {
+      const caixa = alvo.getBoundingClientRect()
+      const x = ((clientX - caixa.left) / caixa.width) * 2 - 1
+      const y = ((clientY - caixa.top) / caixa.height) * 2 - 1
+      alvo.style.setProperty('--ex', x.toFixed(3))
+      alvo.style.setProperty('--ey', y.toFixed(3))
+    })
+  }
+  function desviarOlhar(event) {
+    const alvo = event.currentTarget
+    cancelAnimationFrame(olharFrame.current)
+    alvo.style.setProperty('--ex', '0')
+    alvo.style.setProperty('--ey', '0')
+  }
   const [detalhe, setDetalhe] = useState(null)
   const searchRef = useRef(null)
   const menuTitleRef = useRef(null)
@@ -502,17 +530,21 @@ export default function App() {
             className="hero-section"
             aria-label="SupBar, cardápio digital"
           >
-            <div className="hero-image-wrap">
+            <div
+              className="hero-image-wrap"
+              onPointerMove={olharParaPonteiro}
+              onPointerLeave={desviarOlhar}
+            >
               <picture className="hero-picture">
                 <source
                   type="image/webp"
-                  srcSet="/assets/supbarHero-640.webp 640w, /assets/supbarHero-960.webp 960w, /assets/supbarHero-1672.webp 1672w"
+                  srcSet="/assets/supbarHero-mira-640.webp 640w, /assets/supbarHero-mira-960.webp 960w, /assets/supbarHero-mira-1672.webp 1672w"
                   sizes="(max-width: 650px) 100vw, (max-width: 1280px) calc(100vw - 64px), 1216px"
                 />
                 <img
                   className="hero-image"
-                  src="/assets/supbarHero-1672.jpg"
-                  srcSet="/assets/supbarHero-640.jpg 640w, /assets/supbarHero-960.jpg 960w, /assets/supbarHero-1672.jpg 1672w"
+                  src="/assets/supbarHero-mira-1672.jpg"
+                  srcSet="/assets/supbarHero-mira-640.jpg 640w, /assets/supbarHero-mira-960.jpg 960w, /assets/supbarHero-mira-1672.jpg 1672w"
                   sizes="(max-width: 650px) 100vw, (max-width: 1280px) calc(100vw - 64px), 1216px"
                   width="1672"
                   height="941"
@@ -522,28 +554,7 @@ export default function App() {
                   fetchPriority="high"
                 />
               </picture>
-              <svg
-                className="hero-stamp"
-                viewBox="0 0 120 120"
-                aria-hidden="true"
-              >
-                <defs>
-                  <path
-                    id="hero-stamp-circle"
-                    d="M60 60m-44 0a44 44 0 1 1 88 0a44 44 0 1 1-88 0"
-                  />
-                </defs>
-                <text>
-                  <textPath
-                    href="#hero-stamp-circle"
-                    textLength="272"
-                    lengthAdjust="spacing"
-                  >
-                    PEÇA NO CELULAR • RETIRE NO BALCÃO •
-                  </textPath>
-                </text>
-                <circle cx="60" cy="60" r="5" />
-              </svg>
+              <MiraStars />
               <div className="hero-content">
                 <span className="hero-chip">
                   <span className="subtle-dot" />

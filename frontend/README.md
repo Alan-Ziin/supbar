@@ -121,3 +121,8 @@ O acabamento de pedidos, QR ampliado, dono, bar, login individual e checkout seg
 os patches aprovados, com preto, off-white, rosa e tipografia compartilhada. Veja
 as adaptações, validação e capturas de desktop/celular em
 [Redesign das telas e do checkout](docs/REDESIGN-TELAS.md).
+
+A atualização Mira do cliente usa azul e papel, novo hero e estrelas com olhos,
+preservando a identidade da operação e do checkout. Capturas, adaptações, testes
+e medições com CPU/rede limitadas estão em [SupBar × Mira](docs/REDESIGN-MIRA.md).
+A conferência em celular físico permanece pendente.

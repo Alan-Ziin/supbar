@@ -78,11 +78,11 @@ test('pedidos preservam os três estados e só o pago disponível exibe QR', asy
   await expect(page.locator('.pickup-code svg')).toHaveCount(1)
   await expect(page.locator('.order-paid .status-label')).toHaveCSS(
     'background-color',
-    'rgb(249, 73, 156)'
+    'rgb(31, 30, 254)'
   )
   await expect(
     page.getByRole('button', { name: 'Pagar pedido', exact: true })
-  ).toHaveCSS('background-color', 'rgb(249, 73, 156)')
+  ).toHaveCSS('background-color', 'rgb(31, 30, 254)')
   await expect(page.locator('.collected-note')).toContainText('Pedido retirado')
   await noOverflow(page)
   await capture(page, 'pedidos-estados', testInfo)
@@ -104,7 +104,7 @@ test('pedidos preservam os três estados e só o pago disponível exibe QR', asy
   })
   await expect(dialog.locator('.qr-paid-label')).toHaveCSS(
     'background-color',
-    'rgb(249, 73, 156)'
+    'rgb(31, 30, 254)'
   )
   await expect(dialog.locator('.qr-expanded-code')).toHaveCSS(
     'border-top-width',
@@ -141,8 +141,8 @@ test('estado vazio mantém convite e botão legíveis sem animações', async ({
     exact: true,
   })
   await expect(explore).toBeVisible()
-  await expect(explore).toHaveCSS('color', 'rgb(14, 14, 14)')
-  await expect(explore).toHaveCSS('background-color', 'rgb(249, 73, 156)')
+  await expect(explore).toHaveCSS('color', 'rgb(255, 255, 255)')
+  await expect(explore).toHaveCSS('background-color', 'rgb(31, 30, 254)')
   await capture(page, 'pedidos-vazio', testInfo)
   await explore.click()
   await expect(

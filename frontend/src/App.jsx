@@ -20,6 +20,7 @@ import MeusPedidos from './MeusPedidos'
 import './App.css'
 import './redesign.css'
 import './mira.css'
+import './sold-out.css'
 
 function readCart() {
   try {
@@ -91,7 +92,7 @@ function ProductDetails({
     <Dialog
       title="Detalhes do item"
       onClose={onClose}
-      className="product-dialog customer-dialog"
+      className={`product-dialog customer-dialog${item.esgotado ? ' is-sold-out' : ''}`}
     >
       <div className="product-detail-picture">
         <ProductArt item={item} large />
@@ -102,7 +103,7 @@ function ProductDetails({
         <h2>{item.nome}</h2>
         <strong className="detail-price">{moeda(item.preco)}</strong>
         {(item.esgotado || item.estoque_baixo) && (
-          <span className="stock-badge">
+          <span className={`stock-badge${item.esgotado ? ' is-sold-out' : ''}`}>
             {item.esgotado ? 'Esgotado' : 'Últimas unidades!'}
           </span>
         )}
@@ -743,7 +744,7 @@ export default function App() {
                 <div className="product-grid">
                   {visiveis.map((item, index) => (
                     <article
-                      className={`product-card${carrinho[item.id] ? ' is-selected' : ''}`}
+                      className={`product-card${carrinho[item.id] ? ' is-selected' : ''}${item.esgotado ? ' is-sold-out' : ''}`}
                       key={item.id}
                       style={{ '--i': Math.min(index, 8) }}
                     >
@@ -751,6 +752,11 @@ export default function App() {
                         className="product-summary"
                         onClick={() => setDetalhe(item)}
                         aria-label={`Ver detalhes de ${item.nome}`}
+                        aria-describedby={
+                          item.esgotado || item.estoque_baixo
+                            ? `stock-status-${item.id}`
+                            : undefined
+                        }
                       >
                         <div className="product-copy">
                           <span className="product-category">
@@ -762,7 +768,10 @@ export default function App() {
                             Retirada no balcão
                           </span>
                           {(item.esgotado || item.estoque_baixo) && (
-                            <span className="stock-badge">
+                            <span
+                              id={`stock-status-${item.id}`}
+                              className={`stock-badge${item.esgotado ? ' is-sold-out' : ''}`}
+                            >
                               {item.esgotado ? 'Esgotado' : 'Últimas unidades!'}
                             </span>
                           )}

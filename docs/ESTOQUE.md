@@ -65,6 +65,11 @@ saldos, reservas ou composição. O aviso **Últimas unidades!** aparece de 1 a
 bloqueia adicionar e permite remover do carrinho. Para combos vale o menor
 número de combos completos permitido pelos componentes.
 
+O item esgotado permanece visível, com cartão e foto acinzentados e indicação
+“Esgotado”. Zerar o saldo não altera a disponibilidade manual do dono. Uma
+reposição ou liberação de reserva restaura o visual na próxima atualização do
+cardápio. A pausa manual continua ocultando o produto.
+
 A disponibilidade atualiza a cada 30 segundos com a página visível. A API
 sempre verifica novamente. O limite continua em **10 unidades totais por
 pedido**; um combo conta como uma unidade nesse limite.

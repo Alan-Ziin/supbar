@@ -1,0 +1,63 @@
+/* Esgotamento muda a apresentação; a disponibilidade manual continua no dono. */
+.supbar-app .product-card.is-sold-out,
+.supbar-app .product-card.is-sold-out:hover {
+  background: #f2f2f2;
+  border-color: #b8b8b8;
+  box-shadow: none;
+}
+
+.supbar-app
+  .product-card.is-sold-out
+  :is(h3, .product-price, .product-category, .product-unit),
+.customer-dialog.is-sold-out .detail-price {
+  color: #595959;
+}
+
+.supbar-app .product-card.is-sold-out .product-picture,
+.customer-dialog.is-sold-out .product-detail-picture {
+  background: #e5e5e5;
+  filter: grayscale(1);
+}
+
+.supbar-app .product-card.is-sold-out :is(.product-art, .product-photo),
+.customer-dialog.is-sold-out :is(.product-art, .product-photo) {
+  opacity: 0.65;
+}
+
+.stock-badge.is-sold-out {
+  color: #444;
+  background: #e3e3e3;
+  border-color: #a3a3a3;
+}
+
+.customer-dialog.is-sold-out .button-primary:disabled {
+  color: #595959;
+  background: #e3e3e3;
+  border-color: #8b8b8b;
+  box-shadow: none;
+  opacity: 1;
+}
+
+.supbar-app .product-card.is-sold-out .quantity-control {
+  border-color: #8b8b8b;
+}
+
+.supbar-app .product-card.is-sold-out .quantity-control.is-empty {
+  background: #e3e3e3;
+  box-shadow: none;
+}
+
+.supbar-app .product-card.is-sold-out .quantity-control button {
+  color: #595959;
+}
+
+.supbar-app .product-card.is-sold-out .quantity-control button:disabled {
+  opacity: 1;
+}
+
+.supbar-app
+  .product-card.is-sold-out
+  .quantity-control.is-empty
+  > button:last-child::after {
+  content: 'ESGOTADO';
+}

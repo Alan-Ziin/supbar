@@ -535,25 +535,6 @@ export default function App() {
               onPointerMove={olharParaPonteiro}
               onPointerLeave={desviarOlhar}
             >
-              <picture className="hero-picture">
-                <source
-                  type="image/webp"
-                  srcSet="/assets/supbarHero-mira-640.webp 640w, /assets/supbarHero-mira-960.webp 960w, /assets/supbarHero-mira-1672.webp 1672w"
-                  sizes="(max-width: 650px) 100vw, (max-width: 1280px) calc(100vw - 64px), 1216px"
-                />
-                <img
-                  className="hero-image"
-                  src="/assets/supbarHero-mira-1672.jpg"
-                  srcSet="/assets/supbarHero-mira-640.jpg 640w, /assets/supbarHero-mira-960.jpg 960w, /assets/supbarHero-mira-1672.jpg 1672w"
-                  sizes="(max-width: 650px) 100vw, (max-width: 1280px) calc(100vw - 64px), 1216px"
-                  width="1672"
-                  height="941"
-                  alt=""
-                  loading="eager"
-                  decoding="async"
-                  fetchPriority="high"
-                />
-              </picture>
               <MiraStars />
               <div className="hero-content">
                 <span className="hero-chip">

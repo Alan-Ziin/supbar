@@ -24,9 +24,9 @@
   width: min(100%, 300px);
   min-height: 44px;
   padding: 10px;
-  border: 1px solid #aaa;
+  border: 1px solid #d6d6fb;
   background: white;
-  color: #171717;
+  color: var(--night);
   font: inherit;
 }
 .withdrawal-record {
@@ -58,7 +58,7 @@
 }
 .withdrawal-record dt {
   font-size: 12px;
-  color: #666;
+  color: var(--muted);
   margin-bottom: 6px;
 }
 .withdrawal-record dd {
@@ -69,7 +69,7 @@
 .withdrawal-record dd small {
   display: block;
   margin-top: 4px;
-  color: #666;
+  color: var(--muted);
 }
 .withdrawal-record dd button {
   display: flex;
@@ -79,7 +79,7 @@
   margin: 0;
   padding: 16px 0 0;
   list-style: none;
-  border-top: 1px solid #ddd;
+  border-top: 1px solid #d6d6fb;
 }
 .withdrawal-record li {
   padding: 5px 0;
@@ -87,7 +87,7 @@
   font-size: 14px;
 }
 .withdrawal-record li span {
-  color: #666;
+  color: var(--muted);
 }
 .ops-owner-tabs {
   flex-wrap: wrap;

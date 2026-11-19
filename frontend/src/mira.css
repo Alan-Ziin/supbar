@@ -3,27 +3,8 @@
    Importado depois de redesign.css. A paleta vem de três coisas que a
    identidade da Mira repete em tudo: azul #1f1efe, papel off-white e
    inversão (azul sobre papel ↔ papel sobre azul). Não há preto nem sombras.
-   Para voltar ao visual anterior, remova o import './mira.css' do App.jsx
-   (e reverta as cores do App.css).
+   Os tokens ficam em mira-tokens.css, compartilhados com checkout e equipe.
    ========================================================================== */
-
-/* ---------- Tokens Mira (só o app do cliente; equipe e checkout seguem como antes) ---------- */
-.supbar-app:not(.ops-app),
-.customer-dialog,
-.qr-dialog {
-  --night: #1f1efe; /* tinta = azul */
-  --muted: #5555cf;
-  --pink: #1f1efe; /* acento = azul (vira papel sobre superfícies azuis) */
-  --pink-deep: #1413d0;
-  --pink-soft: #e8e8ff;
-  --blue: #1f1efe;
-  --paper: #f7f7f5;
-  --font-display: 'Archivo', 'Helvetica Neue', Arial, sans-serif;
-  --font-serif: 'Instrument Serif', Georgia, 'Times New Roman', serif;
-  --font-mono: 'Inter', 'Helvetica Neue', Arial, sans-serif;
-  --hard: 0 0 0 0 transparent;
-  font-family: 'Inter', 'Helvetica Neue', Arial, sans-serif;
-}
 
 .dialog-backdrop:has(> .customer-dialog) {
   background: #1f1efe66;

@@ -1,24 +1,14 @@
 /* ==========================================================================
-   Checkout transparente — mesmo visual streetwear do cardápio.
-   Importado depois de checkout.css, então só sobrepõe.
-   Para voltar ao visual antigo, remova o import './checkout-redesign.css'
-   do Checkout.jsx (as etapas e o carimbo ficam sem estilo, mas funcionam).
+   Checkout transparente — azul e papel, Archivo e Instrument Serif.
+   Importado depois de checkout.css. Layout na base; identidade, etapas e
+   estados usam os tokens compartilhados de mira-tokens.css.
 
    Animações: todas com fill-mode "backwards"/"both" e base visível. Com
    movimento reduzido (regra global do index.css) tudo aparece parado.
    ========================================================================== */
 
 .checkout-page {
-  --night: #0e0e0e;
-  --pink: #f9499c;
-  --pink-deep: #d92f80;
-  --pink-soft: #ffe6f1;
-  --paper: #fafaf8;
-  --muted: #5f5f59;
-  --danger: #c4161f;
-  --font-display: 'Anton', 'Arial Narrow', Impact, sans-serif;
-  --font-mono: 'Space Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
-  --hard: 4px 4px 0 var(--night);
+  --danger: #1f1efe;
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   font-family: 'Inter', 'Avenir Next', 'Segoe UI', sans-serif;
   background: var(--paper);
@@ -65,19 +55,6 @@
     transform: scale(1.06);
   }
 }
-@keyframes ck-pulse-dot {
-  0% {
-    box-shadow: 0 0 0 0 #f9499cb3;
-  }
-  100% {
-    box-shadow: 0 0 0 10px #f9499c00;
-  }
-}
-@keyframes ck-ticket {
-  to {
-    box-shadow: 10px 10px 0 var(--pink);
-  }
-}
 @keyframes ck-sweep {
   from {
     transform: translateX(-100%);
@@ -121,13 +98,13 @@
   }
 }
 
-/* ---------- Cabeçalho e rodapé pretos ---------- */
+/* ---------- Cabeçalho e rodapé azuis ---------- */
 .checkout-header {
   max-width: none;
   margin: 0;
   padding: 20px max(24px, calc((100vw - 1160px) / 2 + 36px));
   background: var(--night);
-  border-bottom: 3px solid var(--pink);
+  border-bottom: 1px solid #ffffff59;
   animation: ck-drop 0.5s var(--ease-out) backwards;
 }
 .checkout-header > span {
@@ -136,15 +113,15 @@
   border-radius: 2px;
   color: #fff;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
 .checkout-header > span svg {
-  color: var(--pink);
+  color: #fff;
 }
 .checkout-header a:focus-visible {
-  outline-color: var(--pink);
+  outline-color: #fff;
 }
 .checkout-footer {
   background: var(--night);
@@ -154,6 +131,8 @@
   font-size: 20px;
   letter-spacing: 0.06em;
   padding: 28px 24px;
+  font-weight: 850;
+  letter-spacing: -0.02em;
 }
 
 /* ---------- Título, texto de apoio e etapas ---------- */
@@ -161,7 +140,7 @@
   color: var(--night);
   font-family: var(--font-mono);
   font-size: 12px;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   text-decoration-color: var(--pink);
   text-decoration-thickness: 2px;
@@ -170,24 +149,24 @@
 .checkout-eyebrow {
   color: var(--muted);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.14em;
 }
 .checkout-page h1 {
   margin: 14px 0 12px;
   font-family: var(--font-display);
-  font-weight: 400;
-  font-size: clamp(46px, 7.4vw, 88px);
+  font-weight: 850;
+  font-size: clamp(44px, 6vw, 72px);
   line-height: 0.95;
-  letter-spacing: 0.005em;
+  letter-spacing: -0.045em;
   text-transform: uppercase;
 }
 .checkout-line-mask {
   display: block;
   overflow: hidden;
-  padding-top: 0.14em;
-  margin-top: -0.14em;
+  padding-block: 0.14em;
+  margin-block: -0.14em;
 }
 .checkout-line-mask > span {
   display: block;
@@ -197,29 +176,35 @@
   animation-delay: 0.1s;
 }
 .checkout-page h1 em {
-  font-style: normal;
-  color: var(--pink);
+  font-style: italic;
+  color: var(--blue);
+  font-family: var(--font-serif);
+  font-weight: 400;
+  text-transform: none;
 }
 .checkout-lead {
   color: var(--muted);
-  font-size: 15px;
+  font-size: 24px;
   animation: ck-fade-up 0.5s var(--ease-out) 0.25s backwards;
+  font-family: var(--font-serif);
+  font-style: italic;
+  line-height: 1.3;
 }
 .checkout-page h2 {
   margin: 0 0 14px;
   font-family: var(--font-display);
-  font-weight: 400;
+  font-weight: 850;
   font-size: 30px;
   line-height: 1.05;
-  letter-spacing: 0.01em;
+  letter-spacing: -0.04em;
   text-transform: uppercase;
 }
 .checkout-page h3 {
   margin: 0 0 6px;
   font-family: var(--font-display);
-  font-weight: 400;
+  font-weight: 850;
   font-size: 22px;
-  letter-spacing: 0.01em;
+  letter-spacing: -0.04em;
   text-transform: uppercase;
 }
 .checkout-note {
@@ -230,8 +215,9 @@
 /* etapas: o preenchimento anima ao avançar */
 .checkout-steps {
   list-style: none;
-  display: flex;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
   margin: 0 0 8px;
   padding: 0;
   animation: ck-fade-up 0.5s var(--ease-out) 0.3s backwards;
@@ -246,9 +232,9 @@
   padding: 0 0 12px;
   color: var(--muted);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0;
   text-transform: uppercase;
 }
 .checkout-steps li::before,
@@ -261,7 +247,7 @@
   height: 4px;
 }
 .checkout-steps li::before {
-  background: #dcdcd6;
+  background: var(--pink-soft);
 }
 .checkout-steps li::after {
   background: var(--night);
@@ -288,9 +274,10 @@
   animation: ck-fill 0.6s var(--ease-out) backwards;
 }
 .checkout-steps li.is-current > span {
-  background: var(--pink);
-  border-color: var(--night);
-  box-shadow: 2px 2px 0 var(--night);
+  background: var(--blue);
+  color: #fff;
+  border-color: var(--blue);
+  box-shadow: none;
 }
 .checkout-steps li.is-done {
   color: var(--night);
@@ -359,12 +346,12 @@
   text-transform: none;
 }
 .checkout-contact input::placeholder {
-  color: #8d8d86;
+  color: var(--muted);
 }
 .checkout-contact input:focus-visible {
   outline: 2px solid var(--night);
   outline-offset: 2px;
-  box-shadow: 4px 4px 0 var(--pink);
+  box-shadow: none;
 }
 .checkout-page :focus-visible {
   outline-color: var(--night);
@@ -382,33 +369,33 @@
   padding: 14px 20px;
   border: 2px solid var(--night);
   border-radius: 3px;
-  background: var(--pink);
-  color: var(--night);
+  background: var(--blue);
+  color: #fff;
   font-size: 14px;
   font-weight: 800;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  box-shadow: var(--hard);
+  box-shadow: none;
   transition:
-    transform 0.15s,
-    box-shadow 0.15s;
+    background 0.15s,
+    color 0.15s;
 }
 .checkout-continue {
   margin-top: 22px;
 }
 .checkout-primary:active:not(:disabled),
 .checkout-continue:active:not(:disabled) {
-  transform: translate(3px, 3px);
-  box-shadow: 1px 1px 0 var(--night);
+  transform: none;
+  box-shadow: none;
 }
 .checkout-page button:disabled {
   opacity: 1;
 }
 .checkout-primary:disabled,
 .checkout-continue:disabled {
-  background: #dcdcd6;
-  border-color: #b9b9b2;
-  color: #6b6b66;
+  background: var(--pink-soft);
+  border-color: #d6d6fb;
+  color: var(--muted);
   box-shadow: none;
 }
 .checkout-primary[data-copied='true'] {
@@ -417,9 +404,10 @@
 @media (hover: hover) and (pointer: fine) {
   .checkout-primary:hover:not(:disabled),
   .checkout-continue:hover:not(:disabled) {
-    background: var(--pink);
-    transform: translate(-2px, -2px);
-    box-shadow: 6px 6px 0 var(--night);
+    background: #fff;
+    color: var(--blue);
+    transform: none;
+    box-shadow: none;
   }
 }
 /* botões secundários dentro de cartões de estado */
@@ -432,7 +420,7 @@
   font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 .checkout-status > button:not(.checkout-primary):disabled,
@@ -488,23 +476,23 @@
   background: var(--night);
   border-color: var(--night);
   color: #fff;
-  box-shadow: 4px 4px 0 var(--pink);
+  box-shadow: none;
 }
 .checkout-methods > button[aria-pressed='true'] svg {
-  color: var(--pink);
+  color: #fff;
 }
 .checkout-methods > button[aria-pressed='true'] small {
-  color: #d7d7d0;
+  color: var(--pink-soft);
 }
 .checkout-methods > button:disabled {
-  background: #ecece8;
-  border-color: #b9b9b2;
-  color: #77776f;
+  background: var(--pink-soft);
+  border-color: #d6d6fb;
+  color: var(--muted);
 }
 @media (hover: hover) and (pointer: fine) {
   .checkout-methods > button[aria-pressed='false']:hover:not(:disabled) {
-    transform: translate(-2px, -2px);
-    box-shadow: var(--hard);
+    transform: none;
+    box-shadow: none;
   }
 }
 
@@ -516,7 +504,7 @@
   border: 2px solid var(--night);
   border-radius: 4px;
   background: #fff;
-  box-shadow: var(--hard);
+  box-shadow: none;
 }
 .checkout-method-content > * {
   animation: ck-fade-up 0.4s var(--ease-out) backwards;
@@ -587,7 +575,7 @@
   border: 2px solid var(--night);
   border-radius: 4px;
   background: #fff;
-  box-shadow: var(--hard);
+  box-shadow: none;
 }
 .checkout-status > .checkout-eyebrow {
   display: flex;
@@ -603,7 +591,7 @@
   border: 1.5px solid var(--night);
   border-radius: 50%;
   background: var(--pink);
-  animation: ck-pulse-dot 1.4s ease-out infinite;
+  animation: none;
 }
 .checkout-status > h2 {
   margin-top: 14px;
@@ -621,8 +609,8 @@
   border: 2px solid var(--night);
   border-radius: 4px;
   background: #fff;
-  box-shadow: 6px 6px 0 var(--pink);
-  animation: ck-ticket 1.8s ease-in-out infinite alternate;
+  box-shadow: none;
+  animation: none;
 }
 /* colchetes nos cantos (fora do QR, para não atrapalhar a leitura) */
 .checkout-pix::before,
@@ -666,41 +654,43 @@
   overflow: hidden;
   background: var(--night);
   color: #fff;
-  box-shadow: 6px 6px 0 var(--pink);
+  box-shadow: none;
   animation: ck-fade-up 0.5s var(--ease-out) backwards;
 }
 .checkout-confirmed > svg {
   color: var(--night);
-  background: var(--pink);
+  background: #fff;
   border: 2px solid var(--pink);
   border-radius: 50%;
   padding: 6px;
   box-sizing: content-box;
   margin-bottom: 18px;
+  border-color: #fff;
 }
 .checkout-confirmed > h2 {
   color: #fff;
-  font-size: clamp(38px, 6vw, 54px);
+  font-size: clamp(28px, 4vw, 42px);
 }
 .checkout-confirmed p {
-  color: #d7d7d0;
+  color: var(--pink-soft);
 }
 .checkout-stamp {
   position: absolute;
   top: 22px;
   right: 22px;
   padding: 4px 14px 2px;
-  border: 3px solid var(--pink);
+  border: 2px solid #fff;
   border-radius: 3px;
-  color: var(--pink);
+  color: #fff;
   font-family: var(--font-display);
-  font-size: 30px;
-  letter-spacing: 0.08em;
+  font-size: 24px;
+  letter-spacing: 0.04em;
   line-height: 1.1;
   transform: rotate(-8deg);
   animation: ck-stamp 0.55s cubic-bezier(0.2, 1.2, 0.3, 1) 0.3s backwards;
+  font-weight: 800;
 }
-/* onda rosa quando o carimbo "bate" */
+/* onda branca quando o carimbo "bate" */
 .checkout-confirmed::before {
   content: '';
   position: absolute;
@@ -708,7 +698,7 @@
   right: 64px;
   width: 12px;
   height: 12px;
-  border: 3px solid var(--pink);
+  border: 3px solid #fff;
   border-radius: 50%;
   opacity: 0;
   pointer-events: none;
@@ -717,15 +707,38 @@
 .checkout-confirmed .checkout-primary {
   margin-top: 24px;
   border-color: #fff;
-  box-shadow: 4px 4px 0 #fff;
+  box-shadow: none;
+  background: #fff;
+  color: var(--blue);
 }
 @media (hover: hover) and (pointer: fine) {
   .checkout-confirmed .checkout-primary:hover:not(:disabled) {
-    box-shadow: 6px 6px 0 #fff;
+    box-shadow: none;
+    background: #fff;
+    color: var(--blue);
   }
 }
 .checkout-confirmed .checkout-primary:active:not(:disabled) {
-  box-shadow: 1px 1px 0 #fff;
+  box-shadow: none;
+  background: #fff;
+  color: var(--blue);
+}
+
+.checkout-header a:focus-visible,
+.checkout-confirmed :focus-visible {
+  outline-color: #fff;
+}
+.checkout-back {
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+}
+.checkout-page :is(input, textarea) {
+  color: var(--blue);
+}
+.checkout-form > button:not(.checkout-continue) {
+  color: var(--blue);
+  background: #fff;
 }
 
 /* ---------- Resumo do pedido (ticket) ---------- */
@@ -733,15 +746,15 @@
   border: 2px solid var(--night);
   border-radius: 4px;
   background: #fff;
-  box-shadow: var(--hard);
+  box-shadow: none;
   animation: ck-fade-up 0.55s var(--ease-out) 0.15s backwards;
 }
 .checkout-summary > .checkout-eyebrow {
   display: inline-block;
   padding: 5px 9px;
   border: 1.5px solid var(--night);
-  background: var(--pink);
-  color: var(--night);
+  background: var(--blue);
+  color: #fff;
 }
 .checkout-summary h2 {
   margin: 14px 0 22px;
@@ -750,7 +763,7 @@
 .checkout-line {
   margin: 0;
   padding: 14px 0;
-  border-bottom: 1.5px dashed #b9b9b2;
+  border-bottom: 1.5px dashed #d6d6fb;
   font-size: 14px;
 }
 .checkout-line strong {
@@ -778,9 +791,9 @@
 }
 .checkout-summary-total strong {
   font-family: var(--font-display);
-  font-weight: 400;
+  font-weight: 850;
   font-size: 44px;
-  letter-spacing: 0.01em;
+  letter-spacing: -0.04em;
 }
 .checkout-pickup {
   padding: 14px;
@@ -809,10 +822,10 @@
     font-size: 10px;
   }
   .checkout-page h1 {
-    font-size: clamp(46px, 14vw, 72px);
+    font-size: clamp(40px, 12vw, 64px);
   }
   .checkout-steps li {
-    font-size: 10px;
+    font-size: 11px;
     gap: 6px;
   }
   .checkout-steps li > span {
@@ -840,12 +853,28 @@
     top: 14px;
     right: 14px;
     font-size: 24px;
+    color: #fff;
+    border: 2px solid #fff;
+    font-weight: 800;
+    font-size: 24px;
+  }
+
+  @media (max-width: 440px) {
+    .checkout-steps li {
+      flex-direction: column;
+      align-items: flex-start;
+      font-size: 11px;
+      gap: 8px;
+    }
+    .checkout-page h2 {
+      font-size: 26px;
+    }
   }
   .checkout-confirmed::before {
     top: 40px;
     right: 46px;
   }
   .checkout-confirmed > h2 {
-    padding-right: 84px;
+    padding-right: 0;
   }
 }

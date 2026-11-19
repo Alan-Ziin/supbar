@@ -1,0 +1,15 @@
+/* Identidade compartilhada por cliente, checkout e equipe, inclusive portais. */
+:is(.supbar-app, .checkout-page, .customer-dialog, .qr-dialog, .staff-dialog) {
+  --night: #1f1efe;
+  --blue: #1f1efe;
+  --muted: #5555cf;
+  --pink: #1f1efe;
+  --pink-deep: #1413d0;
+  --pink-soft: #e8e8ff;
+  --paper: #f7f7f5;
+  --font-display: 'Archivo', 'Helvetica Neue', Arial, sans-serif;
+  --font-serif: 'Instrument Serif', Georgia, 'Times New Roman', serif;
+  --font-mono: 'Inter', 'Helvetica Neue', Arial, sans-serif;
+  --hard: none;
+  font-family: 'Inter', 'Helvetica Neue', Arial, sans-serif;
+}

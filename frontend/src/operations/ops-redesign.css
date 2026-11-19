@@ -1,26 +1,25 @@
 /* ==========================================================================
-   Telas da equipe (/dono, /bar, /bartender/*) — mesmo visual streetwear.
-   Importado depois de operations.css, então só sobrepõe.
-   Para voltar ao visual antigo, remova o import './ops-redesign.css'
-   do OperationsLayout.jsx.
+   Equipe — identidade Mira compartilhada com o cardápio e o checkout.
+   Importado depois de operations.css; os layouts ficam na base e a
+   identidade usa os tokens compartilhados de mira-tokens.css.
 
    Regras de uso no bar: sem marquee nem efeitos de entrada. O único
    movimento é a linha de varredura da câmera (some com movimento reduzido)
    e o significado dos estados nunca depende só da cor.
    ========================================================================== */
 
-/* ---------- Topo: faixa rosa + header preto ---------- */
+/* ---------- Topo: azul elétrico + branco ---------- */
 .ops-app .ops-topline {
-  background: var(--pink);
-  color: var(--night);
+  background: var(--blue);
+  color: #fff;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.14em;
 }
 .ops-app .ops-header {
   background: var(--night);
-  border-bottom: 1px solid #2a2a2a;
+  border-bottom: 1px solid #ffffff59;
 }
 .ops-app .ops-menu-link,
 .ops-app .ops-access-label {
@@ -28,7 +27,7 @@
 }
 .ops-app .ops-access-label {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.14em;
 }
 .ops-app .ops-menu-link {
@@ -37,16 +36,16 @@
 }
 .ops-app .ops-header a:focus-visible,
 .ops-app .ops-header button:focus-visible {
-  outline-color: var(--pink);
+  outline-color: #fff;
 }
 .ops-app .ops-session-avatar {
-  background: #1c1c1c;
-  border-color: #3a3a3a;
+  background: transparent;
+  border-color: #ffffff59;
   color: #fff;
 }
 .ops-app .ops-session-person span,
 .ops-app .ops-session-person small {
-  color: #b4b4ad;
+  color: #e8e8ff;
 }
 .ops-app .ops-session-person span {
   font-family: var(--font-mono);
@@ -58,13 +57,13 @@
 .ops-app .ops-header .ops-button-outline {
   background: transparent;
   color: #fff;
-  border: 1.5px solid #5a5a5a;
+  border: 1.5px solid #ffffff80;
   box-shadow: none;
 }
 @media (hover: hover) and (pointer: fine) {
   .ops-app .ops-header .ops-button-outline:hover:not(:disabled) {
-    background: var(--pink);
-    border-color: var(--pink);
+    background: #fff;
+    border-color: #fff;
     color: var(--night);
   }
 }
@@ -74,10 +73,10 @@
 .ops-app .ops-access-intro h1,
 .ops-app .staff-login-intro h1 {
   font-family: var(--font-display);
-  font-weight: 400;
+  font-weight: 850;
   font-size: clamp(46px, 6.4vw, 84px);
   line-height: 0.95;
-  letter-spacing: 0.005em;
+  letter-spacing: -0.045em;
   text-transform: uppercase;
 }
 .ops-app .ops-page-heading h1 {
@@ -85,17 +84,17 @@
 }
 .ops-app .ops-order-title {
   font-family: var(--font-display);
-  font-weight: 400 !important;
+  font-weight: 850 !important;
   font-size: clamp(36px, 5vw, 56px) !important;
-  letter-spacing: 0.01em !important;
+  letter-spacing: -0.04em !important;
   line-height: 1 !important;
   text-transform: uppercase;
 }
 .ops-app .ops-result h2,
 .ops-app .ops-pickup-guide h2 {
   font-family: var(--font-display);
-  font-weight: 400;
-  letter-spacing: 0.01em;
+  font-weight: 850;
+  letter-spacing: -0.04em;
   line-height: 1;
   text-transform: uppercase;
 }
@@ -108,16 +107,16 @@
 .ops-app .ops-eyebrow,
 .ops-app .staff-eyebrow {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.14em;
   color: var(--ops-muted);
 }
 .ops-app .ops-edition {
   border: 2px solid var(--night);
-  background: var(--pink);
-  color: var(--night);
+  background: var(--blue);
+  color: #fff;
   font-family: var(--font-mono);
-  box-shadow: 3px 3px 0 var(--night);
+  box-shadow: none;
 }
 .ops-app .ops-card-index {
   font-family: var(--font-mono);
@@ -132,12 +131,12 @@
 }
 .ops-app .ops-access-card {
   border-width: 2px;
-  box-shadow: var(--hard);
+  box-shadow: none;
 }
 .ops-app .staff-login-card {
   border: 2px solid var(--night);
   border-radius: 4px;
-  box-shadow: var(--hard);
+  box-shadow: none;
 }
 .ops-app .ops-notice {
   border: 1.5px solid var(--night);
@@ -153,8 +152,8 @@
   border-left-color: var(--pink);
 }
 .ops-app .ops-notice-success .ops-notice-icon {
-  background: var(--pink);
-  color: var(--night);
+  background: #fff;
+  color: var(--blue);
 }
 .ops-app .ops-field input,
 .ops-app .ops-field select,
@@ -165,7 +164,7 @@
 .ops-app .ops-field input:focus-visible,
 .ops-app .ops-field select:focus-visible,
 .ops-app .staff-login-card input:focus-visible {
-  box-shadow: 3px 3px 0 var(--pink);
+  box-shadow: none;
 }
 .ops-app .ops-access-stamp {
   border-color: var(--night);
@@ -173,7 +172,7 @@
   letter-spacing: 0.12em;
 }
 
-/* ---------- Botões (primário rosa, secundário contornado) ---------- */
+/* ---------- Botões (primário azul, secundário contornado) ---------- */
 :is(.ops-app, .staff-dialog, .ops-delete-dialog) .ops-button,
 :is(.ops-app, .staff-dialog, .ops-delete-dialog) .staff-button {
   border-radius: 3px;
@@ -186,10 +185,10 @@
 }
 :is(.ops-app, .staff-dialog, .ops-delete-dialog) .ops-button-primary,
 :is(.ops-app, .staff-dialog, .ops-delete-dialog) .staff-button-primary {
-  background: var(--pink);
-  color: var(--night);
+  background: var(--blue);
+  color: #fff;
   border: 2px solid var(--night);
-  box-shadow: 3px 3px 0 var(--night);
+  box-shadow: none;
 }
 :is(.ops-app, .staff-dialog, .ops-delete-dialog) .ops-button-outline,
 :is(.ops-app, .staff-dialog, .ops-delete-dialog) .staff-button-secondary {
@@ -201,15 +200,15 @@
   .ops-button:active:not(:disabled),
 :is(.ops-app, .staff-dialog, .ops-delete-dialog)
   .staff-button:active:not(:disabled) {
-  transform: translate(2px, 2px);
-  box-shadow: 1px 1px 0 var(--night);
+  transform: none;
+  box-shadow: none;
 }
 :is(.ops-app, .staff-dialog, .ops-delete-dialog) .ops-button-primary:disabled,
 :is(.ops-app, .staff-dialog, .ops-delete-dialog)
   .staff-button-primary:disabled {
-  background: #dcdcd6;
-  border-color: #b9b9b2;
-  color: #6b6b66;
+  background: var(--pink-soft);
+  border-color: #d6d6fb;
+  color: var(--muted);
   box-shadow: none;
   opacity: 1;
 }
@@ -218,9 +217,10 @@
     .ops-button-primary:hover:not(:disabled),
   :is(.ops-app, .staff-dialog, .ops-delete-dialog)
     .staff-button-primary:hover:not(:disabled) {
-    background: var(--pink);
-    transform: translate(-2px, -2px);
-    box-shadow: 5px 5px 0 var(--night);
+    background: #fff;
+    color: var(--blue);
+    transform: none;
+    box-shadow: none;
   }
   :is(.ops-app, .staff-dialog, .ops-delete-dialog)
     .ops-button-outline:hover:not(:disabled),
@@ -250,19 +250,19 @@
 .ops-app .owner-section-tabs > button[aria-pressed='true'] {
   background: var(--night);
   color: #fff;
-  box-shadow: 3px 3px 0 var(--pink);
+  box-shadow: none;
 }
 .ops-app .ops-owner-summary strong,
 .ops-app .staff-stats strong {
   font-family: var(--font-display);
-  font-weight: 400;
+  font-weight: 850;
   font-size: 36px;
-  letter-spacing: 0.01em;
+  letter-spacing: -0.04em;
 }
 .ops-app .ops-owner-summary span,
 .ops-app .staff-stats span {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -272,19 +272,19 @@
 }
 .ops-app .ops-product-category {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.12em;
 }
 .ops-app .ops-product-price {
   font-family: var(--font-display);
-  font-weight: 400;
+  font-weight: 850;
   font-size: 28px;
-  letter-spacing: 0.01em;
+  letter-spacing: -0.04em;
 }
 .ops-app .ops-product-status i {
   width: 9px;
   height: 9px;
-  background: var(--pink);
+  background: var(--blue);
   border: 1.5px solid var(--night);
 }
 .ops-app .ops-product-status.is-paused i {
@@ -316,7 +316,7 @@
   color: #fff;
   border-color: var(--night);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
@@ -326,7 +326,7 @@
   background: #fff;
   color: var(--night);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -337,12 +337,13 @@
   border: 1.5px solid var(--night);
 }
 .ops-app .staff-status.is-active {
-  background: var(--pink);
-  color: var(--night);
+  background: var(--blue);
+  color: #fff;
   border-color: var(--night);
 }
 .ops-app .staff-status.is-active i {
-  background: var(--night);
+  background: #fff;
+  border-color: #fff;
 }
 .ops-app .staff-search,
 .ops-app .staff-status-filter select {
@@ -365,17 +366,17 @@
 .ops-delete-dialog {
   border: 2px solid var(--night);
   border-radius: 4px;
-  box-shadow: 6px 6px 0 var(--night);
+  box-shadow: none;
 }
 .staff-dialog .dialog-top {
   border-bottom: 1.5px solid var(--night);
 }
 .staff-dialog h2 {
   font-family: var(--font-display);
-  font-weight: 400;
+  font-weight: 850;
   font-size: 32px;
   line-height: 1;
-  letter-spacing: 0.01em;
+  letter-spacing: -0.04em;
   text-transform: uppercase;
 }
 .staff-dialog input,
@@ -390,10 +391,10 @@
   font-weight: 800;
 }
 .staff-dialog .staff-button-primary {
-  background: var(--pink);
-  color: var(--night);
+  background: var(--blue);
+  color: #fff;
   border: 2px solid var(--night);
-  box-shadow: 3px 3px 0 var(--night);
+  box-shadow: none;
 }
 .staff-dialog .staff-button-secondary {
   border: 2px solid var(--night);
@@ -416,24 +417,24 @@
   background: var(--night);
   border: 2px solid var(--night);
   border-radius: 4px;
-  box-shadow: 5px 5px 0 var(--pink);
+  box-shadow: none;
 }
 .ops-app .ops-pickup-guide li > span {
-  color: var(--pink);
+  color: #fff;
   font-family: var(--font-mono);
   font-size: 13px;
   font-weight: 700;
 }
 .ops-app .ops-pickup-guide .ops-eyebrow {
-  color: #d2d2cb;
+  color: var(--pink-soft);
 }
 .ops-app .ops-camera-frame {
   position: relative;
   border: 2px solid var(--night);
   border-radius: 4px;
-  box-shadow: var(--hard);
+  box-shadow: none;
 }
-/* linha de varredura rosa (some sozinha com movimento reduzido) */
+/* linha de varredura branca (some sozinha com movimento reduzido) */
 .ops-app .ops-camera-frame::after {
   content: '';
   position: absolute;
@@ -442,8 +443,8 @@
   right: 0;
   top: 8%;
   height: 2px;
-  background: var(--pink);
-  box-shadow: 0 0 14px 2px #f9499c99;
+  background: #fff;
+  box-shadow: none;
   pointer-events: none;
   animation: ops-scan 2.6s ease-in-out infinite alternate;
 }
@@ -457,8 +458,8 @@
   background: #fff;
 }
 .ops-app .ops-order-count {
-  background: var(--pink);
-  color: var(--night);
+  background: var(--blue);
+  color: #fff;
   border: 1.5px solid var(--night);
   font-family: var(--font-mono);
   font-weight: 700;
@@ -474,40 +475,40 @@
   border: 1.5px solid var(--night);
   color: var(--night);
   font-family: var(--font-display);
-  font-weight: 400;
+  font-weight: 850;
   font-size: 26px;
 }
 .ops-app .ops-confirmation {
   border: 2px solid var(--night);
   background: var(--pink-soft);
-  box-shadow: var(--hard);
+  box-shadow: none;
 }
 .ops-app .ops-confirmation h3 {
   font-family: var(--font-display);
-  font-weight: 400;
+  font-weight: 850;
   font-size: 30px;
-  letter-spacing: 0.01em;
+  letter-spacing: -0.04em;
   text-transform: uppercase;
 }
 .ops-app .ops-result-symbol {
   border: 2px solid var(--night);
 }
-/* sucesso: cartão preto com selo rosa (o ícone e o título dizem o estado) */
+/* sucesso: cartão azul com selo branco (o ícone e o título dizem o estado) */
 .ops-app .ops-result-success {
   background: var(--night);
   border-color: var(--night);
-  box-shadow: 6px 6px 0 var(--pink);
+  box-shadow: none;
 }
 .ops-app .ops-result-success .ops-eyebrow {
-  color: #d2d2cb;
+  color: var(--pink-soft);
 }
 .ops-app .ops-result-success .ops-result-symbol {
-  background: var(--pink);
-  color: var(--night);
-  border-color: var(--pink);
+  background: #fff;
+  color: var(--blue);
+  border-color: #fff;
 }
 .ops-app .ops-result-success .ops-order-items li {
-  border-color: #4a4a4a;
+  border-color: #ffffff59;
 }
 .ops-app .ops-result-success .ops-order-items li > span {
   background: #fff;
@@ -519,7 +520,7 @@
   border-top: 8px solid var(--night);
 }
 
-/* ---------- Rodapé preto ---------- */
+/* ---------- Rodapé azul ---------- */
 .ops-app .ops-footer {
   width: auto;
   max-width: none;
@@ -531,7 +532,7 @@
 }
 .ops-app .ops-footer strong {
   font-family: var(--font-display);
-  font-weight: 400;
+  font-weight: 850;
   font-size: 20px;
   letter-spacing: 0.04em;
 }
@@ -541,10 +542,10 @@
   font-size: 12px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  text-decoration-color: var(--pink);
+  text-decoration-color: #ffffff80;
 }
 .ops-app .ops-footer a:focus-visible {
-  outline-color: var(--pink);
+  outline-color: #fff;
 }
 
 @media (max-width: 760px) {
@@ -553,6 +554,70 @@
   }
   .ops-app .ops-topline {
     font-size: 10px;
+  }
+}
+
+/* Tipografia e superfícies de apoio; sem efeitos de entrada na operação. */
+.ops-app :is(.ops-card h2, .staff-panel h2, .stock-product h3),
+.ops-app .staff-login-card h2 {
+  font-family: var(--font-display);
+  font-weight: 850;
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+}
+.ops-app :is(.ops-access-intro > p, .staff-login-intro > p) {
+  font-family: var(--font-serif);
+  font-size: 24px;
+  font-style: italic;
+  line-height: 1.3;
+}
+.ops-app :is(h1, h2, h3),
+.staff-dialog h2 {
+  overflow-wrap: anywhere;
+}
+.ops-app :is(input, select, textarea),
+.staff-dialog :is(input, select, textarea) {
+  color: var(--blue);
+  font-size: 16px;
+}
+.ops-app :is(input, textarea)::placeholder,
+.staff-dialog input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.ops-app :focus-visible,
+.staff-dialog :focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 4px;
+}
+.ops-app :is(.ops-header, .ops-footer, .ops-result-success) :focus-visible {
+  outline-color: #fff;
+}
+.ops-app .ops-pickup-guide li {
+  border-color: #ffffff59;
+}
+.ops-app .ops-notice-success .ops-notice-detail {
+  color: var(--pink-soft);
+}
+.ops-app .ops-result-success .ops-button {
+  background: #fff;
+  color: var(--blue);
+  border-color: #fff;
+}
+.dialog-backdrop:has(> .staff-dialog) {
+  background: #1f1efe66;
+}
+.staff-dialog .icon-button {
+  color: var(--blue);
+}
+@media (hover: hover) and (pointer: fine) {
+  .staff-dialog .icon-button:hover,
+  .staff-dialog .staff-button-primary:hover:not(:disabled) {
+    background: var(--pink-soft);
+    color: var(--blue);
+  }
+  .ops-app .ops-result-success .ops-button:hover:not(:disabled) {
+    background: var(--pink-soft);
   }
 }
 

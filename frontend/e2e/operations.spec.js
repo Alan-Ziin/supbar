@@ -51,6 +51,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 async function capture(page, name, testInfo) {
+  await page.evaluate(() => document.fonts.ready)
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
   await expect(
     page.getByRole('link', { name: 'Pular para o conteúdo', exact: true })
@@ -75,12 +76,38 @@ async function assertUsable(page) {
         .filter(
           (element) =>
             element.getClientRects().length &&
-            element.getBoundingClientRect().height < 44
+            element.getBoundingClientRect().height < 48
         )
         .map((element) => element.outerHTML)
     )
   expect(smallControls).toEqual([])
+  await expect(page.locator('.ops-app')).toHaveCSS('color', 'rgb(31, 30, 254)')
+  await expect(page.locator('.ops-header')).toHaveCSS(
+    'background-color',
+    'rgb(31, 30, 254)'
+  )
 }
+
+test('acessos da equipe cabem em 320 px com fontes de reserva e movimento reduzido', async ({
+  page,
+}) => {
+  await page.route('https://fonts.googleapis.com/**', (route) => route.abort())
+  await page.route('https://fonts.gstatic.com/**', (route) => route.abort())
+  await page.setViewportSize({ width: 320, height: 760 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  for (const path of ['/dono', '/bar', '/bartender/login']) {
+    await page.goto(path)
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await assertUsable(page)
+    await expect(page.locator('.ops-access-card, .staff-login-card')).toHaveCSS(
+      'box-shadow',
+      'none'
+    )
+    const input = page.locator('input').first()
+    await input.focus()
+    await expect(input).toHaveCSS('outline-color', 'rgb(31, 30, 254)')
+  }
+})
 async function ownerLogin(page) {
   await page.route(`${API}/dono/verificar`, (route) =>
     route.fulfill({ json: { ok: true } })
@@ -447,7 +474,7 @@ test('bar mantém itens visíveis, permite cancelar e só confirma após a segun
   ).toBeVisible()
   await expect(page.locator('.ops-result-success .ops-eyebrow')).toHaveCSS(
     'color',
-    'rgb(210, 210, 203)'
+    'rgb(232, 232, 255)'
   )
   await capture(page, 'retirada-sucesso', testInfo)
   expect(posts).toBe(1)

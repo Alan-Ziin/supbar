@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { API_URL } from '../api'
 import { fetchJson } from '../http'
 import OperationNotice from './OperationNotice'
+import StockHistory from './StockHistory'
+import { normalizarBusca } from '../cart'
 import './stock.css'
 
 function CountForm({ product, busy, onSave }) {
@@ -198,18 +200,9 @@ function Pending({ item, busy, onSave }) {
   )
 }
 
-const reasons = {
-  contagem_dono: 'Contagem do dono',
-  composicao_dono: 'Composição do combo',
-  reserva: 'Reserva de pagamento',
-  liberacao: 'Reserva liberada',
-  venda: 'Venda confirmada',
-}
-const signed = (value) => (value > 0 ? `+${value}` : String(value))
-
 export default function OwnerStock({ ownerKey, onBusyChange }) {
   const [products, setProducts] = useState(null)
-  const [history, setHistory] = useState(null)
+  const [search, setSearch] = useState('')
   const [pending, setPending] = useState([])
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -232,20 +225,14 @@ export default function OwnerStock({ ownerKey, onBusyChange }) {
     async (signal) => {
       setLoading(true)
       try {
-        const [items, movements, payments] = await Promise.all([
+        const [items, payments] = await Promise.all([
           api('', { signal }),
-          api('/movimentos', { signal }),
           api('/pendencias', { signal }),
         ])
-        if (
-          !Array.isArray(items) ||
-          !Array.isArray(movements.registros) ||
-          !Array.isArray(payments)
-        )
+        if (!Array.isArray(items) || !Array.isArray(payments))
           throw new Error('Não foi possível ler o estoque.')
         if (!signal?.aborted && alive.current) {
           setProducts(items)
-          setHistory(movements)
           setPending(payments)
           setRevision((value) => value + 1)
         }
@@ -304,26 +291,10 @@ export default function OwnerStock({ ownerKey, onBusyChange }) {
     }
   }
 
-  async function earlier() {
-    if (inFlight.current) return
-    inFlight.current = true
-    setLoading(true)
-    try {
-      const data = await api(`/movimentos?antes_de=${history.proximo_cursor}`)
-      if (alive.current)
-        setHistory((previous) => ({
-          ...data,
-          registros: [...previous.registros, ...data.registros],
-        }))
-    } catch (failure) {
-      if (alive.current) setError(failure.message)
-    } finally {
-      inFlight.current = false
-      if (alive.current) setLoading(false)
-    }
-  }
-
   const blocked = busy || loading
+  const visibleProducts = products?.filter((product) =>
+    normalizarBusca(product.nome).includes(normalizarBusca(search))
+  )
   return (
     <section className="owner-stock" aria-labelledby="stock-heading">
       <div className="ops-card-heading">
@@ -368,8 +339,38 @@ export default function OwnerStock({ ownerKey, onBusyChange }) {
       {products?.length === 0 && (
         <OperationNotice title="Cadastre seus produtos na aba Cardápio para configurar o estoque." />
       )}
+      {products?.length > 0 && (
+        <div className="stock-search">
+          <label htmlFor="stock-search">Pesquisar no estoque</label>
+          <div className="stock-search-controls">
+            <input
+              id="stock-search"
+              type="search"
+              placeholder="Digite o nome do produto"
+              maxLength="100"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+            {search && (
+              <button
+                type="button"
+                className="ops-button ops-button-outline"
+                onClick={() => setSearch('')}
+              >
+                Limpar pesquisa
+              </button>
+            )}
+          </div>
+          <p role="status">
+            {visibleProducts.length} de {products.length} produtos
+          </p>
+        </div>
+      )}
+      {products?.length > 0 && visibleProducts.length === 0 && (
+        <p>Nenhum produto encontrado. Tente outro nome.</p>
+      )}
       <div className="stock-grid">
-        {products?.map((product) => (
+        {visibleProducts?.map((product) => (
           <article
             className="ops-card stock-product"
             key={`${product.id}-${revision}`}
@@ -439,41 +440,7 @@ export default function OwnerStock({ ownerKey, onBusyChange }) {
         ))}
         {!pending.length && <p>Nenhum pagamento pendente encontrado.</p>}
       </details>
-      <div className="ops-card stock-history">
-        <h3>Movimentações</h3>
-        {!history?.registros.length && <p>Nenhuma movimentação registrada.</p>}
-        <ol>
-          {history?.registros.map((item) => (
-            <li key={item.id}>
-              <strong>
-                {item.produto} · {reasons[item.motivo] || item.motivo}
-              </strong>
-              <span>
-                Estoque {signed(item.saldo_delta)} · Reserva{' '}
-                {signed(item.reserva_delta)}
-                {item.pedido_id ? ` · Pedido #${item.pedido_id}` : ''}
-              </span>
-              <small>
-                Saldo após: {item.saldo_apos ?? 'sem controle'} · Reservado:{' '}
-                {item.reservado_apos}
-              </small>
-              {item.observacao && <small>{item.observacao}</small>}
-              <time dateTime={item.criado_em}>
-                {new Date(item.criado_em).toLocaleString('pt-BR')}
-              </time>
-            </li>
-          ))}
-        </ol>
-        {history?.proximo_cursor && (
-          <button
-            className="ops-button ops-button-outline"
-            disabled={blocked}
-            onClick={earlier}
-          >
-            Ver movimentações anteriores
-          </button>
-        )}
-      </div>
+      {products && <StockHistory api={api} refreshVersion={revision} />}
     </section>
   )
 }

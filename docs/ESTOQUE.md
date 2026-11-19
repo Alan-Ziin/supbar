@@ -120,6 +120,20 @@ O checkout atual `/pagamento` inicia pagamentos novos.
 
 ## Banco e histórico
 
+Use **Pesquisar no estoque** para encontrar produtos pelo nome, sem diferenciar
+acentos ou maiúsculas. A busca filtra os cartões exibidos; a composição dos
+combos continua oferecendo todos os componentes cadastrados.
+
+Em **Movimentações**, filtre por nome do produto e tipo, depois escolha
+**Filtrar movimentações**. A pesquisa consulta o histórico completo, inclusive
+nomes registrados antes de renomear/excluir um produto, e preserva os filtros
+ao carregar páginas anteriores ou atualizar os saldos. **Limpar filtros**
+retorna ao histórico geral.
+
+Cada tipo tem uma etiqueta com bloco colorido e texto: azul para contagem,
+roxo para composição, laranja para reserva, azul-petróleo para liberação e
+verde para venda. Os nomes permitem identificar o tipo sem depender da cor.
+
 A inicialização adiciona campos e tabelas `componentes_combo` e
 `movimentos_estoque` sem apagar pedidos, imagens ou produtos, e pode se repetir.
 Não há novas dependências ou credenciais. O histórico inclui produto, variações

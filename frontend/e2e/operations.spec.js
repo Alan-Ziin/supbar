@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { OWNER_TEST_TOKEN, ownerSessionResponse } from './helpers/ownerSession'
 
 const API = 'https://supbar.onrender.com'
 const products = [
@@ -81,9 +82,15 @@ async function assertUsable(page) {
   expect(smallControls).toEqual([])
 }
 async function ownerLogin(page) {
-  await page.route(`${API}/dono/verificar`, (route) => {
+  await page.route(`${API}/dono/verificar`, (route) =>
+    route.fulfill({ json: { ok: true } })
+  )
+  await page.route(`${API}/dono/sessoes/sair`, (route) =>
+    route.fulfill({ json: { ok: true } })
+  )
+  await page.route(`${API}/dono/sessoes`, (route) => {
     expect(route.request().headers()['x-api-key']).toBe('chave-dono-ficticia')
-    return route.fulfill({ json: { ok: true } })
+    return route.fulfill({ json: ownerSessionResponse })
   })
   await page.goto('/dono')
   await page
@@ -141,7 +148,8 @@ test('dono cria, edita, cancela edição, pausa e disponibiliza com os contratos
   const mutations = []
   await page.route(`${API}/dono/cardapio**`, async (route) => {
     const request = route.request()
-    expect(request.headers()['x-api-key']).toBe('chave-dono-ficticia')
+    expect(request.headers().authorization).toBe(`Bearer ${OWNER_TEST_TOKEN}`)
+    expect(request.headers()['x-api-key']).toBeUndefined()
     if (request.method() === 'GET') return route.fulfill({ json: current })
     const body = request.postDataJSON()
     mutations.push({ path: new URL(request.url()).pathname, body })
@@ -541,6 +549,12 @@ test('hover é aplicado com mouse e não altera os botões em dispositivos de to
 
   await page.route(`${API}/dono/verificar`, (route) =>
     route.fulfill({ json: { ok: true } })
+  )
+  await page.route(`${API}/dono/sessoes/sair`, (route) =>
+    route.fulfill({ json: { ok: true } })
+  )
+  await page.route(`${API}/dono/sessoes`, (route) =>
+    route.fulfill({ json: ownerSessionResponse })
   )
   await page.route(`${API}/dono/cardapio`, (route) =>
     route.fulfill({ json: products })

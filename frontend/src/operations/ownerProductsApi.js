@@ -5,7 +5,10 @@ export function createOwnerProductsApi({
   ownerKey,
   request = fetchJson,
 }) {
-  const options = { headers: { 'X-API-Key': ownerKey }, cache: 'no-store' }
+  const options = {
+    ...(ownerKey && { headers: { 'X-API-Key': ownerKey } }),
+    cache: 'no-store',
+  }
   return {
     async list({ signal } = {}) {
       const data = await request(`${baseUrl}/dono/cardapio`, {

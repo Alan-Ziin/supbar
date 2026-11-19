@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { OWNER_TEST_TOKEN, ownerSessionResponse } from './helpers/ownerSession'
 
 const API = 'https://supbar.onrender.com'
 const kinds = [
@@ -69,6 +70,12 @@ async function setup(page) {
   await page.route(`${API}/dono/verificar`, (route) =>
     route.fulfill({ json: { ok: true } })
   )
+  await page.route(`${API}/dono/sessoes/sair`, (route) =>
+    route.fulfill({ json: { ok: true } })
+  )
+  await page.route(`${API}/dono/sessoes`, (route) =>
+    route.fulfill({ json: ownerSessionResponse })
+  )
   await page.route(`${API}/dono/cardapio`, (route) =>
     route.fulfill({ json: [] })
   )
@@ -83,7 +90,9 @@ async function setup(page) {
     async (route) => {
       const params = new URL(route.request().url()).searchParams
       queries.push(Object.fromEntries(params))
-      expect(route.request().headers()['x-api-key']).toBe('owner-test-only')
+      expect(route.request().headers().authorization).toBe(
+        `Bearer ${OWNER_TEST_TOKEN}`
+      )
       if (control.fail)
         return route.fulfill({
           status: 503,

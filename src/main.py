@@ -19,6 +19,7 @@ from src.routers.checkout import router as checkout_router
 from src.routers.retiradas import router as retiradas_router
 from src.routers.imagens import router as imagens_router
 from src.routers.estoque import router as estoque_router
+from src.routers.sessoes_dono import router as sessoes_dono_router
 from src.services.conciliacao_estoque import executar_periodicamente
 
 inicializar_banco()
@@ -71,3 +72,4 @@ app.include_router(checkout_router)
 app.include_router(retiradas_router)
 app.include_router(imagens_router)
 app.include_router(estoque_router)
+app.include_router(sessoes_dono_router)

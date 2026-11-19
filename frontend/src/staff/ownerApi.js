@@ -11,7 +11,7 @@ export function createOwnerBartendersApi({
     try {
       return await request(`${baseUrl}/dono/bartenders${path}`, {
         ...options,
-        headers: { 'X-API-Key': ownerKey },
+        ...(ownerKey && { headers: { 'X-API-Key': ownerKey } }),
         cache: 'no-store',
       })
     } catch (error) {

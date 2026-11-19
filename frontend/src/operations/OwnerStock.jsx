@@ -200,7 +200,11 @@ function Pending({ item, busy, onSave }) {
   )
 }
 
-export default function OwnerStock({ ownerKey, onBusyChange }) {
+export default function OwnerStock({
+  ownerKey,
+  onBusyChange,
+  request = fetchJson,
+}) {
   const [products, setProducts] = useState(null)
   const [search, setSearch] = useState('')
   const [pending, setPending] = useState([])
@@ -213,12 +217,12 @@ export default function OwnerStock({ ownerKey, onBusyChange }) {
   const alive = useRef(false)
   const api = useCallback(
     (path = '', options = {}) =>
-      fetchJson(`${API_URL}/dono/estoque${path}`, {
+      request(`${API_URL}/dono/estoque${path}`, {
         ...options,
-        headers: { 'X-API-Key': ownerKey },
+        ...(ownerKey && { headers: { 'X-API-Key': ownerKey } }),
         cache: 'no-store',
       }),
-    [ownerKey]
+    [ownerKey, request]
   )
 
   const load = useCallback(

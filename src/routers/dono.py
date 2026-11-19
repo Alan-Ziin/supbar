@@ -55,7 +55,8 @@ def preencher_produto(produto, dados):
 
 
 @router.get("/verificar")
-def verificar_chave():
+def verificar_chave(response: Response):
+    response.headers["Cache-Control"] = "no-store"
     return {"ok": True}
 
 

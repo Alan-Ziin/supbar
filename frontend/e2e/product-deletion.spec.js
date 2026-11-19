@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { OWNER_TEST_TOKEN, ownerSessionResponse } from './helpers/ownerSession'
 
 const API = 'https://supbar.onrender.com'
 const fixtures = [
@@ -34,6 +35,12 @@ test.beforeEach(async ({ page }) => {
   )
   await page.route(`${API}/dono/verificar`, (route) =>
     route.fulfill({ json: { ok: true } })
+  )
+  await page.route(`${API}/dono/sessoes/sair`, (route) =>
+    route.fulfill({ json: { ok: true } })
+  )
+  await page.route(`${API}/dono/sessoes`, (route) =>
+    route.fulfill({ json: ownerSessionResponse })
   )
 })
 async function enterOwner(page) {
@@ -114,8 +121,8 @@ for (const target of [fixtures[0], fixtures[2]]) {
     const calls = []
     await page.route(`${API}/dono/cardapio**`, async (route) => {
       const request = route.request()
-      expect(request.headers()['x-api-key']).toBe('chave-dono-ficticia')
-      expect(request.headers().authorization).toBeUndefined()
+      expect(request.headers().authorization).toBe(`Bearer ${OWNER_TEST_TOKEN}`)
+      expect(request.headers()['x-api-key']).toBeUndefined()
       calls.push(request.method())
       if (request.method() === 'GET') return route.fulfill({ json: products })
       expect(new URL(request.url()).pathname).toBe(

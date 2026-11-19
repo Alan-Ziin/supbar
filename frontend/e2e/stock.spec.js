@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { OWNER_TEST_TOKEN, ownerSessionResponse } from './helpers/ownerSession'
 
 const API = 'https://supbar.onrender.com'
 const client = '22222222-2222-4222-8222-222222222222'
@@ -96,11 +97,19 @@ async function seedOwner(page) {
   await page.route(`${API}/dono/verificar`, (route) =>
     route.fulfill({ json: { ok: true } })
   )
+  await page.route(`${API}/dono/sessoes/sair`, (route) =>
+    route.fulfill({ json: { ok: true } })
+  )
+  await page.route(`${API}/dono/sessoes`, (route) =>
+    route.fulfill({ json: ownerSessionResponse })
+  )
   await page.route(`${API}/dono/cardapio`, (route) =>
     route.fulfill({ json: [] })
   )
   await page.route(`${API}/dono/estoque`, (route) => {
-    expect(route.request().headers()['x-api-key']).toBe('owner-test-only')
+    expect(route.request().headers().authorization).toBe(
+      `Bearer ${OWNER_TEST_TOKEN}`
+    )
     return route.fulfill({ json: products })
   })
   await page.route(`${API}/dono/estoque/movimentos`, (route) =>

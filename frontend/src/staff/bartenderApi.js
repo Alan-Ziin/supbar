@@ -1,5 +1,6 @@
 import { fetchJson } from '../http.js'
 import { publicBartender } from './contracts.js'
+import { authStorage } from './sessionStore.js'
 import {
   clearBartenderSession,
   readBartenderSession,
@@ -8,7 +9,7 @@ import {
 
 export function createBartenderApi({
   baseUrl,
-  storage = globalThis.sessionStorage,
+  storage = authStorage,
   onUnauthorized = () => {},
   request = fetchJson,
 }) {
@@ -42,7 +43,9 @@ export function createBartenderApi({
   return {
     mode: 'api',
     hasSession: () => Boolean(readBartenderSession(storage)),
+    session: () => readBartenderSession(storage),
     async login({ login, senha }) {
+      const previous = readBartenderSession(storage)
       let data
       try {
         data = await request(`${baseUrl}/bartenders/login`, {
@@ -52,8 +55,11 @@ export function createBartenderApi({
         })
       } catch (error) {
         if (error.status === 401) {
-          clearBartenderSession(storage)
-          onUnauthorized()
+          const current = readBartenderSession(storage)
+          if (!current || current.access_token === previous?.access_token) {
+            clearBartenderSession(storage)
+            onUnauthorized()
+          }
         }
         throw error
       }

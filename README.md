@@ -23,7 +23,7 @@ Os meios de pagamento apresentados no checkout dependem da conta vendedora e da 
 
 ### Dono do estabelecimento
 
-- Área protegida por chave de acesso.
+- Entrada por chave, com sessão de até 8 horas para retomar o acesso no navegador.
 - Cadastro e edição de produtos.
 - Controle de disponibilidade no cardápio.
 - Contagem de estoque, composição dos combos e histórico de reservas, vendas e liberações na aba **Estoque**. [Configuração e testes](docs/ESTOQUE.md).
@@ -38,6 +38,7 @@ Os meios de pagamento apresentados no checkout dependem da conta vendedora e da 
 ### Bartender
 
 - Login individual.
+- Retomada da sessão de até 8 horas após recarregar ou reabrir o site.
 - Consulta dos pedidos pagos.
 - Leitura do QR Code pela câmera.
 - Conferência dos itens antes da entrega.
@@ -45,6 +46,8 @@ Os meios de pagamento apresentados no checkout dependem da conta vendedora e da 
 - Bloqueio de uma segunda retirada do mesmo pedido.
 
 Desativar uma conta ou redefinir sua senha encerra as sessões existentes.
+O dono e os bartenders preservam o acesso em falhas temporárias de conexão.
+[Funcionamento e testes das sessões](docs/SESSOES-EQUIPE.md).
 
 ## Como funciona
 

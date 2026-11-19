@@ -10,7 +10,7 @@ import OwnerStock from './operations/OwnerStock'
 import ProductImageDialog from './operations/ProductImageDialog'
 import KeyAccess from './operations/KeyAccess'
 import Icon from './Icon'
-import { fetchJson } from './http'
+import { createOwnerSessionApi, OWNER_SESSION_KEY } from './staff/ownerSession'
 import DeleteProductDialog from './operations/DeleteProductDialog'
 import { createOwnerProductsApi } from './operations/ownerProductsApi'
 
@@ -28,7 +28,10 @@ function formularioVazio() {
 function Dono() {
   const [area, setArea] = useState('cardapio')
   const [chaveDigitada, setChaveDigitada] = useState('')
-  const [chave, setChave] = useState('')
+  const [authenticated, setAuthenticated] = useState(false)
+  const [checking, setChecking] = useState(true)
+  const [restoreAttempt, setRestoreAttempt] = useState(0)
+  const [restoreError, setRestoreError] = useState('')
   const [produtos, setProdutos] = useState([])
   const [formulario, setFormulario] = useState(formularioVazio)
   const [editandoId, setEditandoId] = useState(null)
@@ -42,15 +45,44 @@ function Dono() {
   const [erro, setErro] = useState('')
   const [erroLista, setErroLista] = useState('')
   const [mensagem, setMensagem] = useState('')
-  const productsApi = useMemo(
-    () => createOwnerProductsApi({ baseUrl: API_URL, ownerKey: chave }),
-    [chave]
-  )
   const limparFormulario = useCallback(() => {
     editandoRef.current = null
     setEditandoId(null)
     setFormulario(formularioVazio())
   }, [])
+  const resetAccess = useCallback(() => {
+    setAuthenticated(false)
+    setArea('cardapio')
+    setChaveDigitada('')
+    setProdutos([])
+    setEditandoId(null)
+    setFormulario(formularioVazio())
+    setErroLista('')
+    setMensagem('')
+    setProdutoParaExcluir(null)
+    setProdutoFoto(null)
+    setExclusoesAConferir(new Set())
+    setRestoreError('')
+  }, [])
+  const sessionApi = useMemo(
+    () =>
+      createOwnerSessionApi({
+        baseUrl: API_URL,
+        onUnauthorized: () => {
+          resetAccess()
+          setErro('Seu acesso expirou. Informe a chave novamente.')
+        },
+      }),
+    [resetAccess]
+  )
+  useEffect(() => {
+    if (!authenticated) editandoRef.current = null
+  }, [authenticated])
+  const productsApi = useMemo(
+    () =>
+      createOwnerProductsApi({ baseUrl: API_URL, request: sessionApi.request }),
+    [sessionApi]
+  )
   const aplicarProdutos = useCallback(
     (dados) => {
       setProdutos(dados)
@@ -73,18 +105,63 @@ function Dono() {
     () =>
       createOwnerBartendersApi({
         baseUrl: API_URL,
-        ownerKey: chave,
-        onUnauthorized: () => {
-          setChave('')
-          setArea('cardapio')
-          setErro('Seu acesso expirou. Informe a chave novamente.')
-        },
+        request: sessionApi.request,
       }),
-    [chave]
+    [sessionApi]
   )
 
   useEffect(() => {
-    if (!chave) return
+    const controller = new AbortController()
+    async function restore() {
+      try {
+        if (sessionApi.hasSession()) {
+          await sessionApi.verify({ signal: controller.signal })
+          if (!controller.signal.aborted) {
+            setAuthenticated(true)
+            setRestoreError('')
+          }
+        }
+      } catch (failure) {
+        if (!controller.signal.aborted && failure.status !== 401)
+          setRestoreError(failure.message)
+      } finally {
+        if (!controller.signal.aborted) setChecking(false)
+      }
+    }
+    restore()
+    return () => controller.abort()
+  }, [sessionApi, restoreAttempt])
+
+  useEffect(() => {
+    function changed(event) {
+      if (event.key !== OWNER_SESSION_KEY && event.key !== null) return
+      if (event.newValue === null) sessionApi.clear()
+      resetAccess()
+      setErro('')
+      setChecking(true)
+      setRestoreAttempt((value) => value + 1)
+    }
+    window.addEventListener('storage', changed)
+    const current = sessionApi.session()
+    const timer = current
+      ? setTimeout(
+          () => {
+            if (!sessionApi.hasSession()) {
+              resetAccess()
+              setErro('Seu acesso expirou. Informe a chave novamente.')
+            }
+          },
+          Math.max(0, current.expires_at - Date.now())
+        )
+      : null
+    return () => {
+      window.removeEventListener('storage', changed)
+      clearTimeout(timer)
+    }
+  }, [sessionApi, resetAccess, authenticated, restoreAttempt])
+
+  useEffect(() => {
+    if (!authenticated) return
 
     const controller = new AbortController()
 
@@ -113,7 +190,7 @@ function Dono() {
 
     carregar()
     return () => controller.abort()
-  }, [chave, versaoLista, productsApi, aplicarProdutos])
+  }, [authenticated, versaoLista, productsApi, aplicarProdutos])
 
   function alterarCampo(campo, valor) {
     setFormulario((atual) => ({ ...atual, [campo]: valor }))
@@ -127,11 +204,9 @@ function Dono() {
     const valorChave = chaveDigitada.trim()
 
     try {
-      await fetchJson(`${API_URL}/dono/verificar`, {
-        headers: { 'X-API-Key': valorChave },
-      })
-
-      setChave(valorChave)
+      await sessionApi.login(valorChave)
+      setAuthenticated(true)
+      setRestoreError('')
       setChaveDigitada('')
     } catch (falha) {
       setErro(
@@ -145,12 +220,8 @@ function Dono() {
   }
 
   async function enviar(caminho, corpo) {
-    return fetchJson(`${API_URL}${caminho}`, {
+    return sessionApi.request(`${API_URL}${caminho}`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-API-Key': chave,
-      },
       body: corpo,
     })
   }
@@ -235,18 +306,16 @@ function Dono() {
     }
   }
 
-  function sair() {
-    setArea('cardapio')
-    setChave('')
-    setChaveDigitada('')
-    setProdutos([])
-    limparFormulario()
+  async function sair() {
+    resetAccess()
     setErro('')
-    setErroLista('')
-    setMensagem('')
-    setProdutoParaExcluir(null)
-    setProdutoFoto(null)
-    setExclusoesAConferir(new Set())
+    try {
+      await sessionApi.logout()
+    } catch {
+      setErro(
+        'Você saiu deste navegador. O servidor não confirmou o encerramento; o acesso remoto permanece válido até expirar ou a chave ser alterada.'
+      )
+    }
   }
 
   function concluirExclusao(id, atualizarLista) {
@@ -261,7 +330,40 @@ function Dono() {
     if (atualizarLista) setVersaoLista((valor) => valor + 1)
   }
 
-  if (!chave) {
+  if (checking || (!authenticated && restoreError)) {
+    return (
+      <OperationsLayout>
+        <OperationNotice
+          variant={checking ? 'loading' : 'error'}
+          title={
+            checking
+              ? 'Verificando acesso…'
+              : 'Seu acesso está guardado neste navegador.'
+          }
+        >
+          {!checking && (
+            <>
+              <p>{restoreError}</p>
+              <button
+                className="ops-button ops-button-primary"
+                onClick={() => {
+                  setChecking(true)
+                  setRestoreAttempt((value) => value + 1)
+                }}
+              >
+                Tentar recuperar acesso
+              </button>
+              <button className="ops-button ops-button-outline" onClick={sair}>
+                Sair deste acesso
+              </button>
+            </>
+          )}
+        </OperationNotice>
+      </OperationsLayout>
+    )
+  }
+
+  if (!authenticated) {
     return (
       <OperationsLayout>
         <KeyAccess
@@ -274,7 +376,10 @@ function Dono() {
           onSubmit={entrar}
           busy={ocupado}
           error={erro}
-        />
+        >
+          Seu acesso será lembrado neste navegador por até 8 horas. Use “Sair”
+          ao terminar.
+        </KeyAccess>
       </OperationsLayout>
     )
   }
@@ -371,9 +476,11 @@ function Dono() {
       {area === 'bartenders' && (
         <BartendersPanel headingLevel={2} service={bartendersApi} />
       )}
-      {area === 'retiradas' && <OwnerWithdrawals ownerKey={chave} />}
+      {area === 'retiradas' && (
+        <OwnerWithdrawals request={sessionApi.request} />
+      )}
       {area === 'estoque' && (
-        <OwnerStock ownerKey={chave} onBusyChange={setOcupado} />
+        <OwnerStock request={sessionApi.request} onBusyChange={setOcupado} />
       )}
       {produtoFoto && (
         <ProductImageDialog

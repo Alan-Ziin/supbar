@@ -7,7 +7,7 @@ import './withdrawals.css'
 const dinheiro = (valor) =>
   Number(valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 
-function Registro({ registro, ownerKey }) {
+function Registro({ registro, ownerKey, request }) {
   const [documento, setDocumento] = useState(null)
   const [carregando, setCarregando] = useState(false)
   const [erro, setErro] = useState('')
@@ -22,14 +22,11 @@ function Registro({ registro, ownerKey }) {
     setCarregando(true)
     setErro('')
     try {
-      const dados = await fetchJson(
-        `${API_URL}/dono/retiradas/${registro.id}`,
-        {
-          headers: { 'X-API-Key': ownerKey },
-          cache: 'no-store',
-          signal: controller.signal,
-        }
-      )
+      const dados = await request(`${API_URL}/dono/retiradas/${registro.id}`, {
+        ...(ownerKey && { headers: { 'X-API-Key': ownerKey } }),
+        cache: 'no-store',
+        signal: controller.signal,
+      })
       if (!controller.signal.aborted) setDocumento(dados.pagador.documento)
     } catch (falha) {
       if (!controller.signal.aborted) setErro(falha.message)
@@ -127,7 +124,7 @@ function Registro({ registro, ownerKey }) {
   )
 }
 
-export default function OwnerWithdrawals({ ownerKey }) {
+export default function OwnerWithdrawals({ ownerKey, request = fetchJson }) {
   const [busca, setBusca] = useState('')
   const [consulta, setConsulta] = useState({
     pedido: '',
@@ -148,14 +145,11 @@ export default function OwnerWithdrawals({ ownerKey }) {
       if (consulta.pedido) parametros.set('pedido_id', consulta.pedido)
       if (consulta.cursor) parametros.set('antes_de', consulta.cursor)
       try {
-        const dados = await fetchJson(
-          `${API_URL}/dono/retiradas?${parametros}`,
-          {
-            headers: { 'X-API-Key': ownerKey },
-            cache: 'no-store',
-            signal: controller.signal,
-          }
-        )
+        const dados = await request(`${API_URL}/dono/retiradas?${parametros}`, {
+          ...(ownerKey && { headers: { 'X-API-Key': ownerKey } }),
+          cache: 'no-store',
+          signal: controller.signal,
+        })
         if (!Array.isArray(dados.registros))
           throw new Error('Resposta inválida do histórico.')
         if (!controller.signal.aborted) setResultado(dados)
@@ -167,7 +161,7 @@ export default function OwnerWithdrawals({ ownerKey }) {
     }
     carregar()
     return () => controller.abort()
-  }, [ownerKey, consulta])
+  }, [ownerKey, consulta, request])
 
   function atualizar() {
     setConsulta((atual) => ({
@@ -253,7 +247,12 @@ export default function OwnerWithdrawals({ ownerKey }) {
       )}
       {!carregando &&
         resultado?.registros.map((registro) => (
-          <Registro key={registro.id} registro={registro} ownerKey={ownerKey} />
+          <Registro
+            key={registro.id}
+            registro={registro}
+            ownerKey={ownerKey}
+            request={request}
+          />
         ))}
       {!carregando && resultado?.proximo_cursor && (
         <button

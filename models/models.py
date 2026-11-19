@@ -117,6 +117,14 @@ class SessaoBartender(Base):
         index=True,
     )
 
+class SessaoDono(Base):
+    __tablename__ = "sessoes_dono"
+
+    token_hash = Column(String(64), primary_key=True)
+    chave_hash = Column(String(64), nullable=False)
+    expira_em = Column(DateTime(timezone=True), nullable=False, index=True)
+
+
 class TentativaPagamento(Base):
     """Uma tentativa por chave; nenhum dado bruto de cartão é persistido."""
     __tablename__ = "tentativas_pagamento"

@@ -6,6 +6,10 @@ import { createBartenderApi } from './bartenderApi'
 import BartenderLogin from './BartenderLogin'
 import OperationsLayout from '../operations/OperationsLayout'
 import OperationNotice from '../operations/OperationNotice'
+import {
+  BARTENDER_SESSION_KEY,
+  clearBartenderSession,
+} from './bartenderSession'
 
 export default function BartenderArea() {
   const path = usePathname()
@@ -53,6 +57,36 @@ export default function BartenderArea() {
   }, [api, attempt])
 
   useEffect(() => {
+    function changed(event) {
+      if (event.key !== BARTENDER_SESSION_KEY && event.key !== null) return
+      if (event.newValue === null) clearBartenderSession()
+      setAccount(null)
+      setChecking(true)
+      setRetry(false)
+      setMessage('')
+      setAttempt((value) => value + 1)
+    }
+    window.addEventListener('storage', changed)
+    const current = api.session()
+    const timer = current
+      ? setTimeout(
+          () => {
+            if (!api.hasSession()) {
+              setAccount(null)
+              setMessage('Sua sessão terminou. Entre novamente.')
+              navigate('/bartender/login')
+            }
+          },
+          Math.max(0, current.expires_at - Date.now())
+        )
+      : null
+    return () => {
+      window.removeEventListener('storage', changed)
+      clearTimeout(timer)
+    }
+  }, [api, account, attempt])
+
+  useEffect(() => {
     if (checking) return
     const destination = account ? '/bartender/bar' : '/bartender/login'
     if (path !== destination) navigate(destination)
@@ -98,16 +132,21 @@ export default function BartenderArea() {
         </OperationNotice>
       ) : account ? (
         <Bar api={api} onLogout={logout} />
+      ) : retry ? (
+        <OperationNotice title="Sua sessão está guardada neste navegador.">
+          <p>Não foi possível conferir o acesso agora. Tente reconectar.</p>
+          <button
+            className="ops-button ops-button-primary"
+            onClick={verifySession}
+          >
+            Tentar recuperar sessão
+          </button>
+          <button className="ops-button ops-button-outline" onClick={logout}>
+            Sair deste acesso
+          </button>
+        </OperationNotice>
       ) : (
         <>
-          {retry && (
-            <button
-              className="ops-button ops-button-outline ops-recover-session"
-              onClick={verifySession}
-            >
-              Tentar recuperar sessão
-            </button>
-          )}
           <BartenderLogin service={api} onAuthenticated={verifySession} />
         </>
       )}

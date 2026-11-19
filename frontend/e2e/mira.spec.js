@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { ownerSessionResponse } from './helpers/ownerSession'
 
 const API = 'https://supbar.onrender.com'
 test.beforeEach(async ({ page }) => {
@@ -117,6 +118,12 @@ test('azul do cliente não altera acesso, texto e portal da área do dono', asyn
 }) => {
   await page.route(`${API}/dono/verificar`, (route) =>
     route.fulfill({ json: { ok: true } })
+  )
+  await page.route(`${API}/dono/sessoes/sair`, (route) =>
+    route.fulfill({ json: { ok: true } })
+  )
+  await page.route(`${API}/dono/sessoes`, (route) =>
+    route.fulfill({ json: ownerSessionResponse })
   )
   await page.route(`${API}/dono/cardapio`, (route) =>
     route.fulfill({ json: [] })

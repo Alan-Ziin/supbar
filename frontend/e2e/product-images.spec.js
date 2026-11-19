@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { OWNER_TEST_TOKEN, ownerSessionResponse } from './helpers/ownerSession'
 import { Buffer } from 'node:buffer'
 
 const API = 'https://supbar.onrender.com'
@@ -33,6 +34,12 @@ test.beforeEach(async ({ page }) => {
   await page.route(`${API}/dono/verificar`, (route) =>
     route.fulfill({ json: { ok: true } })
   )
+  await page.route(`${API}/dono/sessoes/sair`, (route) =>
+    route.fulfill({ json: { ok: true } })
+  )
+  await page.route(`${API}/dono/sessoes`, (route) =>
+    route.fulfill({ json: ownerSessionResponse })
+  )
 })
 
 async function abrir(page) {
@@ -57,7 +64,9 @@ test('dono envia, troca e remove foto sem excluir o produto', async ({
     route.fulfill({ json: [current] })
   )
   await page.route(`${API}/dono/cardapio/1/imagem`, (route) => {
-    expect(route.request().headers()['x-api-key']).toBe('owner-unit-only')
+    expect(route.request().headers().authorization).toBe(
+      `Bearer ${OWNER_TEST_TOKEN}`
+    )
     expect(route.request().headers()['content-type']).toContain(
       'multipart/form-data; boundary='
     )
@@ -133,24 +142,20 @@ test('fechar descarta seleção e arquivos inadequados são barrados antes do en
     return route.fulfill({ json: produto })
   })
   let dialog = await abrir(page)
-  await dialog
-    .locator('input[type="file"]')
-    .setInputFiles({
-      name: 'foto.svg',
-      mimeType: 'image/svg+xml',
-      buffer: Buffer.from('<svg/>'),
-    })
+  await dialog.locator('input[type="file"]').setInputFiles({
+    name: 'foto.svg',
+    mimeType: 'image/svg+xml',
+    buffer: Buffer.from('<svg/>'),
+  })
   await expect(dialog.getByRole('alert')).toContainText('JPEG, PNG ou WebP')
   await expect(
     dialog.getByRole('button', { name: 'Salvar foto', exact: true })
   ).toBeDisabled()
-  await dialog
-    .locator('input[type="file"]')
-    .setInputFiles({
-      name: 'grande.png',
-      mimeType: 'image/png',
-      buffer: Buffer.alloc(5 * 1024 * 1024 + 1),
-    })
+  await dialog.locator('input[type="file"]').setInputFiles({
+    name: 'grande.png',
+    mimeType: 'image/png',
+    buffer: Buffer.alloc(5 * 1024 * 1024 + 1),
+  })
   await expect(dialog.getByRole('alert')).toContainText('no máximo 5 MB')
   await dialog.locator('input[type="file"]').setInputFiles(photo)
   await dialog

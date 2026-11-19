@@ -104,6 +104,10 @@ export default function BartenderLogin({ service, onAuthenticated }) {
               </p>
             )}
             <p className="staff-login-help">
+              Seu acesso será lembrado neste navegador por até 8 horas. Use
+              “Sair” ao terminar.
+            </p>
+            <p className="staff-login-help">
               Esqueceu a senha? Peça uma redefinição à pessoa responsável pelo
               bar.
             </p>

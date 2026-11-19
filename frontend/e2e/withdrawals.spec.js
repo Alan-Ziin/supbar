@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { OWNER_TEST_TOKEN, ownerSessionResponse } from './helpers/ownerSession'
 
 const API = 'https://supbar.onrender.com'
 const registro = {
@@ -27,6 +28,12 @@ test.beforeEach(async ({ page }) => {
   await page.route(`${API}/dono/verificar`, (route) =>
     route.fulfill({ json: { ok: true } })
   )
+  await page.route(`${API}/dono/sessoes/sair`, (route) =>
+    route.fulfill({ json: { ok: true } })
+  )
+  await page.route(`${API}/dono/sessoes`, (route) =>
+    route.fulfill({ json: ownerSessionResponse })
+  )
   await page.route(`${API}/dono/cardapio`, (route) =>
     route.fulfill({ json: [] })
   )
@@ -46,7 +53,9 @@ test('dono consulta snapshot, revela documento sob demanda e sair limpa o histó
 }) => {
   let detalhes = 0
   await page.route(`${API}/dono/retiradas**`, (route) => {
-    expect(route.request().headers()['x-api-key']).toBe('owner-unit-only')
+    expect(route.request().headers().authorization).toBe(
+      `Bearer ${OWNER_TEST_TOKEN}`
+    )
     const caminho = new URL(route.request().url()).pathname
     if (caminho.endsWith('/29')) {
       detalhes++

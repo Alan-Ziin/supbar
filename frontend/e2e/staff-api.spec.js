@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { OWNER_TEST_TOKEN, ownerSessionResponse } from './helpers/ownerSession'
 
 const API = 'https://supbar.onrender.com'
 const SESSION_KEY = 'supbar.bartender.session.v1'
@@ -29,9 +30,15 @@ test.beforeEach(async ({ page }) => {
 })
 
 async function ownerLogin(page) {
-  await page.route(`${API}/dono/verificar`, async (route) => {
+  await page.route(`${API}/dono/verificar`, (route) =>
+    route.fulfill({ json: { ok: true } })
+  )
+  await page.route(`${API}/dono/sessoes/sair`, (route) =>
+    route.fulfill({ json: { ok: true } })
+  )
+  await page.route(`${API}/dono/sessoes`, async (route) => {
     expect(route.request().headers()['x-api-key']).toBe('chave-dono-ficticia')
-    await route.fulfill({ json: { ok: true } })
+    await route.fulfill({ json: ownerSessionResponse })
   })
   await page.route(`${API}/dono/cardapio`, (route) =>
     route.fulfill({ json: [] })
@@ -84,7 +91,7 @@ async function assertLoggedOut(page) {
     page.getByRole('heading', { name: 'Entrar como bartender.' })
   ).toBeVisible()
   expect(
-    await page.evaluate((key) => sessionStorage.getItem(key), SESSION_KEY)
+    await page.evaluate((key) => localStorage.getItem(key), SESSION_KEY)
   ).toBeNull()
   expect(await page.evaluate(() => sessionStorage.getItem('chave_bar'))).toBe(
     'chave-legada'
@@ -129,8 +136,8 @@ test('dono autentica, lista, cria, copia, altera status e redefine usando contra
   await page.route(`${API}/dono/bartenders**`, async (route) => {
     const request = route.request()
     const path = new URL(request.url()).pathname
-    expect(request.headers()['x-api-key']).toBe('chave-dono-ficticia')
-    expect(request.headers().authorization).toBeUndefined()
+    expect(request.headers().authorization).toBe(`Bearer ${OWNER_TEST_TOKEN}`)
+    expect(request.headers()['x-api-key']).toBeUndefined()
     calls.push({ path, method: request.method(), body: request.postDataJSON() })
     if (path.endsWith('/status')) {
       active = request.postDataJSON().ativo
@@ -272,8 +279,8 @@ test('login real, /me, retomada e logout mantêm token separado e não persistem
     local: JSON.stringify(localStorage),
     session: JSON.stringify(sessionStorage),
   }))
-  expect(storage.local).not.toContain(token)
-  expect(storage.session).toContain(token)
+  expect(storage.local).toContain(token)
+  expect(storage.session).not.toContain(token)
   expect(storage.session + storage.local).not.toContain('Ex7!mP2a')
   await page.reload()
   await expect(
@@ -426,7 +433,9 @@ test('bar legado usa somente chave, inclusive no POST com origem configurada', a
   await page.getByRole('button', { name: 'Sair', exact: true }).click()
   expect(
     await page.evaluate(
-      (key) => JSON.parse(sessionStorage.getItem(key)).access_token,
+      (key) =>
+        JSON.parse(localStorage.getItem(key) || sessionStorage.getItem(key))
+          .access_token,
       SESSION_KEY
     )
   ).toBe(token)

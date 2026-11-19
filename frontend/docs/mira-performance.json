@@ -159,5 +159,7 @@
   ],
   "date": "2026-11-18",
   "physical_device": false,
-  "note": "Laboratório headless, API com fixtures. Sem homologação de celular físico, GPU, bateria ou rede da API real."
+  "note": "Laboratório headless, API com fixtures. Sem homologação de celular físico, GPU, bateria ou rede da API real.",
+  "revision": "4a88f79262bfd517ff03381102ef18749ceff46f",
+  "historical_note": "Medição anterior com foto no hero. A versão atual usa azul liso e não baixa imagem de hero; métricas não foram medidas novamente."
 }

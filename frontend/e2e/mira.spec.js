@@ -21,21 +21,29 @@ test.beforeEach(async ({ page }) => {
   )
 })
 
-test('Mira usa imagem azul pronta e pausa as seis animações fora do hero e por ação do cliente', async ({
+test('Mira usa hero azul liso sem baixar foto e pausa as seis animações fora dele', async ({
   page,
 }) => {
+  const heroImages = []
+  page.on('request', (request) => {
+    if (/supbarHero/.test(request.url())) heroImages.push(request.url())
+  })
   await page.goto('/')
   const stars = page.locator('.mira-star, .mira-eye')
   await expect(stars).toHaveCount(6)
-  await expect(page.locator('.hero-image')).toHaveJSProperty('complete', true)
-  expect(
-    await page.locator('.hero-image').evaluate((image) => image.currentSrc)
-  ).toMatch(/supbarHero-mira-\d+\.webp$/)
-  await expect(page.locator('.hero-image')).toHaveCSS('filter', 'none')
-  await expect(page.locator('.hero-image')).toHaveCSS(
-    'mix-blend-mode',
-    'normal'
+  await expect(page.locator('.hero-image-wrap')).toHaveCSS(
+    'background-color',
+    'rgb(31, 30, 254)'
   )
+  await expect(page.locator('.hero-image-wrap img')).toHaveCount(0)
+  for (const pseudo of ['::before', '::after']) {
+    expect(
+      await page
+        .locator('.hero-image-wrap')
+        .evaluate((el, part) => getComputedStyle(el, part).content, pseudo)
+    ).toBe('none')
+  }
+  expect(heroImages).toEqual([])
   await page
     .getByRole('button', { name: 'Pausar animações', exact: true })
     .click()

@@ -2,14 +2,16 @@
 
 Implementação de `supbar-mira-cardapio.md` e `supbar-mira-cardapio.patch`, fornecidos
 pelo usuário, sobre a main `e51f238`. O patch com imagens binárias aplicou sem
-conflitos. Branch de revisão: `codex/mira-cardapio`.
+conflitos. Branch original: `codex/mira-cardapio`. Ajuste posterior do hero:
+`codex/hero-azul-liso`.
 
 ## Escopo
 
 O tema azul elétrico `#1f1efe` e papel `#f7f7f5` alcança cardápio, busca, categorias,
 carrinho, ajuda, Meus pedidos e QR ampliado. Archivo nos títulos, Instrument Serif
-itálica no apoio e Inter nos textos. O hero usa a foto azul já processada, três
-estrelas com olhos em SVG, entrada com mudança de peso e CTA para o cardápio.
+itálica no apoio e Inter nos textos. O hero usa fundo azul liso, três estrelas com olhos em SVG, entrada com mudança
+de peso e CTA para o cardápio. Foto, gradiente e textura foram retirados do hero
+conforme o ajuste solicitado; as seis imagens azuis sem uso foram removidas.
 
 Checkout e operação mantêm a identidade preta/rosa. Autenticação, contratos da API,
 pagamentos, carrinho persistido, fotos dos produtos e histórico de retiradas não
@@ -17,7 +19,8 @@ foram alterados. O QR permanece preto sobre branco para leitura.
 
 Anton e Space Mono continuam disponíveis para a operação e checkout. Fontes e
 desenhos da Mira são as aproximações fornecidas no patch; não há nova dependência
-npm. Imagens novas vêm do próprio patch e não substituem os originais preservados.
+npm. A textura de papel fora do hero vem do patch; os arquivos originais do
+projeto continuam preservados.
 
 ## Ajustes durante a integração
 
@@ -45,8 +48,11 @@ npm run build
 npm run test:e2e
 ```
 
-**Resultado final:** 58/58 unitários, 136/136 e2e, lint e build aprovados.
-Nenhuma queda do Chromium na execução final (3,7 minutos).
+**Revisão original:** 58/58 unitários, 136/136 e2e, lint e build aprovados.
+Nenhuma queda do Chromium na execução original (3,7 minutos).
+
+Após o ajuste para fundo azul liso: **28/28 e2e afetados**, lint e build aprovados.
+O teste confere fundo azul, ausência de foto/requisição de hero e animações.
 
 Os testes e2e usam Chromium em desktop e celular, com API, câmera e SDK de pagamento
 interceptados. Não fazem pedidos, uploads ou cobranças reais. Incluem busca, ajuda,
@@ -54,7 +60,11 @@ categorias, persistência, fotos, criação de pedido/checkout, QR, pausa, movim
 reduzido, fontes indisponíveis e larguras de 320 a 1440 px. As regressões de dono,
 bar, login, pagamentos e histórico também fazem parte da suíte completa.
 
-## Desempenho — laboratório, sem aparelho físico
+## Medições anteriores — laboratório, sem aparelho físico
+
+**Histórico:** as medições abaixo são da revisão `4a88f79`, ainda com foto no
+hero. Não representam uma nova medição da versão com fundo azul liso. A versão
+atual não baixa imagem de hero, conforme o teste de rede em desktop/celular.
 
 Medição do **build de produção** em Chromium 156, viewport 390×664, DPR 3, CPU
 limitada em 6×, download de 1,6 Mbps e latência de 150 ms. Três contextos novos,
@@ -80,9 +90,8 @@ comparação de pontuação entre marcas. [Dados das medições](mira-performanc
 | 1672 px | 288,2 KiB | 92,9 KiB | 67,8% |
 
 O celular emulado com DPR 3 selecionou a imagem de 1672 px; a versão menor não é
-necessariamente a escolhida por todo celular. A textura adiciona 24,2 KiB. A foto
-não usa filtros ou mistura de cores em tempo real; a textura não é uma camada fixa
-sobre a tela inteira.
+necessariamente a escolhida por todo celular. A textura de papel fora do hero adiciona 24,2 KiB e não é uma camada fixa
+sobre a tela inteira. As fotos da tabela foram removidas da versão atual.
 
 O piscar foi mantido. Em amostras de 3 s, desativá-lo reduziu um pouco o trabalho de
 estilos, sem uma diferença consistente no intervalo dos frames medido. A pausa

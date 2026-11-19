@@ -56,22 +56,16 @@
 }
 
 /* ---------- Textura de papel/risografia ----------
-   Vai no fundo da página (e no hero), não numa camada fixa sobre a tela:
+   Vai só no fundo da página; o hero mantém azul liso, sem textura:
    assim não custa uma recomposição da tela inteira a cada quadro. */
 .supbar-app:not(.ops-app) {
   --grain: url(/assets/mira-grain.png);
   background-image: var(--grain);
   background-size: 240px 240px;
 }
+.hero-image-wrap::before,
 .hero-image-wrap::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  pointer-events: none;
-  opacity: 0.35;
-  background-image: var(--grain);
-  background-size: 240px 240px;
+  content: none;
 }
 
 /* ---------- Faixa superior (azul, texto branco, minúsculas pesadas) ---------- */
@@ -291,19 +285,6 @@
   border-radius: 2px;
   background: var(--blue);
 }
-/* a foto já vem processada em azul (supbarHero-mira-*), então não há
-   mix-blend-mode nem filter em tempo real: renderização barata */
-.hero-image {
-  object-position: 62% 55%;
-}
-.hero-image-wrap::before {
-  background: linear-gradient(
-    90deg,
-    rgb(31 30 254 / 0.97) 0%,
-    rgb(31 30 254 / 0.72) 42%,
-    rgb(31 30 254 / 0) 80%
-  );
-}
 .hero-chip {
   border-color: #ffffffb3;
   background: transparent;
@@ -467,14 +448,6 @@
 @media (max-width: 650px) {
   .hero-image-wrap {
     min-height: 600px;
-  }
-  .hero-image-wrap::before {
-    background: linear-gradient(
-      0deg,
-      rgb(31 30 254 / 0.97) 0%,
-      rgb(31 30 254 / 0.8) 50%,
-      rgb(31 30 254 / 0) 100%
-    );
   }
   /* as estrelas ficam no alto; o texto começa abaixo delas */
   .hero-stamp.mira-stars {

@@ -49,7 +49,7 @@ O botão **Ver cardápio**, dentro do hero com título e subtítulo, leva direta
 
 1. `POST /clientes` cria a identificação anônima, preservada em `localStorage.uuid_cliente`.
 2. `GET /cardapio` fornece os itens disponíveis. A interface oferece busca, Bebidas/Combos e categorias adicionais retornadas pela API.
-3. O carrinho persistido aceita até 20 produtos diferentes e 20 unidades por produto.
+3. O carrinho aceita até 10 unidades no total por pedido, somando bebidas e combos. Um combo conta como uma unidade. O limite vale no cardápio, detalhe, carrinho e API. Carrinhos antigos são ajustados ao restaurar; pedidos já criados são preservados.
 4. `POST /pedido` envia somente `uuid_client` e `itens: [{ item_id, quantidade }]`. O backend calcula o valor da compra.
 5. Em **Meus pedidos**, **Pagar pedido** abre `/checkout/{id}` no SUPBAR. A tela consulta o resumo/status da API e oferece Pix ou cartão pelo SDK. Pedidos legados continuam pelo pagamento anterior indicado pelo servidor.
 6. `GET /clientes/{uuid}/pedidos` atualiza a situação a cada cinco segundos. O frontend aguarda a confirmação do backend; parâmetros da URL de retorno não confirmam pagamento.

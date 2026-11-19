@@ -10,6 +10,7 @@ O SUPBAR conecta o cliente, o estabelecimento e a equipe do balcão em um único
 
 - Consulta do cardápio organizado por categorias.
 - Carrinho com seleção de quantidades e cálculo do total.
+- Até 10 unidades no total por pedido, somando bebidas e combos, com validação no servidor.
 - Identificação automática no navegador, sem formulário de cadastro.
 - Pagamento em checkout hospedado pelo Mercado Pago.
 - Acompanhamento dos pedidos e da confirmação do pagamento.

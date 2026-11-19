@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   alterarQuantidade,
+  MAX_UNIDADES_PEDIDO,
   categoriaDo,
   montarPedido,
   normalizarBusca,
@@ -10,27 +11,41 @@ import {
 } from '../src/cart.js'
 import { podeRetirar, textoSituacao } from '../src/orders.js'
 
-test('quantidades ficam entre zero e vinte e itens zerados saem do carrinho', () => {
-  assert.deepEqual(alterarQuantidade({ 1: 20 }, 1, 1), { 1: 20 })
+test('pedido tem até dez unidades e itens zerados saem do carrinho', () => {
+  assert.equal(MAX_UNIDADES_PEDIDO, 10)
+  assert.deepEqual(alterarQuantidade({ 1: 10 }, 1, 1), { 1: 10 })
   assert.deepEqual(alterarQuantidade({ 1: 1 }, 1, -1), {})
   assert.deepEqual(alterarQuantidade({}, 1, -1), {})
 })
 
-test('limite de vinte produtos não impede alterar um produto existente', () => {
-  const cart = Object.fromEntries(
-    Array.from({ length: 20 }, (_, i) => [String(i + 1), 1])
-  )
-  assert.equal(Object.keys(alterarQuantidade(cart, 21, 1)).length, 20)
-  assert.equal(alterarQuantidade(cart, 1, 1)[1], 2)
+test('limite soma produtos diferentes e diminuir libera espaço para outro item', () => {
+  const cart = { 1: 6, 2: 4 }
+  assert.deepEqual(alterarQuantidade(cart, 3, 1), cart)
+  assert.deepEqual(alterarQuantidade(cart, 1, 1), cart)
+  const reduced = alterarQuantidade(cart, 1, -1)
+  assert.deepEqual(alterarQuantidade(reduced, 3, 1), { 1: 5, 2: 4, 3: 1 })
+  assert.deepEqual(alterarQuantidade({ 1: 8 }, 2, 9), { 1: 8, 2: 2 })
 })
 
 test('estado persistido inválido não cria quantidades negativas, fracionadas ou identificadores estranhos', () => {
   assert.deepEqual(sanitizarCarrinho({ 1: 3, 2: -2, 3: 1.5, abc: 2, 4: 60 }), {
     1: 3,
-    4: 20,
+    4: 7,
   })
   assert.deepEqual(sanitizarCarrinho(null), {})
   assert.deepEqual(sanitizarCarrinho([1, 2]), {})
+})
+
+test('carrinho antigo é limitado a dez unidades no total, inclusive após recarregar', () => {
+  assert.deepEqual(sanitizarCarrinho({ 1: 20, 2: 20 }), { 1: 10 })
+  assert.deepEqual(sanitizarCarrinho({ 1: 6, 2: 7, 3: 5 }), { 1: 6, 2: 4 })
+  const restored = sanitizarCarrinho(
+    Object.fromEntries(Array.from({ length: 20 }, (_, i) => [i + 1, 1]))
+  )
+  assert.equal(
+    Object.values(restored).reduce((sum, qty) => sum + qty, 0),
+    10
+  )
 })
 
 test('resumo ignora itens fora do cardápio e calcula valores em centavos', () => {

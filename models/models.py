@@ -1,12 +1,13 @@
 from sqlalchemy import Column, Integer, String, ForeignKey, DateTime, Numeric, Boolean, text, Text, JSON
 from sqlalchemy.orm import declarative_base, relationship
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from decimal import Decimal
 import uuid
 from typing import Literal
 from datetime import datetime, timezone
 
 Base = declarative_base()
+MAX_UNIDADES_PEDIDO = 10
 
 class Client(Base):
     __tablename__ = "clients"
@@ -66,11 +67,17 @@ class NovoItem(BaseModel):
 
 class ItemCarrinho(BaseModel):
     item_id: int
-    quantidade: int = Field(gt=0, le=20)
+    quantidade: int = Field(gt=0, le=MAX_UNIDADES_PEDIDO)
 
 class ListaPedido(BaseModel):
     uuid_client: str
-    itens: list[ItemCarrinho] = Field(min_length=1, max_length=20)
+    itens: list[ItemCarrinho] = Field(min_length=1, max_length=MAX_UNIDADES_PEDIDO)
+
+    @model_validator(mode="after")
+    def limitar_unidades(self):
+        if sum(item.quantidade for item in self.itens) > MAX_UNIDADES_PEDIDO:
+            raise ValueError(f"O pedido pode ter no máximo {MAX_UNIDADES_PEDIDO} unidades no total.")
+        return self
 
 class Bartender(Base):
     __tablename__ = "bartenders"

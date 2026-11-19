@@ -1,4 +1,5 @@
 export const CART_KEY = 'supbar.carrinho.v1'
+export const MAX_UNIDADES_PEDIDO = 10
 
 export function categoriaDo(item) {
   const tipo = String(item.tipo || 'Outros').trim() || 'Outros'
@@ -17,23 +18,28 @@ export function normalizarBusca(texto) {
 
 export function sanitizarCarrinho(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
-  return Object.fromEntries(
-    Object.entries(value)
-      .filter(
-        ([id, qty]) => /^\d+$/.test(id) && Number.isInteger(qty) && qty > 0
-      )
-      .slice(0, 20)
-      .map(([id, qty]) => [id, Math.min(qty, 20)])
-  )
+  const resultado = {}
+  let restantes = MAX_UNIDADES_PEDIDO
+  for (const [id, qty] of Object.entries(value)) {
+    if (!/^\d+$/.test(id) || !Number.isSafeInteger(qty) || qty <= 0) continue
+    const quantidade = Math.min(qty, restantes)
+    resultado[id] = quantidade
+    restantes -= quantidade
+    if (!restantes) break
+  }
+  return resultado
 }
 
 export function alterarQuantidade(carrinho, id, delta) {
   const atual = sanitizarCarrinho(carrinho)
   const chave = String(id)
-  if (!/^\d+$/.test(chave)) return atual
-  if (!atual[chave] && delta > 0 && Object.keys(atual).length >= 20)
-    return atual
-  const quantidade = Math.min(20, Math.max(0, (atual[chave] || 0) + delta))
+  if (!/^\d+$/.test(chave) || !Number.isSafeInteger(delta)) return atual
+  const total = Object.values(atual).reduce(
+    (soma, quantidade) => soma + quantidade,
+    0
+  )
+  const limite = MAX_UNIDADES_PEDIDO - total + (atual[chave] || 0)
+  const quantidade = Math.min(limite, Math.max(0, (atual[chave] || 0) + delta))
   if (quantidade) atual[chave] = quantidade
   else delete atual[chave]
   return atual

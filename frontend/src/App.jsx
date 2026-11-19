@@ -3,6 +3,7 @@ import { EVENT_NAME, identificarCliente, request } from './api'
 import {
   alterarQuantidade,
   CART_KEY,
+  MAX_UNIDADES_PEDIDO,
   categoriaDo,
   moeda,
   montarPedido,
@@ -40,7 +41,7 @@ function Quantity({
   onChange,
   label,
   disabled = false,
-  max = 20,
+  max = MAX_UNIDADES_PEDIDO,
   min = 0,
 }) {
   return (
@@ -75,8 +76,15 @@ function Quantity({
   )
 }
 
-function ProductDetails({ item, existing, onAdd, onClose, disabled }) {
-  const max = 20 - existing
+function ProductDetails({
+  item,
+  existing,
+  remaining,
+  onAdd,
+  onClose,
+  disabled,
+}) {
+  const max = Math.max(0, remaining)
   const [qty, setQty] = useState(1)
   return (
     <Dialog
@@ -190,6 +198,7 @@ function Cart({
                   value={carrinho[item.id]}
                   onChange={(delta) => onChange(item.id, delta)}
                   label={item.nome}
+                  max={carrinho[item.id] + MAX_UNIDADES_PEDIDO - quantidade}
                   disabled={enviando}
                 />
               </div>
@@ -233,6 +242,9 @@ function Cart({
           </>
         )}
       </button>
+      <p className="cart-payment-note">
+        Até {MAX_UNIDADES_PEDIDO} unidades por pedido, somando bebidas e combos.
+      </p>
       <p className="cart-payment-note">
         <Icon name="shield" size={14} /> Você paga na próxima etapa, pelo
         Mercado Pago.
@@ -382,9 +394,9 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'auto' })
   }
   function alterar(id, delta) {
-    if (delta > 0 && !carrinho[id] && Object.keys(carrinho).length >= 20) {
+    if (delta > 0 && quantidade + delta > MAX_UNIDADES_PEDIDO) {
       setMensagem({
-        text: 'Você pode escolher até 20 produtos diferentes por pedido.',
+        text: `Você pode escolher até ${MAX_UNIDADES_PEDIDO} unidades no total por pedido.`,
         error: true,
       })
       return
@@ -737,6 +749,11 @@ export default function App() {
                           value={carrinho[item.id] || 0}
                           onChange={(delta) => alterar(item.id, delta)}
                           label={item.nome}
+                          max={
+                            (carrinho[item.id] || 0) +
+                            MAX_UNIDADES_PEDIDO -
+                            quantidade
+                          }
                           disabled={enviando}
                         />
                       </div>
@@ -904,6 +921,7 @@ export default function App() {
         <ProductDetails
           item={detalhe}
           existing={carrinho[detalhe.id] || 0}
+          remaining={MAX_UNIDADES_PEDIDO - quantidade}
           onAdd={alterar}
           onClose={() => setDetalhe(null)}
           disabled={enviando}

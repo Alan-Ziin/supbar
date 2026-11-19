@@ -8,7 +8,7 @@
   gap: 10px;
 }
 .stock-help {
-  color: var(--ops-muted, #625d66);
+  color: var(--ops-muted);
   font-size: 0.9rem;
   max-width: 80ch;
 }
@@ -32,7 +32,7 @@
 }
 .stock-product dt {
   font-size: 0.8rem;
-  color: #625d66;
+  color: var(--ops-muted);
 }
 .stock-product dd {
   margin: 4px 0 0;
@@ -57,16 +57,16 @@
   min-width: 0;
   width: 100%;
   box-sizing: border-box;
-  min-height: 44px;
+  min-height: 48px;
   padding: 10px 12px;
-  color: #151315;
-  border: 1px solid #c9c5c9;
+  color: var(--night);
+  border: 1px solid var(--night);
   border-radius: 4px;
   background: white;
   font: inherit;
 }
 .owner-stock :is(input, select, summary):focus-visible {
-  outline: 3px solid #f9499c;
+  outline: 3px solid var(--blue);
   outline-offset: 3px;
 }
 .stock-recipe-row {
@@ -74,7 +74,7 @@
   gap: 10px;
   min-width: 0;
   margin: 0;
-  border: 1px solid #d8d5d8;
+  border: 1px solid #d6d6fb;
   padding: 12px;
 }
 .stock-reconciliation,
@@ -83,7 +83,7 @@
   min-width: 0;
 }
 .stock-pending {
-  border-top: 1px solid #dedade;
+  border-top: 1px solid #d6d6fb;
   padding-top: 14px;
 }
 .stock-pending small {
@@ -98,12 +98,12 @@
   display: grid;
   gap: 5px;
   padding: 14px 0;
-  border-bottom: 1px solid #e4e1e4;
+  border-bottom: 1px solid #d6d6fb;
 }
 .stock-history time,
 .stock-history small {
   font-size: 0.8rem;
-  color: #625d66;
+  color: var(--ops-muted);
 }
 .stock-search {
   display: grid;
@@ -121,7 +121,7 @@
 .stock-filter-summary {
   margin: 0;
   font-size: 0.85rem;
-  color: #625d66;
+  color: var(--ops-muted);
 }
 .owner-stock .stock-history-filters {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);

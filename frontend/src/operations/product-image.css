@@ -9,8 +9,8 @@
   place-items: center;
   margin: 20px 0 8px;
   height: 230px;
-  background: #f4f4f2;
-  border: 1px solid #ddd;
+  background: var(--pink-soft);
+  border: 1px solid #d6d6fb;
 }
 .ops-photo-preview img,
 .ops-photo-preview .product-art {
@@ -23,7 +23,7 @@
 .ops-photo-caption {
   margin-bottom: 20px;
   font-size: 13px;
-  color: #666;
+  color: var(--muted);
 }
 .ops-photo-dialog input[type='file'] {
   max-width: 100%;
@@ -40,7 +40,7 @@
 .ops-photo-confirm {
   margin: 20px 0;
   padding: 16px;
-  border: 1px solid #aaa;
+  border: 1px solid #d6d6fb;
 }
 .ops-photo-confirm p {
   margin-bottom: 12px;

@@ -50,7 +50,7 @@ async function abrir(page) {
 
 test('dono consulta snapshot, revela documento sob demanda e sair limpa o histórico', async ({
   page,
-}) => {
+}, testInfo) => {
   let detalhes = 0
   await page.route(`${API}/dono/retiradas**`, (route) => {
     expect(route.request().headers().authorization).toBe(
@@ -80,6 +80,17 @@ test('dono consulta snapshot, revela documento sob demanda e sair limpa o histó
   await expect(page.getByText('*******8909', { exact: true })).toBeVisible()
   await expect(page.getByText('12345678909', { exact: true })).toHaveCount(0)
   expect(detalhes).toBe(0)
+  await page.evaluate(() => document.fonts.ready)
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+  await expect(
+    page.getByRole('link', { name: 'Pular para o conteúdo', exact: true })
+  ).not.toBeInViewport()
+  await page.screenshot({
+    path: `docs/capturas/dono-retiradas-${testInfo.project.name}.png`,
+    fullPage: true,
+    scale: 'css',
+    animations: 'disabled',
+  })
   await page.getByRole('button', { name: 'Ver documento completo' }).click()
   await expect(page.getByText('12345678909', { exact: true })).toBeVisible()
   expect(detalhes).toBe(1)

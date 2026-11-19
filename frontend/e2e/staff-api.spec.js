@@ -123,6 +123,15 @@ test('dono autentica, lista, cria, copia, altera status e redefine usando contra
   context,
 }, testInfo) => {
   async function capture(name) {
+    if ((await page.getByRole('dialog').count()) === 0) {
+      await page.evaluate(() =>
+        window.scrollTo({ top: 0, behavior: 'instant' })
+      )
+      await expect(
+        page.getByRole('link', { name: 'Pular para o conteúdo', exact: true })
+      ).not.toBeInViewport()
+    }
+    await page.evaluate(() => document.fonts.ready)
     await page.screenshot({
       path: `docs/capturas/${name}-${testInfo.project.name}.png`,
       fullPage: (await page.getByRole('dialog').count()) === 0,
@@ -181,7 +190,7 @@ test('dono autentica, lista, cria, copia, altera status e redefine usando contra
   await expect(dialog.getByTestId('credential-password')).toHaveText('Ex7!mP2a')
   await expect(dialog.locator('.staff-credentials')).toHaveCSS(
     'background-color',
-    'rgb(255, 230, 241)'
+    'rgb(232, 232, 255)'
   )
   await capture('bartender-credenciais')
   await dialog.getByRole('button', { name: 'Copiar dados de acesso' }).click()

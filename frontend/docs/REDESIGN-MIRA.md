@@ -13,7 +13,9 @@ itálica no apoio e Inter nos textos. O hero usa fundo azul liso, três estrelas
 de peso e CTA para o cardápio. Foto, gradiente e textura foram retirados do hero
 conforme o ajuste solicitado; as seis imagens azuis sem uso foram removidas.
 
-Checkout e operação mantêm a identidade preta/rosa. Autenticação, contratos da API,
+Na revisão original, checkout e operação mantiveram a identidade preta/rosa.
+Agora também usam azul/papel; veja [Mira — checkout e equipe](MIRA-CHECKOUT-EQUIPE.md).
+Autenticação, contratos da API,
 pagamentos, carrinho persistido, fotos dos produtos e histórico de retiradas não
 foram alterados. O QR permanece preto sobre branco para leitura.
 

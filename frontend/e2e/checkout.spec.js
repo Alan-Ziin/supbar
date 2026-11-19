@@ -60,6 +60,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 async function capture(page, name, testInfo) {
+  await page.evaluate(() => document.fonts.ready)
   await page.screenshot({
     path: `docs/capturas/checkout-${name}-${testInfo.project.name}.png`,
     fullPage: true,
@@ -115,6 +116,14 @@ test('checkout mantém resumo, fica no site e não oferece boleto ou frete', asy
   await expect(page.getByLabel('CEP', { exact: true })).toHaveCount(0)
   await currentStep(page, '1Dados')
   await expect(page.locator('.checkout-page')).toHaveCSS('margin', '0px')
+  await expect(page.locator('.checkout-header')).toHaveCSS(
+    'background-color',
+    'rgb(31, 30, 254)'
+  )
+  await expect(page.locator('.checkout-summary')).toHaveCSS(
+    'box-shadow',
+    'none'
+  )
   await capture(page, 'dados', testInfo)
   await dados(page)
   await currentStep(page, '2Pagamento')
@@ -129,8 +138,43 @@ test('checkout mantém resumo, fica no site e não oferece boleto ou frete', asy
     )
   ).toBe(true)
   await capture(page, 'pagamento', testInfo)
+  const selectedMethod = page.getByRole('button', { name: /^Pix/ })
+  await expect(selectedMethod).toHaveCSS('color', 'rgb(255, 255, 255)')
+  await expect(selectedMethod.locator('svg')).toHaveCSS(
+    'color',
+    'rgb(255, 255, 255)'
+  )
   await page.setViewportSize({ width: 320, height: 760 })
   await noOverflow(page)
+})
+
+test('checkout cabe em 320 px sem fontes remotas e com movimento reduzido', async ({
+  page,
+}) => {
+  await page.route('https://fonts.googleapis.com/**', (route) => route.abort())
+  await page.route('https://fonts.gstatic.com/**', (route) => route.abort())
+  await page.setViewportSize({ width: 320, height: 760 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/checkout/71')
+  await expect(page.getByLabel('E-mail', { exact: true })).toBeVisible()
+  await noOverflow(page)
+  const continueButton = page.getByRole('button', {
+    name: 'Continuar para pagamento',
+  })
+  await expect(continueButton).toHaveCSS('background-color', 'rgb(31, 30, 254)')
+  await continueButton.click()
+  await expect(page.getByLabel('E-mail', { exact: true })).toBeFocused()
+  await currentStep(page, '1Dados')
+  await expect(page.locator('.checkout-line-mask > span').first()).toHaveCSS(
+    'animation-name',
+    'none'
+  )
+  await dados(page)
+  await noOverflow(page)
+  await expect(page.getByRole('button', { name: /^Gerar Pix/ })).toHaveCSS(
+    'background-color',
+    'rgb(31, 30, 254)'
+  )
 })
 
 test('Pix usa tentativa única, restaura após reload e só libera retirada após confirmação', async ({
@@ -161,7 +205,7 @@ test('Pix usa tentativa única, restaura após reload e só libera retirada apó
   await currentStep(page, '3Confirmação')
   await expect(
     page.getByRole('button', { name: 'Copiar código Pix', exact: true })
-  ).toHaveCSS('background-color', 'rgb(249, 73, 156)')
+  ).toHaveCSS('background-color', 'rgb(31, 30, 254)')
   await capture(page, 'pix', testInfo)
   expect(writes).toHaveLength(1)
   expect(writes[0]).toMatchObject({
@@ -209,10 +253,10 @@ test('cartão usa token do SDK e não armazena dados sensíveis', async ({
     () => window.testCardSettings.customization.visual.style.customVariables
   )
   expect(variables).toMatchObject({
-    baseColor: '#0e0e0e',
+    baseColor: '#1f1efe',
     buttonTextColor: '#ffffff',
-    outlinePrimaryColor: '#0e0e0e',
-    outlineSecondaryColor: '#5f5f59',
+    outlinePrimaryColor: '#1f1efe',
+    outlineSecondaryColor: '#5555cf',
   })
   expect(variables).not.toHaveProperty('outlinedColor')
   await page

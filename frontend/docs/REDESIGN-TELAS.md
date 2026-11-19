@@ -1,5 +1,8 @@
 # Redesign das telas e do checkout
 
+Registro da revisão anterior em preto/rosa. A identidade atual em azul/papel
+e as capturas atualizadas estão em [Mira — checkout e equipe](MIRA-CHECKOUT-EQUIPE.md).
+
 Aplicação de `supbar-redesign-telas.md` + patch incremental e de
 `supbar-checkout-redesign.md` + patch de checkout, sobre a main `248a277`.
 O patch completo das telas é uma alternativa ao incremental: não foi reaplicado,

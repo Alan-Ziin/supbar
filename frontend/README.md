@@ -60,7 +60,8 @@ Falhas ao criar pedido não causam reenvio automático. A interface orienta a co
 ## Organização e escopo
 
 - `src/App.jsx` e `src/App.css`: cardápio, busca, carrinho e navegação do cliente.
-- `src/redesign.css`: camada visual streetwear, baseada no patch aprovado, restrita à área do cliente e seus diálogos. Header e rodapé escuros, rosa como destaque, títulos em Anton e carrinho em bottom sheet no celular.
+- `src/mira-tokens.css`: cores e fontes compartilhadas pelo cardápio, checkout, equipe e modais. Azul elétrico, branco/papel, Archivo nos títulos, Instrument Serif no apoio e Inter nos textos.
+- `src/redesign.css` e `src/mira.css`: estrutura e identidade do cliente, com hero azul liso e carrinho em bottom sheet no celular.
 - `src/MeusPedidos.jsx`: histórico, pagamento e QR de retirada.
 - `src/Dialog.jsx`, `src/QrDialog.jsx`, `src/Icon.jsx`, `src/ProductArt.jsx`: componentes da interface.
 - `src/cart.js` e `src/orders.js`: limites, valores, contrato do pedido e estados de retirada.
@@ -117,12 +118,14 @@ resumo e processa Pix/cartão pela Orders API. Apple Pay tem adaptador condicion
 processador e não é oferecido nesta versão. Configuração, testes e limitações:
 [Checkout Transparente](../docs/CHECKOUT-TRANSPARENTE.md).
 
-O acabamento de pedidos, QR ampliado, dono, bar, login individual e checkout segue
-os patches aprovados, com preto, off-white, rosa e tipografia compartilhada. Veja
-as adaptações, validação e capturas de desktop/celular em
-[Redesign das telas e do checkout](docs/REDESIGN-TELAS.md).
+O checkout, dono, bar e login individual usam as mesmas cores e fontes do
+cardápio: azul elétrico, branco/papel, Archivo, Instrument Serif e Inter.
+Formulários, equipe, estoque, retiradas, modais e estados de pagamento seguem
+essa identidade. Detalhes e capturas de desktop/celular estão em
+[Mira — checkout e equipe](docs/MIRA-CHECKOUT-EQUIPE.md).
 
-A atualização Mira do cliente usa azul e papel, novo hero e estrelas com olhos,
-preservando a identidade da operação e do checkout. Capturas, adaptações, testes
+O cardápio mantém o hero azul liso e as estrelas com olhos. A paleta e a
+tipografia Mira agora são compartilhadas com a operação e o checkout.
+Capturas, adaptações, testes
 e medições com CPU/rede limitadas estão em [SupBar × Mira](docs/REDESIGN-MIRA.md).
 A conferência em celular físico permanece pendente.

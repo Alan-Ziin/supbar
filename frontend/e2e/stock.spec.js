@@ -132,7 +132,7 @@ async function seedOwner(page) {
 
 test('dono conta estoque e configura componentes do combo com versão', async ({
   page,
-}) => {
+}, testInfo) => {
   const products = await seedOwner(page)
   const writes = []
   await page.route(`${API}/dono/estoque/1/quantidade`, async (route) => {
@@ -170,6 +170,17 @@ test('dono conta estoque e configura componentes do combo com versão', async ({
   expect(recipe).toEqual({
     versao: 0,
     componentes: [{ item_id: 1, quantidade: 2 }],
+  })
+  await page.evaluate(() => document.fonts.ready)
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+  await expect(
+    page.getByRole('link', { name: 'Pular para o conteúdo', exact: true })
+  ).not.toBeInViewport()
+  await page.screenshot({
+    path: `docs/capturas/dono-estoque-${testInfo.project.name}.png`,
+    fullPage: true,
+    scale: 'css',
+    animations: 'disabled',
   })
   await page.setViewportSize({ width: 320, height: 760 })
   expect(

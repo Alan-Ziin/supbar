@@ -113,7 +113,7 @@ test('olhos seguem só o mouse, respeitam pausa, toque e movimento reduzido', as
   }
 })
 
-test('azul do cliente não altera acesso, texto e portal da área do dono', async ({
+test('identidade azul é compartilhada com o acesso e o portal da área do dono', async ({
   page,
 }) => {
   await page.route(`${API}/dono/verificar`, (route) =>
@@ -132,7 +132,7 @@ test('azul do cliente não altera acesso, texto e portal da área do dono', asyn
     route.fulfill({ json: [] })
   )
   await page.goto('/dono')
-  await expect(page.locator('.ops-app')).toHaveCSS('color', 'rgb(23, 23, 23)')
+  await expect(page.locator('.ops-app')).toHaveCSS('color', 'rgb(31, 30, 254)')
   await page
     .getByLabel('Chave de acesso', { exact: true })
     .fill('chave-ficticia')
@@ -141,16 +141,16 @@ test('azul do cliente não altera acesso, texto e portal da área do dono', asyn
   await page
     .getByRole('button', { name: 'Novo bartender', exact: true })
     .click()
-  await expect(page.getByRole('dialog')).toHaveCSS('color', 'rgb(23, 23, 23)')
+  await expect(page.getByRole('dialog')).toHaveCSS('color', 'rgb(31, 30, 254)')
   await expect(page.locator('.dialog-backdrop')).toHaveCSS(
     'background-color',
-    'rgba(23, 23, 23, 0.4)'
+    'rgba(31, 30, 254, 0.4)'
   )
   await expect(
     page
       .getByRole('dialog')
       .getByRole('button', { name: 'Criar conta', exact: true })
-  ).toHaveCSS('background-color', 'rgb(220, 220, 214)')
+  ).toHaveCSS('background-color', 'rgb(232, 232, 255)')
 })
 
 test('título do hero cabe sem cortar texto mesmo com fontes de reserva', async ({

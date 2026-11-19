@@ -1,8 +1,12 @@
-.ops-app {
-  --ops-ink: #171717;
-  --ops-muted: #606060;
-  --ops-line: #dedede;
-  --ops-paper: #f7f7f5;
+.supbar-app.ops-app {
+  --ink: var(--night);
+  --muted: #5555cf;
+  --paper: #f7f7f5;
+  --line: #d6d6fb;
+  --ops-ink: var(--night);
+  --ops-muted: var(--muted);
+  --ops-line: #d6d6fb;
+  --ops-paper: var(--paper);
   background: var(--ops-paper);
 }
 .ops-app button,
@@ -22,7 +26,7 @@
   justify-content: space-between;
   gap: 16px;
   padding: 11px max(24px, calc((100vw - 1180px) / 2));
-  background: #171717;
+  background: var(--night);
   color: white;
   font-size: 10px;
   letter-spacing: 1.8px;
@@ -68,7 +72,7 @@
   height: 44px;
   flex-shrink: 0;
   border: 1px solid var(--ops-line);
-  background: #f6f6f4;
+  background: var(--pink-soft);
 }
 .ops-session-person {
   min-width: 0;
@@ -162,7 +166,7 @@
   max-width: 620px;
 }
 .ops-edition {
-  border: 1px solid #171717;
+  border: 1px solid var(--night);
   padding: 12px 16px;
   font-size: 10px;
   font-weight: 700;
@@ -184,21 +188,21 @@
   text-decoration: none;
 }
 .ops-button-primary {
-  background: #171717;
+  background: var(--night);
   color: white;
 }
 .ops-button-outline {
-  color: #171717;
+  color: var(--night);
   background: #fff;
-  border-color: #cfcfcf;
+  border-color: #d6d6fb;
 }
 @media (hover: hover) and (pointer: fine) {
   .ops-button-primary:hover:not(:disabled) {
-    background: #363636;
+    background: var(--night);
   }
   .ops-button-outline:hover:not(:disabled) {
-    background: #ededeb;
-    border-color: #171717;
+    background: var(--pink-soft);
+    border-color: var(--night);
   }
 }
 .ops-button-wide {
@@ -236,7 +240,7 @@
   color: var(--ops-muted);
 }
 .ops-card-index {
-  color: #777;
+  color: var(--muted);
   font-size: 12px;
   font-family: ui-monospace, monospace;
   border: 1px solid var(--ops-line);
@@ -248,8 +252,8 @@
   gap: 13px;
   margin-bottom: 24px;
   padding: 18px;
-  border: 1px solid #bbb;
-  border-left: 4px solid #171717;
+  border: 1px solid #d6d6fb;
+  border-left: 4px solid var(--night);
   border-radius: 4px;
   background: #fff;
 }
@@ -259,7 +263,7 @@
   width: 30px;
   height: 30px;
   flex-shrink: 0;
-  background: #ececea;
+  background: var(--pink-soft);
   border-radius: 50%;
 }
 .ops-notice strong {
@@ -274,15 +278,15 @@
   margin-top: 3px;
 }
 .ops-notice-success {
-  background: #171717;
+  background: var(--night);
   color: #fff;
 }
 .ops-notice-success .ops-notice-icon {
-  color: #171717;
+  color: var(--night);
   background: #fff;
 }
 .ops-notice-success .ops-notice-detail {
-  color: #ddd;
+  color: #d6d6fb;
 }
 .ops-notice-loading .ops-notice-icon svg {
   animation: ops-spin 1.2s linear infinite;
@@ -315,8 +319,8 @@
   gap: 9px;
   margin-top: 40px;
   padding: 11px 0;
-  border-top: 1px solid #bcbcbc;
-  border-bottom: 1px solid #bcbcbc;
+  border-top: 1px solid #d6d6fb;
+  border-bottom: 1px solid #d6d6fb;
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 1.2px;
@@ -342,7 +346,7 @@
 .ops-field select {
   width: 100%;
   border-radius: 3px;
-  border-color: #bcbcbc;
+  border-color: #d6d6fb;
   padding: 12px;
   font-weight: 400;
 }
@@ -373,7 +377,7 @@
   gap: 6px;
   margin-bottom: 28px;
   padding-bottom: 12px;
-  border-bottom: 1px solid #cfcfcf;
+  border-bottom: 1px solid #d6d6fb;
 }
 .ops-owner-tabs button {
   display: flex;
@@ -387,7 +391,7 @@
   font-size: 14px;
 }
 .ops-owner-tabs button[aria-pressed='true'] {
-  background: #171717;
+  background: var(--night);
   color: #fff;
 }
 .ops-owner-summary {
@@ -401,7 +405,7 @@
 .ops-owner-summary strong {
   display: block;
   font-size: 26px;
-  color: #171717;
+  color: var(--night);
   line-height: 1.2;
   margin-bottom: 4px;
 }
@@ -428,8 +432,8 @@
   gap: 12px;
   padding: 17px 0 21px;
   margin: 0 0 20px;
-  border-top: 1px solid #e2e2e2;
-  border-bottom: 1px solid #e2e2e2;
+  border-top: 1px solid #d6d6fb;
+  border-bottom: 1px solid #d6d6fb;
   font-size: 14px;
   line-height: 1.5;
 }
@@ -481,8 +485,8 @@
   place-items: center;
   width: 54px;
   height: 62px;
-  background: #f1f1ef;
-  border: 1px solid #e2e2e2;
+  background: var(--pink-soft);
+  border: 1px solid #d6d6fb;
 }
 .ops-product-name {
   font-size: 17px;
@@ -513,12 +517,12 @@
 .ops-product-status i {
   width: 6px;
   height: 6px;
-  background: #171717;
-  border: 1px solid #171717;
+  background: var(--night);
+  border: 1px solid var(--night);
   border-radius: 50%;
 }
 .ops-product-status.is-paused {
-  color: #666;
+  color: var(--muted);
 }
 .ops-product-status.is-paused i {
   background: white;
@@ -530,15 +534,15 @@
   gap: 10px;
   justify-content: flex-end;
   padding-top: 12px;
-  border-top: 1px solid #e5e5e5;
+  border-top: 1px solid #d6d6fb;
 }
 .ops-product-actions button {
   padding: 10px 18px;
 }
 .ops-delete-dialog .ops-delete-name {
   padding: 16px;
-  background: #f3f3f1;
-  border: 1px solid #dedede;
+  background: var(--pink-soft);
+  border: 1px solid #d6d6fb;
   font-size: 17px;
   overflow-wrap: anywhere;
 }
@@ -572,7 +576,12 @@
 }
 .ops-skeleton {
   height: 148px;
-  background: linear-gradient(100deg, #e8e8e5 25%, #f6f6f4 50%, #e8e8e5 75%);
+  background: linear-gradient(
+    100deg,
+    #d6d6fb 25%,
+    var(--pink-soft) 50%,
+    #d6d6fb 75%
+  );
   background-size: 200% 100%;
   animation: ops-shimmer 2s ease-in-out infinite;
   border-radius: 4px;
@@ -584,13 +593,13 @@
   align-items: start;
 }
 .ops-pickup-guide {
-  background: #171717;
+  background: var(--night);
   color: #fff;
   border-radius: 5px;
   padding: 27px;
 }
 .ops-pickup-guide .ops-eyebrow {
-  color: #bfbfbf;
+  color: #d6d6fb;
 }
 .ops-pickup-guide h2 {
   font-size: 29px;
@@ -608,12 +617,12 @@
 .ops-pickup-guide li {
   display: flex;
   gap: 14px;
-  border-top: 1px solid #484848;
+  border-top: 1px solid var(--night);
   padding: 20px 0;
 }
 .ops-pickup-guide li > span {
   font-size: 11px;
-  color: #aaa;
+  color: #d6d6fb;
   padding-top: 4px;
 }
 .ops-pickup-guide strong {
@@ -622,7 +631,7 @@
   line-height: 1.6;
 }
 .ops-pickup-guide p {
-  color: #c7c7c7;
+  color: #d6d6fb;
   font-size: 13px;
   line-height: 1.8;
   margin-top: 5px;
@@ -651,8 +660,8 @@
 }
 .ops-camera-error {
   padding: 32px 22px;
-  background: #f3f3f0;
-  border: 1px dashed #aaa;
+  background: var(--pink-soft);
+  border: 1px dashed #d6d6fb;
   text-align: center;
 }
 .ops-camera-error > svg {
@@ -667,7 +676,7 @@
 .ops-camera-error p {
   font-size: 14px;
   line-height: 1.9;
-  color: #555;
+  color: var(--muted);
   max-width: 420px;
   margin: 0 auto 22px;
 }
@@ -676,7 +685,7 @@
   letter-spacing: -1.8px !important;
 }
 .ops-order-count {
-  background: #171717;
+  background: var(--night);
   color: #fff;
   font-size: 11px;
   letter-spacing: 1px;
@@ -693,12 +702,12 @@
   align-items: center;
   gap: 18px;
   padding: 18px 0;
-  border-bottom: 1px solid #e2e2e2;
+  border-bottom: 1px solid #d6d6fb;
   font-size: 19px;
   line-height: 1.5;
 }
 .ops-order-items li:first-child {
-  border-top: 1px solid #e2e2e2;
+  border-top: 1px solid #d6d6fb;
 }
 .ops-order-items li > span {
   display: grid;
@@ -706,7 +715,7 @@
   min-width: 48px;
   min-height: 48px;
   padding: 6px;
-  background: #f0f0ed;
+  background: var(--pink-soft);
   font-size: 22px;
   font-weight: 750;
   flex-shrink: 0;
@@ -715,9 +724,9 @@
   overflow-wrap: anywhere;
 }
 .ops-confirmation {
-  border: 2px solid #171717;
+  border: 2px solid var(--night);
   padding: 22px;
-  background: #f6f6f3;
+  background: var(--pink-soft);
   margin-bottom: 16px;
 }
 .ops-confirmation h3 {
@@ -726,7 +735,7 @@
   margin: 0 0 12px;
 }
 .ops-confirmation p {
-  color: #555;
+  color: var(--muted);
   font-size: 14px;
   line-height: 1.8;
   margin-bottom: 20px;
@@ -747,7 +756,7 @@
   place-items: center;
   width: 64px;
   height: 64px;
-  background: #171717;
+  background: var(--night);
   color: #fff;
   margin-bottom: 24px;
 }
@@ -765,39 +774,39 @@
   margin-bottom: 24px;
 }
 .ops-result-success {
-  background: #171717;
+  background: var(--night);
   color: #fff;
-  border-color: #171717;
+  border-color: var(--night);
 }
 .ops-result-success .ops-result-symbol {
   background: #fff;
-  color: #171717;
+  color: var(--night);
 }
 .ops-result-success .ops-eyebrow,
 .ops-result-success > p {
-  color: #d4d4d4;
+  color: #d6d6fb;
 }
 .ops-result-success .ops-order-items li {
-  border-color: #555;
+  border-color: var(--muted);
 }
 .ops-result-success .ops-order-items li > span {
-  color: #171717;
+  color: var(--night);
   background: white;
 }
 .ops-result-success .ops-order-items {
   margin-top: 26px;
 }
 .ops-result-error {
-  border-top: 5px solid #171717;
+  border-top: 5px solid var(--night);
 }
 .ops-result-collected {
-  border: 2px solid #171717;
+  border: 2px solid var(--night);
   background: repeating-linear-gradient(
     135deg,
-    #f5f5f2,
-    #f5f5f2 6px,
-    #fafaf8 6px,
-    #fafaf8 12px
+    var(--pink-soft),
+    var(--pink-soft) 6px,
+    var(--paper) 6px,
+    var(--paper) 12px
   );
 }
 .ops-app .staff-login-layout {
@@ -816,7 +825,7 @@
 }
 .ops-app .staff-login-card {
   padding: 32px;
-  border-color: #dedede;
+  border-color: #d6d6fb;
 }
 .ops-app .staff-login-card h2 {
   font-size: 28px;
@@ -827,12 +836,12 @@
 }
 .ops-app .staff-login-card input {
   border-radius: 3px;
-  border-color: #bcbcbc;
+  border-color: #d6d6fb;
   padding: 12px;
 }
 .ops-app .staff-muted,
 .ops-app .staff-login-intro > p {
-  color: #606060;
+  color: var(--muted);
   font-size: 14px;
 }
 .ops-app .staff-eyebrow,
@@ -842,11 +851,11 @@
 .ops-app .staff-login-mark,
 .ops-app .staff-login-help,
 .ops-app .staff-login-existing {
-  color: #606060;
+  color: var(--muted);
 }
 .ops-app .staff-login-feature strong {
   font-size: 14px;
-  color: #171717;
+  color: var(--night);
 }
 .ops-app .staff-login-feature span,
 .ops-app .staff-login-help,
@@ -859,13 +868,13 @@
 }
 .ops-app .staff-button-primary {
   color: #fff;
-  background: #171717;
+  background: var(--night);
 }
 .ops-app .staff-error {
-  color: #171717;
-  background: #f0f0ed;
-  border: 1px solid #bbb;
-  border-left: 3px solid #171717;
+  color: var(--night);
+  background: var(--pink-soft);
+  border: 1px solid #d6d6fb;
+  border-left: 3px solid var(--night);
   font-size: 14px;
 }
 .ops-app .staff-panel {
@@ -963,7 +972,7 @@
     letter-spacing: 0.7px;
   }
   .ops-session {
-    border-top: 1px solid #e5e5e5;
+    border-top: 1px solid #d6d6fb;
     padding-top: 14px;
     width: 100%;
     margin-left: 0;

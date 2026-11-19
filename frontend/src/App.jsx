@@ -41,6 +41,7 @@ function Quantity({
   onChange,
   label,
   disabled = false,
+  canAdd = true,
   max = MAX_UNIDADES_PEDIDO,
   min = 0,
 }) {
@@ -67,7 +68,7 @@ function Quantity({
       <button
         type="button"
         onClick={() => onChange(1)}
-        disabled={disabled || value >= max}
+        disabled={disabled || !canAdd || value >= max}
         aria-label={`Adicionar uma unidade de ${label}`}
       >
         <Icon name="plus" size={15} />
@@ -100,6 +101,11 @@ function ProductDetails({
         <span className="eyebrow">{categoriaDo(item)}</span>
         <h2>{item.nome}</h2>
         <strong className="detail-price">{moeda(item.preco)}</strong>
+        {(item.esgotado || item.estoque_baixo) && (
+          <span className="stock-badge">
+            {item.esgotado ? 'Esgotado' : 'Últimas unidades!'}
+          </span>
+        )}
         {item.descricao && <p className="muted">{item.descricao}</p>}
         <div className="detail-pickup">
           <Icon name="location" size={17} /> Retirada no balcão da festa
@@ -119,17 +125,19 @@ function ProductDetails({
             label={item.nome}
             min={1}
             max={max}
-            disabled={disabled || max === 0}
+            disabled={disabled || max === 0 || item.esgotado}
           />
           <button
             className="button button-primary"
-            disabled={disabled || max === 0}
+            disabled={disabled || max === 0 || item.esgotado}
             onClick={() => {
               onAdd(item.id, Math.min(qty, max))
               onClose()
             }}
           >
-            {max === 0 ? (
+            {item.esgotado ? (
+              'Esgotado'
+            ) : max === 0 ? (
               'Limite no carrinho'
             ) : (
               <>
@@ -192,7 +200,9 @@ function Cart({
               </div>
               <div className="cart-line-actions">
                 <span className="muted small">
-                  {moeda(item.preco)} / unidade
+                  {item.esgotado
+                    ? 'Esgotado — remova do carrinho'
+                    : `${moeda(item.preco)} / unidade`}
                 </span>
                 <Quantity
                   value={carrinho[item.id]}
@@ -200,6 +210,7 @@ function Cart({
                   label={item.nome}
                   max={carrinho[item.id] + MAX_UNIDADES_PEDIDO - quantidade}
                   disabled={enviando}
+                  canAdd={!item.esgotado}
                 />
               </div>
             </li>
@@ -230,7 +241,12 @@ function Cart({
       <button
         className="button button-primary cart-checkout"
         onClick={onCheckout}
-        disabled={enviando || !quantidade || !clientePronto}
+        disabled={
+          enviando ||
+          !quantidade ||
+          !clientePronto ||
+          selecionados.some((item) => item.esgotado)
+        }
       >
         {enviando ? (
           <>
@@ -331,9 +347,14 @@ export default function App() {
 
   useEffect(() => {
     const controller = new AbortController()
-    async function carregar() {
-      setCarregando(true)
-      setErroCardapio('')
+    let emAndamento = false
+    async function carregar(inicial = false) {
+      if (emAndamento) return
+      emAndamento = true
+      if (inicial) {
+        setCarregando(true)
+        setErroCardapio('')
+      }
       try {
         const dados = await request('/cardapio', { signal: controller.signal })
         if (
@@ -355,13 +376,21 @@ export default function App() {
           )
         }
       } catch (error) {
-        if (!controller.signal.aborted) setErroCardapio(error.message)
+        if (!controller.signal.aborted && inicial)
+          setErroCardapio(error.message)
       } finally {
+        emAndamento = false
         if (!controller.signal.aborted) setCarregando(false)
       }
     }
-    carregar()
-    return () => controller.abort()
+    carregar(true)
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') carregar()
+    }, 30000)
+    return () => {
+      controller.abort()
+      clearInterval(timer)
+    }
   }, [tentativa])
 
   useEffect(() => {
@@ -394,6 +423,7 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'auto' })
   }
   function alterar(id, delta) {
+    if (delta > 0 && itens.find((item) => item.id === id)?.esgotado) return
     if (delta > 0 && quantidade + delta > MAX_UNIDADES_PEDIDO) {
       setMensagem({
         text: `Você pode escolher até ${MAX_UNIDADES_PEDIDO} unidades no total por pedido.`,
@@ -731,6 +761,11 @@ export default function App() {
                           <span className="product-unit">
                             Retirada no balcão
                           </span>
+                          {(item.esgotado || item.estoque_baixo) && (
+                            <span className="stock-badge">
+                              {item.esgotado ? 'Esgotado' : 'Últimas unidades!'}
+                            </span>
+                          )}
                         </div>
                         <div className="product-picture">
                           <ProductArt item={item} />
@@ -755,6 +790,7 @@ export default function App() {
                             quantidade
                           }
                           disabled={enviando}
+                          canAdd={!item.esgotado}
                         />
                       </div>
                     </article>
@@ -919,7 +955,12 @@ export default function App() {
       )}
       {detalhe && (
         <ProductDetails
-          item={detalhe}
+          item={
+            itens.find((item) => item.id === detalhe.id) || {
+              ...detalhe,
+              esgotado: true,
+            }
+          }
           existing={carrinho[detalhe.id] || 0}
           remaining={MAX_UNIDADES_PEDIDO - quantidade}
           onAdd={alterar}

@@ -17,6 +17,7 @@ from models.models import (
 from src.database import Session
 from src.limites import limiter
 from src.services.checkout import impedir_fluxo_legado
+from src.services.estoque import travar, necessidades, catalogo, sinal_publico
 from src.pagamento_mp import (
     ChavePixInconsistente,
     consultar_order,
@@ -53,6 +54,7 @@ def consultar_uuid(uuid_client):
 @limiter.limit("20/minute")
 def criar_pedido(pedido: ListaPedido, request: Request):
     with Session() as session:
+        travar(session)
         cliente = session.query(Client).filter_by(uuid=pedido.uuid_client).first()
         if not cliente:
             raise HTTPException(status_code=404, detail="UUID não encontrado")
@@ -67,6 +69,11 @@ def criar_pedido(pedido: ListaPedido, request: Request):
                 raise HTTPException(status_code=422, detail=f"O item {item_existe.nome} não está disponivel")
             cardapio_por_id[item.item_id] = item_existe
             total += item_existe.preco * item.quantidade
+
+        demanda = {}
+        for linha in pedido.itens:
+            demanda[linha.item_id] = demanda.get(linha.item_id, 0) + linha.quantidade
+        necessidades(session, demanda)
 
         novo_pedido = Pedido(
             client_id=cliente.id,
@@ -93,6 +100,8 @@ def criar_pedido(pedido: ListaPedido, request: Request):
 @router.get("/cardapio")
 def consultarCardapio():
     with Session() as session:
+        travar(session)
+        produtos, receitas = catalogo(session)
         itens = (
             session.query(Cardapio)
             .filter_by(disponivel=True, excluido=False)
@@ -109,6 +118,7 @@ def consultarCardapio():
                     f"R$ {item.preco:.2f}".replace(".", ",")
                 ),
                 "imagem_url": item.imagem_url,
+                **sinal_publico(item, produtos, receitas),
             }
             for item in itens
         ]

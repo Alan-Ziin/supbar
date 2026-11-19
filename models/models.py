@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, ForeignKey, DateTime, Numeric, Boolean, text, Text, JSON
+from sqlalchemy import Column, Integer, String, ForeignKey, DateTime, Numeric, Boolean, text, Text, JSON, CheckConstraint
 from sqlalchemy.orm import declarative_base, relationship
 from pydantic import BaseModel, Field, model_validator
 from decimal import Decimal
@@ -43,12 +43,19 @@ class ItemPedido(Base):
 
 class Cardapio(Base):
     __tablename__="cardapio"
+    __table_args__ = (
+        CheckConstraint("estoque_reservado >= 0", name="ck_estoque_reservado"),
+        CheckConstraint("estoque_quantidade IS NULL OR estoque_quantidade >= estoque_reservado", name="ck_estoque_saldo"),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
     nome = Column(String(100))
     preco = Column(Numeric(10, 2))
     tipo = Column(String(50))
     disponivel = Column(Boolean)
+    estoque_quantidade = Column(Integer, nullable=True)
+    estoque_reservado = Column(Integer, nullable=False, default=0, server_default=text("0"))
+    estoque_versao = Column(Integer, nullable=False, default=0, server_default=text("0"))
     imagem_url = Column(String(1024), nullable=True)
     imagem_public_id = Column(String(255), nullable=True)
     excluido = Column(
@@ -121,6 +128,10 @@ class TentativaPagamento(Base):
     estado = Column(String(24), nullable=False, default="enviando")
     order_id = Column(String(50), unique=True)
     qr_code = Column(Text)
+    estoque_reserva = Column(JSON, nullable=True)
+    estoque_estado = Column(String(20), nullable=True)
+    estoque_revisado_em = Column(DateTime(timezone=True), nullable=True)
+    pix_limite_em = Column(DateTime(timezone=True), nullable=True)
     # Dados informados no checkout; nunca número de cartão, CVV ou token.
     pagador_email = Column(String(254), nullable=True)
     pagador_documento_tipo = Column(String(4), nullable=True)
@@ -157,3 +168,27 @@ class ImagemParaExcluir(Base):
     cloud_name = Column(String(128), primary_key=True)
     public_id = Column(String(255), primary_key=True)
     executar_apos = Column(DateTime(timezone=True), nullable=False, index=True)
+
+
+class ComponenteCombo(Base):
+    __tablename__ = "componentes_combo"
+    __table_args__ = (CheckConstraint("quantidade > 0 AND quantidade <= 100", name="ck_componente_quantidade"),)
+    combo_id = Column(Integer, ForeignKey("cardapio.id"), primary_key=True)
+    componente_id = Column(Integer, ForeignKey("cardapio.id"), primary_key=True)
+    quantidade = Column(Integer, nullable=False)
+
+
+class MovimentoEstoque(Base):
+    __tablename__ = "movimentos_estoque"
+    id = Column(Integer, primary_key=True)
+    produto_id = Column(Integer, ForeignKey("cardapio.id"), nullable=False, index=True)
+    produto_nome = Column(String(100), nullable=False)
+    pedido_id = Column(Integer, ForeignKey("pedidos.id"), nullable=True)
+    tentativa_id = Column(String(36), ForeignKey("tentativas_pagamento.id"), nullable=True)
+    motivo = Column(String(32), nullable=False)
+    saldo_delta = Column(Integer, nullable=False)
+    reserva_delta = Column(Integer, nullable=False)
+    saldo_apos = Column(Integer, nullable=True)
+    reservado_apos = Column(Integer, nullable=False)
+    observacao = Column(String(200), nullable=True)
+    criado_em = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))

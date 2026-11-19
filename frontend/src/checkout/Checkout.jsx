@@ -6,6 +6,7 @@ import { request } from '../api'
 import { moeda } from '../cart'
 import { navigate } from '../navigation'
 import PaymentFields from './PaymentFields'
+import usePixDeadline from './usePixDeadline'
 import './checkout.css'
 import './checkout-redesign.css'
 
@@ -19,8 +20,8 @@ function podeApple(config) {
   try {
     return Boolean(
       config?.apple_pay.enabled &&
-      config.apple_pay.domain === window.location.hostname &&
-      window.ApplePaySession?.canMakePayments()
+        config.apple_pay.domain === window.location.hostname &&
+        window.ApplePaySession?.canMakePayments()
     )
   } catch {
     return false
@@ -50,6 +51,8 @@ export default function Checkout({ pedidoId }) {
   const form = useRef(null)
   const attemptKey = useRef(null)
   const [canRetry, setCanRetry] = useState(false)
+  const remaining = usePixDeadline(payment)
+  const expired = remaining !== null && remaining <= 0
   const payer = useMemo(
     () => ({
       email: email.trim(),
@@ -209,6 +212,7 @@ export default function Checkout({ pedidoId }) {
   }
 
   async function copiar() {
+    if (expired || !payment?.qr_code) return
     try {
       await navigator.clipboard.writeText(payment.qr_code)
       setCopied(true)
@@ -319,13 +323,33 @@ export default function Checkout({ pedidoId }) {
             <div className="checkout-status" role="status">
               <span className="checkout-eyebrow">PEDIDO #{pedidoId}</span>
               <h2>
-                {payment.metodo === 'pix' && payment.qr_code
-                  ? 'Seu Pix está pronto.'
-                  : 'Aguardando confirmação.'}
+                {expired
+                  ? 'Prazo do Pix encerrado.'
+                  : payment.metodo === 'pix' && payment.qr_code
+                    ? 'Seu Pix está pronto.'
+                    : 'Aguardando confirmação.'}
               </h2>
-              {payment.metodo === 'pix' && payment.qr_code ? (
+              {expired ? (
+                <p>
+                  Não efetue o pagamento deste código. Estamos confirmando o
+                  cancelamento; depois você poderá gerar um novo Pix, sujeito à
+                  disponibilidade.
+                </p>
+              ) : payment.metodo === 'pix' && payment.qr_code ? (
                 <>
                   <p>Escaneie no app do seu banco ou copie o código.</p>
+                  {remaining !== null && (
+                    <p
+                      className="checkout-pix-countdown"
+                      aria-label="Tempo restante para pagar"
+                    >
+                      Pague em{' '}
+                      <strong>
+                        {String(Math.floor(remaining / 60)).padStart(2, '0')}:
+                        {String(remaining % 60).padStart(2, '0')}
+                      </strong>
+                    </p>
+                  )}
                   <div className="checkout-pix">
                     <QRCodeSVG
                       value={payment.qr_code}
@@ -353,8 +377,9 @@ export default function Checkout({ pedidoId }) {
                     />
                   </details>
                   <p className="checkout-note">
-                    O Pix vence em até 30 minutos. O QR de retirada aparece após
-                    a confirmação.
+                    {remaining === null
+                      ? 'O QR de retirada aparece após a confirmação.'
+                      : 'Você tem 6 minutos após gerar o Pix. Ao fim do prazo, solicitamos o cancelamento. O QR de retirada aparece após a confirmação do pagamento.'}
                   </p>
                 </>
               ) : (
@@ -386,8 +411,9 @@ export default function Checkout({ pedidoId }) {
             <>
               {payment.status === 'recusado' && (
                 <div className="checkout-alert" role="status">
-                  Pagamento não concluído. Confira os dados ou escolha outro
-                  meio.
+                  {expired
+                    ? 'O prazo do Pix terminou e o pagamento foi encerrado. Você pode gerar outro código se ainda houver estoque.'
+                    : 'Pagamento não concluído. Confira os dados ou escolha outro meio.'}
                 </div>
               )}
               <form

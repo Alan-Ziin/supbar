@@ -139,6 +139,11 @@ Isso complementa, mas não substitui, a homologação real no sandbox do provedo
 
 ## Referências oficiais
 
+O controle de estoque e o prazo de 6 minutos para Pix novo estão documentados
+em [Estoque e prazo do Pix](ESTOQUE.md). A expiração mínima aceita pelo provedor
+continua em 30 minutos; o prazo do SUPBAR dispara solicitação de cancelamento e
+só libera estoque após confirmação.
+
 - https://www.mercadopago.com.br/developers/pt/docs/checkout-api-orders/overview
 - https://www.mercadopago.com.br/developers/pt/docs/checkout-api-orders/payment-integration/websites/cards
 - https://www.mercadopago.com.br/developers/pt/docs/checkout-api-orders/payment-integration/websites/pix

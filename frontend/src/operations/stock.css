@@ -1,0 +1,142 @@
+.owner-stock {
+  display: grid;
+  gap: 20px;
+}
+.stock-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.stock-help {
+  color: var(--ops-muted, #625d66);
+  font-size: 0.9rem;
+  max-width: 80ch;
+}
+.stock-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 18px;
+  align-items: start;
+}
+.stock-product {
+  padding: 24px;
+  min-width: 0;
+}
+.stock-product h3 {
+  margin: 6px 0 18px;
+}
+.stock-product dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+}
+.stock-product dt {
+  font-size: 0.8rem;
+  color: #625d66;
+}
+.stock-product dd {
+  margin: 4px 0 0;
+  font-weight: 700;
+}
+.owner-stock summary {
+  cursor: pointer;
+  font-weight: 700;
+  padding: 12px 0;
+}
+.owner-stock form {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+.owner-stock label {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.owner-stock input,
+.owner-stock select {
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 10px 12px;
+  color: #151315;
+  border: 1px solid #c9c5c9;
+  border-radius: 4px;
+  background: white;
+  font: inherit;
+}
+.owner-stock :is(input, select, summary):focus-visible {
+  outline: 3px solid #f9499c;
+  outline-offset: 3px;
+}
+.stock-recipe-row {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  border: 1px solid #d8d5d8;
+  padding: 12px;
+}
+.stock-reconciliation,
+.stock-history {
+  padding: 24px;
+  min-width: 0;
+}
+.stock-pending {
+  border-top: 1px solid #dedade;
+  padding-top: 14px;
+}
+.stock-pending small {
+  overflow-wrap: anywhere;
+}
+.stock-history ol {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.stock-history li {
+  display: grid;
+  gap: 5px;
+  padding: 14px 0;
+  border-bottom: 1px solid #e4e1e4;
+}
+.stock-history time,
+.stock-history small {
+  font-size: 0.8rem;
+  color: #625d66;
+}
+.stock-badge {
+  display: inline-block;
+  width: fit-content;
+  margin-top: 8px;
+  padding: 3px 7px;
+  background: #fff0f7;
+  color: #8f1450;
+  font-size: 0.72rem;
+  font-weight: 700;
+  border: 1px solid #f4bdd7;
+  border-radius: 3px;
+}
+.checkout-pix-countdown {
+  font-variant-numeric: tabular-nums;
+}
+.checkout-pix-countdown strong {
+  font-size: 1.5rem;
+}
+@media (max-width: 640px) {
+  .owner-stock .ops-card-heading {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .stock-actions > button {
+    flex: 1;
+  }
+  .ops-owner-tabs {
+    overflow-x: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .owner-stock * {
+    scroll-behavior: auto;
+  }
+}

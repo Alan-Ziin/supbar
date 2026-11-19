@@ -1,0 +1,519 @@
+/* ==========================================================================
+   SupBar × Mira — camada de identidade (azul elétrico + branco-papel)
+   Importado depois de redesign.css. A paleta vem de três coisas que a
+   identidade da Mira repete em tudo: azul #1f1efe, papel off-white e
+   inversão (azul sobre papel ↔ papel sobre azul). Não há preto nem sombras.
+   Para voltar ao visual anterior, remova o import './mira.css' do App.jsx
+   (e reverta as cores do App.css).
+   ========================================================================== */
+
+/* ---------- Tokens Mira (só o app do cliente; equipe e checkout seguem como antes) ---------- */
+.supbar-app:not(.ops-app),
+.customer-dialog,
+.qr-dialog {
+  --night: #1f1efe; /* tinta = azul */
+  --muted: #5555cf;
+  --pink: #1f1efe; /* acento = azul (vira papel sobre superfícies azuis) */
+  --pink-deep: #1413d0;
+  --pink-soft: #e8e8ff;
+  --blue: #1f1efe;
+  --paper: #f7f7f5;
+  --font-display: 'Archivo', 'Helvetica Neue', Arial, sans-serif;
+  --font-serif: 'Instrument Serif', Georgia, 'Times New Roman', serif;
+  --font-mono: 'Inter', 'Helvetica Neue', Arial, sans-serif;
+  --hard: 0 0 0 0 transparent;
+  font-family: 'Inter', 'Helvetica Neue', Arial, sans-serif;
+}
+
+.dialog-backdrop:has(> .customer-dialog) {
+  background: #1f1efe66;
+}
+:is(.customer-dialog, .qr-dialog) {
+  color: var(--blue);
+  box-shadow: none;
+}
+:is(.customer-dialog, .qr-dialog) .dialog-top {
+  border-bottom-color: var(--line, #d6d6fb);
+}
+:is(.customer-dialog, .qr-dialog) .icon-button {
+  color: var(--blue);
+}
+@media (hover: hover) and (pointer: fine) {
+  :is(.customer-dialog, .qr-dialog) .icon-button:hover {
+    background: #eeeeff;
+  }
+}
+
+/* ---------- Superfícies azuis: o acento vira papel (inversão) ---------- */
+.site-header,
+.site-footer,
+.mobile-cart-bar,
+.hero-image-wrap,
+.category-button.is-active,
+.cart-title > span {
+  --pink: #fff;
+  --pink-deep: #e8e8ff;
+}
+
+/* ---------- Textura de papel/risografia ----------
+   Vai no fundo da página (e no hero), não numa camada fixa sobre a tela:
+   assim não custa uma recomposição da tela inteira a cada quadro. */
+.supbar-app:not(.ops-app) {
+  --grain: url(/assets/mira-grain.png);
+  background-image: var(--grain);
+  background-size: 240px 240px;
+}
+.hero-image-wrap::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0.35;
+  background-image: var(--grain);
+  background-size: 240px 240px;
+}
+
+/* ---------- Faixa superior (azul, texto branco, minúsculas pesadas) ---------- */
+.announcement-bar {
+  background: var(--blue);
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 800;
+  font-stretch: 100%;
+  letter-spacing: -0.02em;
+  text-transform: lowercase;
+}
+.announcement-bar .announcement-divider {
+  color: #fff;
+}
+/* Reserva o espaço antes da fonte remota carregar. */
+.marquee-group > span {
+  width: 250px;
+  justify-content: space-between;
+  line-height: 20px;
+}
+.supbar-app .motion-toggle {
+  background: var(--blue);
+  color: #fff;
+  border-left-color: #ffffff59;
+}
+.announcement-bar:focus-within,
+.motion-toggle:focus-visible {
+  outline-color: #fff;
+}
+
+/* ---------- Cabeçalho azul ---------- */
+.site-header {
+  border-bottom: 0;
+}
+.header-nav > button {
+  color: #d6d6fb;
+}
+.header-nav > button.is-active {
+  color: #fff;
+}
+.header-nav > button::after {
+  height: 3px;
+  background: #fff;
+}
+
+/* ---------- Tipografia: títulos pesados e apertados (como no cartaz) ---------- */
+.supbar-app
+  :is(
+    .section-heading h2,
+    .orders-heading h1,
+    .empty-orders h2,
+    .order-number h2,
+    .product-price,
+    .order-total strong,
+    .footer-mega
+  ),
+.cart-grand-total strong:last-child,
+.qr-expanded-content h2,
+.supbar-app .pickup-copy h3,
+.pickup-copy h3 {
+  font-family: var(--font-display);
+  font-weight: 850;
+  font-stretch: 100%;
+  letter-spacing: -0.045em;
+  line-height: 0.95;
+}
+.supbar-app .section-heading h2,
+.supbar-app .orders-heading h1,
+.supbar-app .empty-orders h2,
+.qr-expanded-content h2 {
+  text-transform: uppercase;
+}
+.supbar-app .product-price,
+.supbar-app .order-total strong,
+.cart-grand-total strong:last-child {
+  text-transform: none;
+  letter-spacing: -0.04em;
+}
+.supbar-app .order-number h2 {
+  font-size: 30px;
+  text-transform: none;
+}
+.supbar-app .pickup-copy h3,
+.pickup-copy h3 {
+  font-size: 30px;
+  text-transform: uppercase;
+}
+
+/* rótulos pequenos: Inter semibold (a Mira não usa mono) */
+.menu-count,
+.product-category,
+.eyebrow,
+.status-label,
+.empty-steps,
+.qr-paid-label {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+/* ---------- Botões: sem sombra, inversão no hover ---------- */
+.cart-checkout:not(:disabled),
+.hero-menu-button,
+.button-primary {
+  box-shadow: none;
+}
+.cart-checkout:not(:disabled) {
+  background: var(--blue);
+  color: #fff;
+  border: 2px solid var(--blue);
+}
+.cart-checkout:active:not(:disabled),
+.hero-menu-button:active {
+  transform: none;
+  box-shadow: none;
+  background: var(--pink-deep);
+}
+@media (hover: hover) and (pointer: fine) {
+  .cart-checkout:hover:not(:disabled) {
+    transform: none;
+    box-shadow: none;
+    background: #fff;
+    color: var(--blue);
+    border-color: var(--blue);
+  }
+}
+.selected-marker {
+  background: var(--blue);
+  color: #fff;
+}
+.mobile-order-icon > b {
+  color: #fff;
+}
+
+/* ---------- Busca, cards, quantidade ---------- */
+.search-box {
+  background: #fff;
+}
+.search-box:focus-within {
+  box-shadow: 0 0 0 3px var(--pink-soft);
+}
+.product-card,
+.product-card:hover {
+  box-shadow: none;
+  transform: none;
+}
+.product-card.is-selected,
+.supbar-app .product-card.is-selected:hover {
+  border-color: var(--blue);
+  background: #fff;
+  box-shadow: inset 0 0 0 1.5px var(--blue);
+}
+@media (hover: hover) and (pointer: fine) {
+  .product-card:hover {
+    background: #fff;
+    border-color: var(--blue);
+    box-shadow: inset 0 0 0 1.5px var(--blue);
+  }
+}
+.product-picture {
+  background: var(--pink-soft);
+}
+.quantity-control.is-empty {
+  background: var(--blue);
+  box-shadow: none;
+}
+.quantity-control button {
+  color: var(--blue);
+}
+.quantity-control.is-empty > button:last-child {
+  color: #fff;
+}
+.quantity-control.is-empty:active {
+  transform: none;
+  box-shadow: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .quantity-control.is-empty > button:hover:not(:disabled) {
+    background: var(--pink-deep);
+  }
+}
+.cart-panel {
+  box-shadow: none;
+}
+
+/* ---------- Carrinho do celular e navegação ---------- */
+.mobile-cart-bar {
+  box-shadow: none;
+  border-color: var(--blue);
+}
+.mobile-nav > button.is-active::before {
+  background: var(--blue);
+}
+
+/* ---------- Rodapé azul ---------- */
+.site-footer .footer-top > p {
+  color: #d6d6fb;
+}
+.site-footer .footer-bottom {
+  border-top-color: #ffffff40;
+  color: #d6d6fb;
+}
+.footer-mega span:nth-child(3) {
+  color: #fff;
+  -webkit-text-stroke: 0;
+}
+
+/* ==========================================================================
+   HERO — azul Mira, estrelas com olho e título que "muda de peso"
+   (a animação de peso/largura imita o vídeo: fino e condensado → pesado)
+   ========================================================================== */
+.hero-image-wrap {
+  min-height: clamp(440px, 40vw, 540px);
+  border: 0;
+  border-radius: 2px;
+  background: var(--blue);
+}
+/* a foto já vem processada em azul (supbarHero-mira-*), então não há
+   mix-blend-mode nem filter em tempo real: renderização barata */
+.hero-image {
+  object-position: 62% 55%;
+}
+.hero-image-wrap::before {
+  background: linear-gradient(
+    90deg,
+    rgb(31 30 254 / 0.97) 0%,
+    rgb(31 30 254 / 0.72) 42%,
+    rgb(31 30 254 / 0) 80%
+  );
+}
+.hero-chip {
+  border-color: #ffffffb3;
+  background: transparent;
+  backdrop-filter: none;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: lowercase;
+}
+.supbar-app .hero-title {
+  font-family: var(--font-display);
+  font-weight: 850;
+  font-stretch: 100%;
+  font-size: clamp(52px, 7.2vw, 108px);
+  line-height: 0.9;
+  letter-spacing: -0.055em;
+  text-transform: lowercase;
+}
+.hero-title em {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 400;
+  font-stretch: 100%;
+  font-size: 1.08em;
+  letter-spacing: -0.02em;
+  color: #fff;
+}
+.hero-line > span {
+  animation:
+    rise-up 0.8s var(--ease-out) backwards,
+    mira-morph 1.3s var(--ease-out) backwards;
+}
+.hero-line {
+  white-space: nowrap;
+}
+@keyframes mira-morph {
+  from {
+    font-weight: 100;
+    font-stretch: 62%;
+  }
+}
+.supbar-app .hero-sub {
+  max-width: 32ch;
+  color: #fff;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: clamp(24px, 2.6vw, 34px);
+  line-height: 1.05;
+  letter-spacing: 0;
+}
+.hero-menu-button {
+  min-height: 56px;
+  padding: 12px 26px;
+  border: 2px solid #fff;
+  border-radius: 2px;
+  background: #fff;
+  color: var(--blue);
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 800;
+  font-stretch: 100%;
+  letter-spacing: -0.03em;
+  text-transform: lowercase;
+  box-shadow: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .hero-menu-button:hover {
+    background: transparent;
+    color: #fff;
+    transform: none;
+    box-shadow: none;
+  }
+}
+.hero-menu-button:active {
+  background: transparent;
+  color: #fff;
+}
+
+/* estrelas com olho (cada uma é uma camada; girar/piscar roda na GPU) */
+.hero-stamp.mira-stars {
+  position: absolute;
+  top: auto;
+  right: -3%;
+  bottom: -12%;
+  left: auto;
+  z-index: 0;
+  width: min(54%, 660px);
+  height: auto;
+  aspect-ratio: 640 / 520;
+  animation: none;
+  pointer-events: none;
+}
+.mira-star-box {
+  position: absolute;
+  aspect-ratio: 1;
+}
+.mira-star-box > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.mira-star {
+  will-change: transform;
+  animation: mira-spin 80s linear infinite;
+}
+.mira-star polygon {
+  fill: #fff;
+}
+@keyframes mira-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.mira-almond {
+  fill: var(--blue);
+}
+.mira-pupil {
+  fill: #fff;
+  transform: translate(calc(var(--ex, 0) * 11px), calc(var(--ey, 0) * 7px));
+  transition: transform 0.18s ease-out;
+}
+.mira-eye {
+  will-change: transform;
+  animation: mira-blink 7s ease-in-out infinite;
+}
+@keyframes mira-blink {
+  0%,
+  93%,
+  100% {
+    transform: scaleY(1);
+  }
+  96% {
+    transform: scaleY(0.07);
+  }
+}
+.supbar-app[data-motion-paused] :is(.mira-star, .mira-eye),
+.mira-stars[data-inactive] :is(.mira-star, .mira-eye) {
+  animation-play-state: paused;
+  will-change: auto;
+}
+.supbar-app[data-motion-paused] .mira-pupil {
+  transform: none;
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mira-pupil {
+    transform: none;
+    transition: none;
+  }
+  :is(.mira-star, .mira-eye) {
+    will-change: auto;
+  }
+}
+.hero-content {
+  position: relative;
+  z-index: 1;
+  max-width: min(66%, 780px);
+}
+
+@media (max-width: 650px) {
+  .hero-image-wrap {
+    min-height: 600px;
+  }
+  .hero-image-wrap::before {
+    background: linear-gradient(
+      0deg,
+      rgb(31 30 254 / 0.97) 0%,
+      rgb(31 30 254 / 0.8) 50%,
+      rgb(31 30 254 / 0) 100%
+    );
+  }
+  /* as estrelas ficam no alto; o texto começa abaixo delas */
+  .hero-stamp.mira-stars {
+    top: -4%;
+    right: -12%;
+    bottom: auto;
+    width: 74%;
+  }
+  .hero-content {
+    width: 100%;
+    max-width: none;
+    padding-top: 190px;
+  }
+  .supbar-app .hero-title {
+    font-size: clamp(40px, 12.8vw, 66px);
+  }
+}
+
+/* ---------- Pares de cor do cliente (azul + branco) ---------- */
+:is(.supbar-app:not(.ops-app), .customer-dialog, .qr-dialog) .button-primary,
+:is(.supbar-app:not(.ops-app), .customer-dialog, .qr-dialog) .empty-icon,
+:is(.supbar-app:not(.ops-app), .customer-dialog, .qr-dialog) .status-paid,
+:is(.supbar-app:not(.ops-app), .customer-dialog, .qr-dialog) .qr-paid-label {
+  background: var(--blue);
+  color: #fff;
+}
+:is(.supbar-app:not(.ops-app), .customer-dialog, .qr-dialog) .button-primary {
+  border-color: var(--blue);
+}
+@media (hover: hover) and (pointer: fine) {
+  :is(.supbar-app:not(.ops-app), .customer-dialog, .qr-dialog)
+    .button-primary:hover:not(:disabled) {
+    background: #fff;
+    color: var(--blue);
+    border-color: var(--blue);
+    transform: none;
+    box-shadow: none;
+  }
+}
+:is(.supbar-app:not(.ops-app), .customer-dialog, .qr-dialog) .empty-icon {
+  border-color: var(--blue);
+}

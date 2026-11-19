@@ -1,0 +1,163 @@
+{
+  "browser": "156.0.8078.4",
+  "viewport": "390x664",
+  "dpr": 3,
+  "cpuSlowdown": 6,
+  "latencyMs": 150,
+  "downloadMbps": 1.6,
+  "api": "intercepted fixtures",
+  "assets": [
+    {
+      "width": 640,
+      "before": 70968,
+      "after": 21918,
+      "savingPercent": 69.1
+    },
+    {
+      "width": 960,
+      "before": 136612,
+      "after": 42476,
+      "savingPercent": 68.9
+    },
+    {
+      "width": 1672,
+      "before": 295082,
+      "after": 95118,
+      "savingPercent": 67.8
+    }
+  ],
+  "results": [
+    {
+      "run": 1,
+      "load": {
+        "lcp": 3516,
+        "cls": 0.03515113748698454,
+        "longTasks": [
+          213,
+          203,
+          94,
+          85,
+          109,
+          66,
+          60,
+          61,
+          60,
+          194,
+          90
+        ],
+        "fcp": 2276,
+        "hero": "supbarHero-mira-1672.webp",
+        "fontsReady": true,
+        "overflow": false
+      },
+      "idle3s": {
+        "normal": {
+          "taskMs": 749.9,
+          "layoutMs": 0,
+          "styleMs": 242.1,
+          "rafP95Ms": 16.8
+        },
+        "sem-piscar": {
+          "taskMs": 698.6,
+          "layoutMs": 0,
+          "styleMs": 215.1,
+          "rafP95Ms": 16.8
+        },
+        "pausado": {
+          "taskMs": 259,
+          "layoutMs": 0,
+          "styleMs": 0,
+          "rafP95Ms": 16.8
+        }
+      }
+    },
+    {
+      "run": 2,
+      "load": {
+        "lcp": 3632,
+        "cls": 0.03509113147591524,
+        "longTasks": [
+          241,
+          252,
+          104,
+          55,
+          109,
+          102,
+          98,
+          87,
+          66,
+          149
+        ],
+        "fcp": 2392,
+        "hero": "supbarHero-mira-1672.webp",
+        "fontsReady": true,
+        "overflow": false
+      },
+      "idle3s": {
+        "normal": {
+          "taskMs": 966.5,
+          "layoutMs": 0,
+          "styleMs": 311.4,
+          "rafP95Ms": 16.7
+        },
+        "sem-piscar": {
+          "taskMs": 928.2,
+          "layoutMs": 0,
+          "styleMs": 295.9,
+          "rafP95Ms": 16.8
+        },
+        "pausado": {
+          "taskMs": 277.3,
+          "layoutMs": 0,
+          "styleMs": 0.2,
+          "rafP95Ms": 16.7
+        }
+      }
+    },
+    {
+      "run": 3,
+      "load": {
+        "lcp": 3536,
+        "cls": 0.03913888255466259,
+        "longTasks": [
+          247,
+          240,
+          109,
+          85,
+          91,
+          71,
+          62,
+          61,
+          109
+        ],
+        "fcp": 2400,
+        "hero": "supbarHero-mira-1672.webp",
+        "fontsReady": true,
+        "overflow": false
+      },
+      "idle3s": {
+        "normal": {
+          "taskMs": 762.2,
+          "layoutMs": 0,
+          "styleMs": 250.2,
+          "rafP95Ms": 16.8
+        },
+        "sem-piscar": {
+          "taskMs": 689.1,
+          "layoutMs": 0,
+          "styleMs": 207.3,
+          "rafP95Ms": 16.7
+        },
+        "pausado": {
+          "taskMs": 261.1,
+          "layoutMs": 0,
+          "styleMs": 0.2,
+          "rafP95Ms": 16.8
+        }
+      }
+    }
+  ],
+  "date": "2026-11-18",
+  "physical_device": false,
+  "note": "Laboratório headless, API com fixtures. Sem homologação de celular físico, GPU, bateria ou rede da API real."
+}

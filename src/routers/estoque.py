@@ -1,6 +1,10 @@
+import unicodedata
+from typing import Literal
+from uuid import UUID
+
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
-from uuid import UUID
+from sqlalchemy import func
 
 from models.models import Cardapio, ComponenteCombo, MovimentoEstoque, TentativaPagamento
 from src.database import Session
@@ -98,9 +102,24 @@ def compor(item_id: int, corpo: Composicao):
 
 
 @router.get("/movimentos")
-def movimentos(antes_de: int | None = Query(None, ge=1), limite: int = Query(20, ge=1, le=100)):
+def movimentos(
+    antes_de: int | None = Query(None, ge=1),
+    limite: int = Query(20, ge=1, le=100),
+    tipo: Literal["contagem_dono", "composicao_dono", "reserva", "liberacao", "venda"] | None = Query(None),
+    produto: str = Query("", max_length=100),
+):
     with Session() as session:
         consulta = session.query(MovimentoEstoque)
+        if tipo:
+            consulta = consulta.filter(MovimentoEstoque.motivo == tipo)
+        busca = "".join(c for c in unicodedata.normalize("NFD", produto.strip().lower()) if not unicodedata.combining(c))
+        if busca:
+            # PostgreSQL: ignora acentos sem depender da extensão unaccent.
+            acentos = "áàâãäéèêëíìîïóòôõöúùûüçñ"
+            simples = "aaaaaeeeeiiiiooooouuuucn"
+            marcas = "".join(chr(c) for c in range(0x0300, 0x0370))
+            nome = func.translate(func.lower(MovimentoEstoque.produto_nome), acentos + marcas, simples)
+            consulta = consulta.filter(nome.contains(busca, autoescape=True))
         if antes_de:
             consulta = consulta.filter(MovimentoEstoque.id < antes_de)
         linhas = consulta.order_by(MovimentoEstoque.id.desc()).limit(limite + 1).all()

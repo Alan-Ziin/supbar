@@ -470,6 +470,59 @@ class EstoqueTests(unittest.TestCase):
             self.assertEqual(response.status_code, 409)
         self.post.assert_not_called()
 
+    def seed_movements(self):
+        with self.Session() as session:
+            for index in range(27):
+                session.add(MovimentoEstoque(produto_id=2, produto_nome="Vodka",
+                    motivo="reserva", saldo_delta=0, reserva_delta=1,
+                    saldo_apos=10, reservado_apos=1))
+            for kind in ("venda", "liberacao", "contagem_dono", "composicao_dono"):
+                session.add(MovimentoEstoque(produto_id=1, produto_nome="ÁGUA 100%_especial",
+                    motivo=kind, saldo_delta=0, reserva_delta=0,
+                    saldo_apos=50, reservado_apos=0))
+            session.commit()
+
+    def test_history_type_filter_queries_beyond_the_first_page(self):
+        self.seed_movements()
+        response = self.client.get("/dono/estoque/movimentos?tipo=reserva&limite=2", headers=self.headers)
+        self.assertEqual(response.status_code, 200, response.text)
+        first = response.json()
+        self.assertEqual(len(first["registros"]), 2)
+        self.assertTrue(all(row["motivo"] == "reserva" for row in first["registros"]))
+        second = self.client.get(f"/dono/estoque/movimentos?tipo=reserva&limite=2&antes_de={first['proximo_cursor']}", headers=self.headers).json()
+        self.assertEqual(len(second["registros"]), 2)
+        self.assertTrue(all(row["motivo"] == "reserva" for row in second["registros"]))
+        self.assertTrue(set(row["id"] for row in first["registros"]).isdisjoint(row["id"] for row in second["registros"]))
+
+    @unittest.skipUnless(os.getenv("ESTOQUE_TEST_POSTGRES") == "1", "Busca usa translate do PostgreSQL")
+    def test_history_product_search_ignores_accents_and_combines_type_and_cursor(self):
+        self.seed_movements()
+        for text in ("agua", "ÁGUA", "  aGuA  ", "A\u0301gua"):
+            response = self.client.get("/dono/estoque/movimentos", params={"produto": text, "tipo": "venda"}, headers=self.headers)
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual([row["motivo"] for row in response.json()["registros"]], ["venda"])
+        first = self.client.get("/dono/estoque/movimentos?produto=AGUA&limite=2", headers=self.headers).json()
+        second = self.client.get(f"/dono/estoque/movimentos?produto=AGUA&limite=2&antes_de={first['proximo_cursor']}", headers=self.headers).json()
+        self.assertEqual(len(first["registros"]), 2)
+        self.assertEqual(len(second["registros"]), 2)
+        self.assertTrue(set(row["id"] for row in first["registros"]).isdisjoint(row["id"] for row in second["registros"]))
+        self.assertTrue(all("ÁGUA" in row["produto"] for row in second["registros"]))
+
+    @unittest.skipUnless(os.getenv("ESTOQUE_TEST_POSTGRES") == "1", "Busca usa translate do PostgreSQL")
+    def test_history_search_escapes_literal_wildcards_and_empty_results(self):
+        self.seed_movements()
+        for text in ("%_", "100%_", "especial"):
+            response = self.client.get("/dono/estoque/movimentos", params={"produto": text}, headers=self.headers)
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(len(response.json()["registros"]), 4)
+        response = self.client.get("/dono/estoque/movimentos", params={"produto": "não existe"}, headers=self.headers)
+        self.assertEqual(response.json(), {"registros": [], "proximo_cursor": None})
+
+    def test_history_filters_validate_input_and_remain_owner_only(self):
+        for params in ({"tipo": "nao-existe"}, {"produto": "x" * 101}, {"antes_de": "0"}):
+            self.assertEqual(self.client.get("/dono/estoque/movimentos", params=params, headers=self.headers).status_code, 422)
+        self.assertEqual(self.client.get("/dono/estoque/movimentos?tipo=venda&produto=agua", headers={"X-API-Key": "bar-unit-only"}).status_code, 401)
+
     @unittest.skipUnless(os.getenv("ESTOQUE_TEST_POSTGRES") == "1", "Requer PostgreSQL descartável local")
     def test_concurrent_last_unit_only_one_order_can_start_payment(self):
         with self.Session() as session:

@@ -105,6 +105,83 @@
   font-size: 0.8rem;
   color: #625d66;
 }
+.stock-search {
+  display: grid;
+  gap: 8px;
+}
+.stock-search-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.stock-search-controls input {
+  flex: 1;
+}
+.stock-search p,
+.stock-filter-summary {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #625d66;
+}
+.owner-stock .stock-history-filters {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+  margin-bottom: 16px;
+}
+.stock-history-filters > div {
+  display: grid;
+  gap: 8px;
+}
+.stock-history-filters > .stock-actions {
+  display: flex;
+  grid-column: 1 / -1;
+}
+.stock-history-filters label {
+  display: block;
+}
+.stock-movement-kind {
+  --kind-color: #4b5563;
+  --kind-background: #f3f4f6;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 6px 9px;
+  color: var(--kind-color);
+  background: var(--kind-background);
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.stock-movement-square {
+  width: 10px;
+  height: 10px;
+  flex: 0 0 10px;
+  background: currentColor;
+  border-radius: 1px;
+}
+.stock-movement-kind[data-kind='contagem_dono'] {
+  --kind-color: #1d4ed8;
+  --kind-background: #eff6ff;
+}
+.stock-movement-kind[data-kind='composicao_dono'] {
+  --kind-color: #7e22ce;
+  --kind-background: #faf5ff;
+}
+.stock-movement-kind[data-kind='reserva'] {
+  --kind-color: #9a3412;
+  --kind-background: #fff7ed;
+}
+.stock-movement-kind[data-kind='liberacao'] {
+  --kind-color: #155e75;
+  --kind-background: #ecfeff;
+}
+.stock-movement-kind[data-kind='venda'] {
+  --kind-color: #166534;
+  --kind-background: #f0fdf4;
+}
 .stock-badge {
   display: inline-block;
   width: fit-content;
@@ -124,6 +201,13 @@
   font-size: 1.5rem;
 }
 @media (max-width: 640px) {
+  .owner-stock .stock-history-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .stock-search-controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
   .owner-stock .ops-card-heading {
     flex-direction: column;
     align-items: stretch;

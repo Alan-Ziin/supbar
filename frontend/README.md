@@ -112,6 +112,11 @@ Os testes iniciam e encerram um servidor de desenvolvimento na porta 4175, usam 
 
 ## Checkout dentro do SUPBAR
 
+O teste de [Pix criado com resposta perdida](docs/TESTE-PIX-RESPOSTA-PERDIDA.md)
+interrompe a resposta após registrar a tentativa no servidor simulado e confere
+a recuperação sem novo POST de cobrança. Inclui consulta manual, recarga e
+polling; há configuração adicional para Firefox desktop e janela estreita.
+
 O botão Pagar pedido abre `/checkout/{id}` no próprio site. O backend fornece o
 resumo e processa Pix/cartão pela Orders API. Apple Pay tem adaptador condicionado
 à configuração e habilitação. Google Pay depende de suporte confirmado do

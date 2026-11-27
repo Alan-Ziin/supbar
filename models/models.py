@@ -200,3 +200,18 @@ class MovimentoEstoque(Base):
     reservado_apos = Column(Integer, nullable=False)
     observacao = Column(String(200), nullable=True)
     criado_em = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+
+
+class FestaVendas(Base):
+    """Janela de relatório; não modifica pedidos, estoque ou pagamentos."""
+    __tablename__ = "festas_vendas"
+
+    id = Column(String(36), primary_key=True)
+    nome = Column(String(120), nullable=False)
+    inicio_em = Column(DateTime(timezone=True), nullable=False, index=True)
+    fim_em = Column(DateTime(timezone=True), nullable=True)
+    cancelada_em = Column(DateTime(timezone=True), nullable=True)
+    criado_em = Column(DateTime(timezone=True), nullable=False,
+                       default=lambda: datetime.now(timezone.utc))
+    criacao_hash = Column(String(64), nullable=False)
+    versao = Column(Integer, nullable=False, default=0)

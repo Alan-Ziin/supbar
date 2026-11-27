@@ -82,6 +82,8 @@ O script usa `sharp`, uma dependência apenas de desenvolvimento, e gera as vers
 
 ## Contas e acesso de bartenders
 
+A aba **Dashboard**, exclusiva do dono autenticado, acompanha vendas por festa com início imediato ou agendado, encerramento e histórico. Veja [regras, API, publicação e validação](../docs/DASHBOARD-FESTAS.md). Os valores são brutos e contabilizam pagamentos confirmados dentro do período.
+
 As operações reais ficam nas áreas autenticadas:
 
 - `/dono`: após validar a chave, a aba **Bartenders** lista, cria, ativa/desativa e redefine senhas com `X-API-Key`. A gestão de produtos continua disponível.

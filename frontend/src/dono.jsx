@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { API_URL } from './api'
 import BartendersPanel from './staff/BartendersPanel'
 import { createOwnerBartendersApi } from './staff/ownerApi'
@@ -15,6 +23,7 @@ import DeleteProductDialog from './operations/DeleteProductDialog'
 import { createOwnerProductsApi } from './operations/ownerProductsApi'
 
 const categorias = ['Bebidas', 'Combos', 'Outros']
+const OwnerDashboard = lazy(() => import('./operations/OwnerDashboard'))
 
 function formularioVazio() {
   return {
@@ -415,6 +424,14 @@ function Dono() {
       <nav className="ops-owner-tabs" aria-label="Seções da área do dono">
         <button
           type="button"
+          aria-pressed={area === 'dashboard'}
+          onClick={() => setArea('dashboard')}
+          disabled={ocupado}
+        >
+          <Icon name="chart" size={18} /> Dashboard
+        </button>
+        <button
+          type="button"
           aria-pressed={area === 'estoque'}
           onClick={() => setArea('estoque')}
           disabled={ocupado}
@@ -481,6 +498,18 @@ function Dono() {
       )}
       {area === 'estoque' && (
         <OwnerStock request={sessionApi.request} onBusyChange={setOcupado} />
+      )}
+      {area === 'dashboard' && (
+        <Suspense
+          fallback={
+            <OperationNotice variant="loading" title="Carregando painel…" />
+          }
+        >
+          <OwnerDashboard
+            request={sessionApi.request}
+            onBusyChange={setOcupado}
+          />
+        </Suspense>
       )}
       {produtoFoto && (
         <ProductImageDialog

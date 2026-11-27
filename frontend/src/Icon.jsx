@@ -1,5 +1,16 @@
 export default function Icon({ name, size = 20, ...props }) {
   const paths = {
+    chart: (
+      <>
+        <path d="M4 3v18h17M8 16v-5m5 5V7m5 9V4" />
+      </>
+    ),
+    calendar: (
+      <>
+        <rect x="3" y="5" width="18" height="16" rx="2" />
+        <path d="M7 3v4m10-4v4M3 11h18M7 15h3m4 0h3" />
+      </>
+    ),
     card: (
       <>
         <rect x="3" y="5" width="18" height="14" rx="2" />

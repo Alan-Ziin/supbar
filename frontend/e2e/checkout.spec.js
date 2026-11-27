@@ -237,6 +237,127 @@ test('Pix usa tentativa única, restaura após reload e só libera retirada apó
   await noOverflow(page)
 })
 
+// Persiste a cobrança no servidor simulado ANTES de interromper a resposta.
+// Diferente de devolver status "incerto", isto causa uma falha real no fetch.
+async function pixComRespostaPerdida(page, connection) {
+  const server = { payment: initial, writes: [], failedReads: 0, reads: [] }
+  await page.route(`${API}/pedido/71/pagamento/status`, async (route) => {
+    if (connection.offline) {
+      server.failedReads++
+      return route.abort('internetdisconnected')
+    }
+    server.reads.push(structuredClone(server.payment))
+    await route.fulfill({ json: server.payment })
+  })
+  await page.route(`${API}/pedido/71/pagamento`, async (route) => {
+    const body = route.request().postDataJSON()
+    server.writes.push(body)
+    // Se a interface tentar criar outra cobrança, falha mesmo se o estado
+    // final e o QR exibido parecerem corretos.
+    expect(server.writes).toHaveLength(1)
+    server.payment = {
+      ...initial,
+      status: 'pendente',
+      metodo: 'pix',
+      tentativa_id: body.tentativa_id,
+      qr_code: 'PIX-FICTICIO-RESPOSTA-PERDIDA',
+    }
+    connection.offline = connection.stayOffline
+    await route.abort('connectionreset')
+  })
+  return server
+}
+
+async function conferirPixRecuperado(page, server) {
+  await expect(
+    page.getByRole('heading', { name: 'Seu Pix está pronto.' })
+  ).toBeVisible({ timeout: 12000 })
+  await page.getByText('Ver código Pix', { exact: true }).click()
+  await expect(page.getByLabel('Código Pix', { exact: true })).toHaveValue(
+    server.payment.qr_code
+  )
+  expect(server.writes).toHaveLength(1)
+  expect(server.payment.tentativa_id).toBe(server.writes[0].tentativa_id)
+  expect(
+    server.reads.some(
+      (state) => state.tentativa_id === server.writes[0].tentativa_id
+    )
+  ).toBe(true)
+  await expect(
+    page.getByRole('button', {
+      name: /Gerar Pix de|^Cartão|Retomar a mesma tentativa/,
+    })
+  ).toHaveCount(0)
+  await expect(
+    page.getByRole('link', { name: /Ver QR de retirada/ })
+  ).toHaveCount(0)
+}
+
+test('Pix criado com resposta perdida é recuperado pela consulta sem repetir cobrança', async ({
+  page,
+}) => {
+  const server = await pixComRespostaPerdida(page, {
+    offline: false,
+    stayOffline: false,
+  })
+  await page.goto('/checkout/71')
+  await dados(page)
+  await page.getByRole('button', { name: /Gerar Pix de/ }).click()
+  await conferirPixRecuperado(page, server)
+  expect(server.failedReads).toBe(0)
+  await page.reload()
+  await conferirPixRecuperado(page, server)
+})
+
+for (const recovery of ['consulta manual', 'recarga', 'consulta periódica']) {
+  test(`Pix criado durante queda permanece protegido e recupera por ${recovery}`, async ({
+    page,
+  }) => {
+    const connection = { offline: false, stayOffline: true }
+    const server = await pixComRespostaPerdida(page, connection)
+    await page.goto('/checkout/71')
+    await dados(page)
+    await page.getByRole('button', { name: /Gerar Pix de/ }).click()
+    await expect(
+      page.getByRole('heading', { name: 'Aguardando confirmação.' })
+    ).toBeVisible()
+    await expect(page.getByRole('alert')).toContainText(
+      'A conexão foi interrompida'
+    )
+    await expect(
+      page.getByRole('button', { name: /Gerar Pix de|^Cartão/ })
+    ).toHaveCount(0)
+    await expect(
+      page.getByRole('link', { name: /Ver QR de retirada/ })
+    ).toHaveCount(0)
+    // Aguarda um ciclo real de consulta sem rede, sem repetir o POST.
+    await expect
+      .poll(() => server.failedReads, { timeout: 12000 })
+      .toBeGreaterThanOrEqual(2)
+    expect(server.writes).toHaveLength(1)
+    connection.offline = false
+    if (recovery === 'consulta manual') {
+      await page
+        .getByRole('button', { name: 'Consultar pagamento', exact: true })
+        .click()
+    } else if (recovery === 'recarga') {
+      await page.reload()
+    }
+    await conferirPixRecuperado(page, server)
+    server.payment = { ...server.payment, status: 'pago' }
+    await page
+      .getByRole('button', { name: 'Consultar pagamento', exact: true })
+      .click()
+    await expect(
+      page.getByRole('heading', { name: 'Pagamento confirmado.' })
+    ).toBeVisible()
+    await expect(
+      page.getByRole('link', { name: /Ver QR de retirada/ })
+    ).toBeVisible()
+    expect(server.writes).toHaveLength(1)
+  })
+}
+
 test('cartão usa token do SDK e não armazena dados sensíveis', async ({
   page,
 }) => {

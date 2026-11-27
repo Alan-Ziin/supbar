@@ -34,6 +34,8 @@ def inicializar_banco():
         # Serializa a atualização quando vários processos iniciam juntos.
         conexao.execute(text("SELECT pg_advisory_xact_lock(1937072723)"))
         Base.metadata.create_all(conexao)
+        conexao.execute(text("CREATE INDEX IF NOT EXISTS ix_pedidos_dashboard_pago "
+                            "ON pedidos (pago_em) WHERE status_pagamento = 'pago'"))
         conexao.execute(text("ALTER TABLE cardapio ADD COLUMN IF NOT EXISTS estoque_quantidade INTEGER, "
                             "ADD COLUMN IF NOT EXISTS estoque_reservado INTEGER NOT NULL DEFAULT 0, "
                             "ADD COLUMN IF NOT EXISTS estoque_versao INTEGER NOT NULL DEFAULT 0"))

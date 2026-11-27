@@ -239,6 +239,7 @@ def confirmar_pagamento_pix(pedido_id: int, corpo: PagarPix, request: Request):
 
     pago = (
         dados.get("status") == "processed"
+        and dados.get("status_detail") == "accredited"
         and Decimal(dados["total_amount"]) == total
         and dados.get("external_reference") == str(id_pedido)
     )

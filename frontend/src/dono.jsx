@@ -400,7 +400,9 @@ function Dono() {
       onLogout={sair}
       logoutDisabled={ocupado}
     >
-      <div className="ops-page-heading">
+      <div
+        className={`ops-page-heading${area === 'dashboard' ? ' is-compact' : ''}`}
+      >
         <div>
           <span className="ops-eyebrow">SUPBAR / NO CONTROLE</span>
           <h1>Área do dono</h1>

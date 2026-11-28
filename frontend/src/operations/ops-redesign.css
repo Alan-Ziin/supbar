@@ -626,3 +626,29 @@
     display: none;
   }
 }
+
+/* Dono: no dashboard o título cede espaço aos dados. */
+.ops-app .ops-page-heading.is-compact h1 {
+  font-size: clamp(30px, 4vw, 48px);
+}
+.ops-app .ops-page-heading.is-compact {
+  margin-bottom: 16px;
+}
+
+/* Abas do dono: rolagem horizontal no celular, sem quebrar em duas linhas. */
+@media (max-width: 600px) {
+  .ops-app .ops-owner-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+  }
+  .ops-app .ops-owner-tabs::-webkit-scrollbar {
+    display: none;
+  }
+  .ops-app .ops-owner-tabs button {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    scroll-snap-align: start;
+  }
+}

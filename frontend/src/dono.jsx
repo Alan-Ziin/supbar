@@ -401,7 +401,7 @@ function Dono() {
       logoutDisabled={ocupado}
     >
       <div
-        className={`ops-page-heading${area === 'dashboard' ? ' is-compact' : ''}`}
+        className={`ops-page-heading${area === 'dashboard' || area === 'estoque' ? ' is-compact' : ''}`}
       >
         <div>
           <span className="ops-eyebrow">SUPBAR / NO CONTROLE</span>

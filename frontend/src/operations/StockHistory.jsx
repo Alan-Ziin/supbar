@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import OperationNotice from './OperationNotice'
+import { sinal } from './stockStatus'
 
 const kinds = {
   contagem_dono: 'Contagem do dono',
@@ -8,7 +9,27 @@ const kinds = {
   liberacao: 'Reserva liberada',
   venda: 'Venda confirmada',
 }
-const signed = (value) => (value > 0 ? `+${value}` : String(value))
+
+// "Hoje · 22:00", "Ontem · 22:00" ou "27/11 · 22:00".
+function quando(value) {
+  const data = new Date(value)
+  const agora = new Date()
+  const ontem = new Date(agora)
+  ontem.setDate(agora.getDate() - 1)
+  const horario = data.toLocaleTimeString('pt-BR', {
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+  if (data.toDateString() === agora.toDateString()) return `Hoje · ${horario}`
+  if (data.toDateString() === ontem.toDateString()) return `Ontem · ${horario}`
+  const dia = data.toLocaleDateString('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+  })
+  return `${dia} · ${horario}`
+}
+
+const direcao = (valor) => (valor > 0 ? 'up' : valor < 0 ? 'down' : 'zero')
 
 function pathFor(filters, cursor) {
   const params = new URLSearchParams()
@@ -173,24 +194,41 @@ export default function StockHistory({ api, refreshVersion }) {
       <ol aria-label="Histórico de movimentações">
         {history?.registros.map((item) => (
           <li key={item.id}>
+            <time
+              dateTime={item.criado_em}
+              title={new Date(item.criado_em).toLocaleString('pt-BR')}
+            >
+              {quando(item.criado_em)}
+            </time>
             <span className="stock-movement-kind" data-kind={item.motivo}>
               <span className="stock-movement-square" aria-hidden="true" />
               {kinds[item.motivo] || item.motivo}
             </span>
-            <strong>{item.produto}</strong>
-            <span>
-              Estoque {signed(item.saldo_delta)} · Reserva{' '}
-              {signed(item.reserva_delta)}
-              {item.pedido_id ? ` · Pedido #${item.pedido_id}` : ''}
-            </span>
-            <small>
-              Saldo após: {item.saldo_apos ?? 'sem controle'} · Reservado:{' '}
-              {item.reservado_apos}
-            </small>
-            {item.observacao && <small>{item.observacao}</small>}
-            <time dateTime={item.criado_em}>
-              {new Date(item.criado_em).toLocaleString('pt-BR')}
-            </time>
+            <div className="stock-movement-main">
+              <strong>{item.produto}</strong>
+              <small>
+                Saldo após: {item.saldo_apos ?? 'sem controle'} · Reservado:{' '}
+                {item.reservado_apos}
+                {item.pedido_id ? ` · Pedido #${item.pedido_id}` : ''}
+              </small>
+              {item.observacao && <small>{item.observacao}</small>}
+            </div>
+            <div className="stock-deltas">
+              <span
+                className="stock-delta"
+                data-direction={direcao(item.saldo_delta)}
+              >
+                <small>Estoque</small>
+                {sinal(item.saldo_delta)}
+              </span>
+              <span
+                className="stock-delta"
+                data-direction={direcao(item.reserva_delta)}
+              >
+                <small>Reserva</small>
+                {sinal(item.reserva_delta)}
+              </span>
+            </div>
           </li>
         ))}
       </ol>

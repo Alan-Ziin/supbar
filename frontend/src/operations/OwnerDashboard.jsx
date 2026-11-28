@@ -1,58 +1,58 @@
-import { useEffect, useRef, useState } from "react";
-import { API_URL } from "../api";
-import Dialog from "../Dialog";
-import Icon from "../Icon";
-import Indicadores from "./DashboardIndicadores";
-import OperationNotice from "./OperationNotice";
-import { dataCurta, dataHora, estados, hora } from "./dashboardFormat";
-import "./dashboard.css";
+import { useEffect, useRef, useState } from 'react'
+import { API_URL } from '../api'
+import Dialog from '../Dialog'
+import Icon from '../Icon'
+import Indicadores from './DashboardIndicadores'
+import OperationNotice from './OperationNotice'
+import { dataCurta, dataHora, estados, hora } from './dashboardFormat'
+import './dashboard.css'
 
 function dataLocal(value) {
-  const data = new Date(value);
+  const data = new Date(value)
   return new Date(data.getTime() - data.getTimezoneOffset() * 60000)
     .toISOString()
-    .slice(0, 16);
+    .slice(0, 16)
 }
 
 function FestaDialog({ action, onClose, onSave, busy }) {
-  const festa = action.festa;
-  const [nome, setNome] = useState(festa?.nome || "");
-  const [modo, setModo] = useState(festa ? "data" : "agora");
-  const [inicio, setInicio] = useState(festa ? dataLocal(festa.inicio_em) : "");
-  const [error, setError] = useState("");
-  const [uncertain, setUncertain] = useState(false);
-  const frozenBody = useRef(null);
-  const kind = action.kind;
+  const festa = action.festa
+  const [nome, setNome] = useState(festa?.nome || '')
+  const [modo, setModo] = useState(festa ? 'data' : 'agora')
+  const [inicio, setInicio] = useState(festa ? dataLocal(festa.inicio_em) : '')
+  const [error, setError] = useState('')
+  const [uncertain, setUncertain] = useState(false)
+  const frozenBody = useRef(null)
+  const kind = action.kind
   const title = {
-    create: "Nova festa",
-    edit: "Editar agendamento",
-    finish: "Encerrar festa",
-    cancel: "Cancelar agendamento",
-  }[kind];
+    create: 'Nova festa',
+    edit: 'Editar agendamento',
+    finish: 'Encerrar festa',
+    cancel: 'Cancelar agendamento',
+  }[kind]
   async function submit(event) {
-    event.preventDefault();
-    let body = frozenBody.current;
+    event.preventDefault()
+    let body = frozenBody.current
     if (!body) {
       body =
-        kind === "create" || kind === "edit"
+        kind === 'create' || kind === 'edit'
           ? {
               nome: nome.trim(),
               inicio_em:
-                modo === "agora" ? null : new Date(inicio).toISOString(),
-              ...(kind === "create"
+                modo === 'agora' ? null : new Date(inicio).toISOString(),
+              ...(kind === 'create'
                 ? { id: action.id }
                 : { versao: festa.versao }),
             }
-          : undefined;
+          : undefined
     }
-    setError("");
+    setError('')
     try {
-      await onSave(action, body);
+      await onSave(action, body)
     } catch (failure) {
-      setError(failure.message);
+      setError(failure.message)
       if (!failure.status || failure.status >= 500) {
-        frozenBody.current = body;
-        setUncertain(true);
+        frozenBody.current = body
+        setUncertain(true)
       }
     }
   }
@@ -65,7 +65,7 @@ function FestaDialog({ action, onClose, onSave, busy }) {
     >
       <h2>{title}.</h2>
       <form onSubmit={submit}>
-        {kind === "create" || kind === "edit" ? (
+        {kind === 'create' || kind === 'edit' ? (
           <>
             <fieldset disabled={busy || uncertain}>
               <label>
@@ -78,7 +78,7 @@ function FestaDialog({ action, onClose, onSave, busy }) {
                   placeholder="Ex.: Festa de sábado"
                 />
               </label>
-              {kind === "create" && (
+              {kind === 'create' && (
                 <div
                   className="dash-start-options"
                   role="group"
@@ -87,22 +87,22 @@ function FestaDialog({ action, onClose, onSave, busy }) {
                   <button
                     className="ops-button ops-button-outline"
                     type="button"
-                    aria-pressed={modo === "agora"}
-                    onClick={() => setModo("agora")}
+                    aria-pressed={modo === 'agora'}
+                    onClick={() => setModo('agora')}
                   >
                     Começar agora
                   </button>
                   <button
                     className="ops-button ops-button-outline"
                     type="button"
-                    aria-pressed={modo === "data"}
-                    onClick={() => setModo("data")}
+                    aria-pressed={modo === 'data'}
+                    onClick={() => setModo('data')}
                   >
                     Escolher data
                   </button>
                 </div>
               )}
-              {modo === "data" && (
+              {modo === 'data' && (
                 <label>
                   Data e hora de início
                   <input
@@ -124,9 +124,9 @@ function FestaDialog({ action, onClose, onSave, busy }) {
           <>
             <p className="dash-event-name">{festa.nome}</p>
             <p>
-              {kind === "finish"
-                ? "A contagem desta festa termina agora e fica no histórico. Pagamentos confirmados depois do encerramento não entram neste período. Os pedidos e as retiradas continuam funcionando."
-                : "O agendamento ficará cancelado no histórico, sem iniciar a contagem. Os pedidos e pagamentos continuam funcionando."}
+              {kind === 'finish'
+                ? 'A contagem desta festa termina agora e fica no histórico. Pagamentos confirmados depois do encerramento não entram neste período. Os pedidos e as retiradas continuam funcionando.'
+                : 'O agendamento ficará cancelado no histórico, sem iniciar a contagem. Os pedidos e pagamentos continuam funcionando.'}
             </p>
           </>
         )}
@@ -149,212 +149,212 @@ function FestaDialog({ action, onClose, onSave, busy }) {
           <button
             className="ops-button ops-button-primary"
             disabled={
-              busy || ((kind === "create" || kind === "edit") && !nome.trim())
+              busy || ((kind === 'create' || kind === 'edit') && !nome.trim())
             }
           >
             {busy
-              ? "Conferindo…"
+              ? 'Conferindo…'
               : uncertain
-                ? "Conferir e tentar novamente"
+                ? 'Conferir e tentar novamente'
                 : {
                     create:
-                      modo === "agora" ? "Iniciar festa" : "Salvar período",
-                    edit: "Salvar agendamento",
-                    finish: "Confirmar encerramento",
-                    cancel: "Confirmar cancelamento",
+                      modo === 'agora' ? 'Iniciar festa' : 'Salvar período',
+                    edit: 'Salvar agendamento',
+                    finish: 'Confirmar encerramento',
+                    cancel: 'Confirmar cancelamento',
                   }[kind]}
           </button>
         </div>
       </form>
     </Dialog>
-  );
+  )
 }
 
 export default function OwnerDashboard({ request, onBusyChange = () => {} }) {
-  const [list, setList] = useState(null);
-  const [page, setPage] = useState(1);
-  const [selected, setSelected] = useState(null);
-  const [report, setReport] = useState(null);
-  const [version, setVersion] = useState(0);
-  const [listError, setListError] = useState("");
-  const [reportError, setReportError] = useState("");
-  const [loadingList, setLoadingList] = useState(true);
-  const [action, setAction] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState("");
-  const mounted = useRef(false);
-  const busyRef = useRef(false);
+  const [list, setList] = useState(null)
+  const [page, setPage] = useState(1)
+  const [selected, setSelected] = useState(null)
+  const [report, setReport] = useState(null)
+  const [version, setVersion] = useState(0)
+  const [listError, setListError] = useState('')
+  const [reportError, setReportError] = useState('')
+  const [loadingList, setLoadingList] = useState(true)
+  const [action, setAction] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState('')
+  const mounted = useRef(false)
+  const busyRef = useRef(false)
   useEffect(() => {
-    mounted.current = true;
+    mounted.current = true
     return () => {
-      mounted.current = false;
-    };
-  }, []);
+      mounted.current = false
+    }
+  }, [])
 
   useEffect(() => {
-    const controller = new AbortController();
+    const controller = new AbortController()
     request(`${API_URL}/dono/festas?pagina=${page}&limite=20`, {
       signal: controller.signal,
     })
       .then((data) => {
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted) return
         if (!Array.isArray(data.festas))
-          throw new Error("Não foi possível conferir o histórico de festas.");
-        setList(data);
-        setListError("");
+          throw new Error('Não foi possível conferir o histórico de festas.')
+        setList(data)
+        setListError('')
         setSelected(
           (current) =>
             current ||
             (page === 1 ? data.aberta?.id : null) ||
             data.festas[0]?.id ||
-            null,
-        );
+            null
+        )
       })
       .catch((error) => {
-        if (!controller.signal.aborted) setListError(error.message);
+        if (!controller.signal.aborted) setListError(error.message)
       })
       .finally(() => {
-        if (!controller.signal.aborted) setLoadingList(false);
-      });
-    return () => controller.abort();
-  }, [request, page, version]);
+        if (!controller.signal.aborted) setLoadingList(false)
+      })
+    return () => controller.abort()
+  }, [request, page, version])
 
   useEffect(() => {
-    if (!selected) return;
-    const controller = new AbortController();
-    let inFlight = false;
+    if (!selected) return
+    const controller = new AbortController()
+    let inFlight = false
     async function load() {
-      if (inFlight) return;
-      inFlight = true;
+      if (inFlight) return
+      inFlight = true
       try {
         const data = await request(
           `${API_URL}/dono/festas/${selected}/dashboard`,
-          { signal: controller.signal },
-        );
+          { signal: controller.signal }
+        )
         if (!controller.signal.aborted) {
           if (data.festa?.id !== selected)
             throw new Error(
-              "Não foi possível conferir os indicadores desta festa.",
-            );
-          setReport(data);
-          setReportError("");
+              'Não foi possível conferir os indicadores desta festa.'
+            )
+          setReport(data)
+          setReportError('')
           setList((previous) =>
             previous
               ? {
                   ...previous,
                   festas: previous.festas.map((f) =>
-                    f.id === selected ? data.festa : f,
+                    f.id === selected ? data.festa : f
                   ),
                   aberta:
                     previous.aberta?.id === selected
-                      ? ["agendada", "em_andamento"].includes(data.festa.estado)
+                      ? ['agendada', 'em_andamento'].includes(data.festa.estado)
                         ? data.festa
                         : null
                       : previous.aberta,
                 }
-              : previous,
-          );
+              : previous
+          )
         }
       } catch (error) {
-        if (!controller.signal.aborted) setReportError(error.message);
+        if (!controller.signal.aborted) setReportError(error.message)
       } finally {
-        inFlight = false;
+        inFlight = false
       }
     }
-    load();
+    load()
     const timer = setInterval(() => {
-      if (document.visibilityState === "visible") load();
-    }, 15000);
+      if (document.visibilityState === 'visible') load()
+    }, 15000)
     function visible() {
-      if (document.visibilityState === "visible") load();
+      if (document.visibilityState === 'visible') load()
     }
-    document.addEventListener("visibilitychange", visible);
+    document.addEventListener('visibilitychange', visible)
     return () => {
-      controller.abort();
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", visible);
-    };
-  }, [selected, request, version]);
+      controller.abort()
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', visible)
+    }
+  }, [selected, request, version])
 
   function refresh() {
-    setLoadingList(true);
-    setVersion((n) => n + 1);
+    setLoadingList(true)
+    setVersion((n) => n + 1)
   }
 
   function changePage(delta) {
-    setLoadingList(true);
-    setPage((n) => n + delta);
-    setSelected(null);
-    setReportError("");
+    setLoadingList(true)
+    setPage((n) => n + delta)
+    setSelected(null)
+    setReportError('')
   }
 
   async function save(operation, body) {
-    if (busyRef.current) return;
-    busyRef.current = true;
-    setBusy(true);
-    onBusyChange(true);
-    const id = operation.festa?.id || operation.id;
+    if (busyRef.current) return
+    busyRef.current = true
+    setBusy(true)
+    onBusyChange(true)
+    const id = operation.festa?.id || operation.id
     const suffix = {
-      edit: "/editar",
-      finish: "/encerrar",
-      cancel: "/cancelar",
-    }[operation.kind];
-    let data;
+      edit: '/editar',
+      finish: '/encerrar',
+      cancel: '/cancelar',
+    }[operation.kind]
+    let data
     try {
       try {
         data = await request(
-          `${API_URL}/dono/festas${operation.kind === "create" ? "" : `/${id}${suffix}`}`,
-          { method: "POST", ...(body && { body }) },
-        );
+          `${API_URL}/dono/festas${operation.kind === 'create' ? '' : `/${id}${suffix}`}`,
+          { method: 'POST', ...(body && { body }) }
+        )
       } catch (error) {
         // Resposta perdida: só consulta. A criação usa UUID estável; encerramento
         // e cancelamento também são idempotentes no servidor.
-        if (error.status && error.status < 500) throw error;
+        if (error.status && error.status < 500) throw error
         try {
-          const check = await request(`${API_URL}/dono/festas/${id}/dashboard`);
-          const festa = check.festa;
+          const check = await request(`${API_URL}/dono/festas/${id}/dashboard`)
+          const festa = check.festa
           const done =
-            operation.kind === "create" ||
-            (operation.kind === "finish" && festa.estado === "encerrada") ||
-            (operation.kind === "cancel" && festa.estado === "cancelada") ||
-            (operation.kind === "edit" &&
+            operation.kind === 'create' ||
+            (operation.kind === 'finish' && festa.estado === 'encerrada') ||
+            (operation.kind === 'cancel' && festa.estado === 'cancelada') ||
+            (operation.kind === 'edit' &&
               festa.versao === body.versao + 1 &&
               festa.nome === body.nome &&
               new Date(festa.inicio_em).getTime() ===
-                new Date(body.inicio_em).getTime());
-          if (!done) throw error;
-          data = festa;
+                new Date(body.inicio_em).getTime())
+          if (!done) throw error
+          data = festa
         } catch {
-          throw error;
+          throw error
         }
       }
       if (data?.id !== id)
         throw new Error(
-          "A resposta não confirmou a festa. Atualize o painel para conferir.",
-        );
-      if (!mounted.current) return;
-      setAction(null);
-      setSelected(data.id);
-      setReport(null);
-      setPage(1);
-      refresh();
+          'A resposta não confirmou a festa. Atualize o painel para conferir.'
+        )
+      if (!mounted.current) return
+      setAction(null)
+      setSelected(data.id)
+      setReport(null)
+      setPage(1)
+      refresh()
       setNotice(
         {
-          create: "Festa salva. O período foi definido.",
-          edit: "Agendamento atualizado.",
-          finish: "Festa encerrada. O resumo continua no histórico.",
-          cancel: "Agendamento cancelado.",
-        }[operation.kind],
-      );
+          create: 'Festa salva. O período foi definido.',
+          edit: 'Agendamento atualizado.',
+          finish: 'Festa encerrada. O resumo continua no histórico.',
+          cancel: 'Agendamento cancelado.',
+        }[operation.kind]
+      )
     } finally {
-      busyRef.current = false;
-      if (mounted.current) setBusy(false);
-      onBusyChange(false);
+      busyRef.current = false
+      if (mounted.current) setBusy(false)
+      onBusyChange(false)
     }
   }
 
-  const current = report?.festa.id === selected ? report : null;
-  const festa = current?.festa;
+  const current = report?.festa.id === selected ? report : null
+  const festa = current?.festa
   return (
     <section className="owner-dashboard" aria-labelledby="dashboard-titulo">
       <div className="ops-card-heading">
@@ -372,8 +372,8 @@ export default function OwnerDashboard({ request, onBusyChange = () => {} }) {
           className="ops-button ops-button-primary"
           disabled={busy || loadingList || Boolean(list?.aberta)}
           onClick={() => {
-            setNotice("");
-            setAction({ kind: "create", id: crypto.randomUUID() });
+            setNotice('')
+            setAction({ kind: 'create', id: crypto.randomUUID() })
           }}
         >
           <Icon name="plus" size={18} /> Nova festa
@@ -424,9 +424,9 @@ export default function OwnerDashboard({ request, onBusyChange = () => {} }) {
                     disabled={busy}
                     aria-pressed={selected === f.id}
                     onClick={() => {
-                      setSelected(f.id);
-                      setReportError("");
-                      setNotice("");
+                      setSelected(f.id)
+                      setReportError('')
+                      setNotice('')
                     }}
                   >
                     <span
@@ -435,7 +435,7 @@ export default function OwnerDashboard({ request, onBusyChange = () => {} }) {
                     />
                     <strong>{f.nome}</strong>
                     <span>
-                      {estados[f.estado]} ·{" "}
+                      {estados[f.estado]} ·{' '}
                       <time
                         dateTime={f.inicio_em}
                         title={dataHora(f.inicio_em)}
@@ -476,7 +476,7 @@ export default function OwnerDashboard({ request, onBusyChange = () => {} }) {
                 title="Não foi possível atualizar os indicadores."
               >
                 {reportError}
-                {current && " Os valores abaixo são da última consulta."}
+                {current && ' Os valores abaixo são da última consulta.'}
                 <button
                   className="ops-button ops-button-outline"
                   disabled={busy}
@@ -502,17 +502,17 @@ export default function OwnerDashboard({ request, onBusyChange = () => {} }) {
                       </span>
                       <span
                         className={`dash-live${
-                          festa.estado === "em_andamento" ? " is-live" : ""
+                          festa.estado === 'em_andamento' ? ' is-live' : ''
                         }`}
                         title="Atualização automática a cada 15 segundos com esta aba visível."
                       >
-                        {festa.estado === "em_andamento" && (
+                        {festa.estado === 'em_andamento' && (
                           <>
                             <span
                               className="dash-live-dot"
                               aria-hidden="true"
                             />
-                            <strong>Ao vivo</strong> ·{" "}
+                            <strong>Ao vivo</strong> ·{' '}
                           </>
                         )}
                         atualizado às {hora(current.servidor_agora)}
@@ -532,28 +532,28 @@ export default function OwnerDashboard({ request, onBusyChange = () => {} }) {
                     >
                       <Icon name="refresh" size={18} /> Atualizar
                     </button>
-                    {festa.estado === "em_andamento" && (
+                    {festa.estado === 'em_andamento' && (
                       <button
                         className="ops-button ops-button-outline"
                         disabled={busy}
-                        onClick={() => setAction({ kind: "finish", festa })}
+                        onClick={() => setAction({ kind: 'finish', festa })}
                       >
                         Encerrar festa
                       </button>
                     )}
-                    {festa.estado === "agendada" && (
+                    {festa.estado === 'agendada' && (
                       <>
                         <button
                           className="ops-button ops-button-outline"
                           disabled={busy}
-                          onClick={() => setAction({ kind: "edit", festa })}
+                          onClick={() => setAction({ kind: 'edit', festa })}
                         >
                           Editar agendamento
                         </button>
                         <button
                           className="ops-button ops-button-outline"
                           disabled={busy}
-                          onClick={() => setAction({ kind: "cancel", festa })}
+                          onClick={() => setAction({ kind: 'cancel', festa })}
                         >
                           Cancelar agendamento
                         </button>
@@ -567,13 +567,13 @@ export default function OwnerDashboard({ request, onBusyChange = () => {} }) {
                   <div className="dash-welcome ops-card">
                     <Icon name="calendar" size={36} />
                     <h3>
-                      {festa.estado === "cancelada"
-                        ? "Agendamento cancelado."
-                        : "Tudo pronto para começar."}
+                      {festa.estado === 'cancelada'
+                        ? 'Agendamento cancelado.'
+                        : 'Tudo pronto para começar.'}
                     </h3>
                     <p>
-                      {festa.estado === "cancelada"
-                        ? "Nenhum período de vendas é atribuído a este agendamento."
+                      {festa.estado === 'cancelada'
+                        ? 'Nenhum período de vendas é atribuído a este agendamento.'
                         : `A contagem começa em ${dataHora(festa.inicio_em)}. Os indicadores serão liberados automaticamente, sem precisar manter esta página aberta.`}
                     </p>
                   </div>
@@ -593,5 +593,5 @@ export default function OwnerDashboard({ request, onBusyChange = () => {} }) {
         />
       )}
     </section>
-  );
+  )
 }

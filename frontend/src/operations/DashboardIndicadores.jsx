@@ -1,5 +1,5 @@
-import Icon from "../Icon";
-import Grafico from "./DashboardChart";
+import Icon from '../Icon'
+import Grafico from './DashboardChart'
 import {
   dataHora,
   decimal,
@@ -7,49 +7,49 @@ import {
   meios,
   moeda,
   percentual,
-} from "./dashboardFormat";
+} from './dashboardFormat'
 
 // Cada meio de pagamento tem forma + cor + texto: a cor nunca é o único sinal.
-const CORES_PAGAMENTO = ["#1f1efe", "#6d6dff", "#b4b4ff", "#d6d6ee"];
+const CORES_PAGAMENTO = ['#1f1efe', '#6d6dff', '#b4b4ff', '#d6d6ee']
 
 export default function Indicadores({ report }) {
-  const r = report.resumo;
-  const festa = report.festa;
-  const fim = festa.fim_em || report.servidor_agora;
-  const horas = (new Date(fim) - new Date(festa.inicio_em)) / 3600000;
-  const medida = horas >= 0.5 && r.pedidos_pagos > 0;
-  const retirados = percentual(r.pedidos_retirados, r.pedidos_pagos);
+  const r = report.resumo
+  const festa = report.festa
+  const fim = festa.fim_em || report.servidor_agora
+  const horas = (new Date(fim) - new Date(festa.inicio_em)) / 3600000
+  const medida = horas >= 0.5 && r.pedidos_pagos > 0
+  const retirados = percentual(r.pedidos_retirados, r.pedidos_pagos)
   const maiorQuantidade = Math.max(
     ...report.produtos.map((p) => p.quantidade),
-    1,
-  );
+    1
+  )
   const totalPagamentos = report.pagamentos.reduce(
     (soma, p) => soma + Number(p.total),
-    0,
-  );
+    0
+  )
 
   const metricas = [
     {
-      label: "Pedidos pagos",
-      icon: "receipt",
+      label: 'Pedidos pagos',
+      icon: 'receipt',
       valor: r.pedidos_pagos,
       nota: medida ? `${decimal(r.pedidos_pagos / horas)} por hora` : null,
     },
     {
-      label: "Ticket médio",
-      icon: "card",
+      label: 'Ticket médio',
+      icon: 'card',
       valor: moeda(r.ticket_medio),
-      nota: "Valor médio por pedido",
+      nota: 'Valor médio por pedido',
     },
     {
-      label: "Itens vendidos",
-      icon: "bag",
+      label: 'Itens vendidos',
+      icon: 'bag',
       valor: r.unidades_vendidas,
       nota: r.pedidos_pagos
         ? `${decimal(r.unidades_vendidas / r.pedidos_pagos)} por pedido`
         : null,
     },
-  ];
+  ]
 
   return (
     <>
@@ -60,7 +60,7 @@ export default function Indicadores({ report }) {
             <span className="dash-chip">
               <Icon name="clock" size={16} />
               {duracao(festa.inicio_em, fim)}
-              {festa.estado === "em_andamento" ? " de festa" : " de duração"}
+              {festa.estado === 'em_andamento' ? ' de festa' : ' de duração'}
             </span>
           </div>
           <strong>{moeda(r.vendas_brutas)}</strong>
@@ -191,9 +191,9 @@ export default function Indicadores({ report }) {
               aria-label={report.pagamentos
                 .map(
                   (p) =>
-                    `${meios[p.metodo] || "Outro meio"} ${percentual(p.total, totalPagamentos)}%`,
+                    `${meios[p.metodo] || 'Outro meio'} ${percentual(p.total, totalPagamentos)}%`
                 )
-                .join(", ")}
+                .join(', ')}
             >
               {report.pagamentos.map((p, i) => (
                 <span
@@ -217,7 +217,7 @@ export default function Indicadores({ report }) {
                   }}
                 />
                 <span>
-                  {meios[p.metodo] || "Outro meio"}
+                  {meios[p.metodo] || 'Outro meio'}
                   <small>{p.pedidos} pedidos</small>
                 </span>
                 <span className="dash-pay-value">
@@ -245,5 +245,5 @@ export default function Indicadores({ report }) {
         </p>
       </details>
     </>
-  );
+  )
 }

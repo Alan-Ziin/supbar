@@ -47,6 +47,7 @@ function Dono() {
   const editandoRef = useRef(null)
   const [produtoParaExcluir, setProdutoParaExcluir] = useState(null)
   const [produtoFoto, setProdutoFoto] = useState(null)
+  const [novoProduto, setNovoProduto] = useState(null)
   const [exclusoesAConferir, setExclusoesAConferir] = useState(new Set())
   const [ocupado, setOcupado] = useState(false)
   const [carregandoLista, setCarregandoLista] = useState(false)
@@ -253,10 +254,13 @@ function Dono() {
           ? '/dono/cardapio'
           : `/dono/cardapio/${editandoId}/editar`
 
-      await enviar(caminho, {
+      const resposta = await enviar(caminho, {
         ...formulario,
         nome: formulario.nome.trim(),
       })
+      setNovoProduto(
+        editandoId === null && Number.isInteger(resposta?.id) ? resposta : null
+      )
 
       setMensagem(
         editandoId === null ? 'Produto cadastrado!' : 'Produto atualizado!'
@@ -401,7 +405,7 @@ function Dono() {
       logoutDisabled={ocupado}
     >
       <div
-        className={`ops-page-heading${area === 'dashboard' || area === 'estoque' ? ' is-compact' : ''}`}
+        className={`ops-page-heading${['dashboard', 'estoque', 'cardapio'].includes(area) ? ' is-compact' : ''}`}
       >
         <div>
           <span className="ops-eyebrow">SUPBAR / NO CONTROLE</span>
@@ -466,8 +470,38 @@ function Dono() {
         </button>
       </nav>
       <div hidden={area !== 'cardapio'}>
-        {erro && <OperationNotice variant="error" title={erro} />}
-        {mensagem && <OperationNotice variant="success" title={mensagem} />}
+        <div className="ops-toasts">
+          {erro && (
+            <OperationNotice
+              variant="error"
+              title={erro}
+              onDismiss={() => setErro('')}
+            />
+          )}
+          {mensagem && (
+            <OperationNotice
+              variant="success"
+              title={mensagem}
+              onDismiss={() => setMensagem('')}
+            >
+              {novoProduto && mensagem === 'Produto cadastrado!' && (
+                <button
+                  type="button"
+                  className="ops-notice-action"
+                  onClick={() => {
+                    setProdutoFoto(
+                      produtos.find((item) => item.id === novoProduto.id) ||
+                        novoProduto
+                    )
+                    setNovoProduto(null)
+                  }}
+                >
+                  Adicionar foto agora
+                </button>
+              )}
+            </OperationNotice>
+          )}
+        </div>
         <OwnerProducts
           produtos={produtos}
           formulario={formulario}

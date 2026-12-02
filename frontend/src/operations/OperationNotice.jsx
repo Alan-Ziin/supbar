@@ -5,6 +5,7 @@ export default function OperationNotice({
   children,
   variant = 'info',
   id,
+  onDismiss,
 }) {
   const icons = {
     success: 'check',
@@ -26,6 +27,16 @@ export default function OperationNotice({
         <strong>{title}</strong>
         {children && <div className="ops-notice-detail">{children}</div>}
       </div>
+      {onDismiss && (
+        <button
+          type="button"
+          className="ops-notice-dismiss"
+          aria-label="Dispensar aviso"
+          onClick={onDismiss}
+        >
+          <Icon name="close" size={18} />
+        </button>
+      )}
     </div>
   )
 }

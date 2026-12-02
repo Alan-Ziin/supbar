@@ -2,7 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import Dialog from '../Dialog'
 import ProductArt from '../ProductArt'
 import OperationNotice from './OperationNotice'
+import Icon from '../Icon'
 import './product-image.css'
+import './products.css'
+
+const tamanho = (bytes) =>
+  bytes >= 1024 * 1024
+    ? `${(bytes / 1024 / 1024).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB`
+    : `${Math.max(1, Math.round(bytes / 1024))} KB`
 
 export default function ProductImageDialog({
   product,
@@ -142,9 +149,10 @@ export default function ProductImageDialog({
       }}
       closeDisabled={busy}
     >
-      <span className="staff-eyebrow">IMAGEM DO PRODUTO</span>
-      <h2>Foto de {product.nome}</h2>
-      <p>JPEG, PNG ou WebP, até 5 MB. A foto será ajustada para o cardápio.</p>
+      <h2 className="staff-sr-only">Gerenciar foto do produto</h2>
+      <p className="ops-photo-intro">
+        JPEG, PNG ou WebP, até 5 MB. A foto será ajustada para o cardápio.
+      </p>
       <div className="ops-photo-preview">
         {preview ? (
           <img
@@ -161,15 +169,28 @@ export default function ProductImageDialog({
           <ProductArt item={product} large />
         )}
       </div>
-      <p className="ops-photo-caption">
+      <p className={`ops-photo-caption${preview ? ' is-preview' : ''}`}>
         {preview
           ? 'Prévia — ainda não salva'
           : product.imagem_url
             ? 'Foto atual'
             : 'Este produto ainda não tem foto.'}
       </p>
-      <label className="ops-field" htmlFor="foto-produto">
-        {product.imagem_url ? 'Escolher nova foto' : 'Escolher foto'}
+      <label
+        className={`ops-file-drop${file ? ' is-filled' : ''}${
+          busy || phase === 'unknown' ? ' is-disabled' : ''
+        }`}
+        htmlFor="foto-produto"
+      >
+        <Icon name="camera" size={26} />
+        <strong>
+          {product.imagem_url ? 'Escolher nova foto' : 'Escolher foto'}
+        </strong>
+        <small>
+          {file
+            ? `${file.name} · ${tamanho(file.size)} — toque para trocar`
+            : 'Toque para abrir a galeria ou a câmera'}
+        </small>
         <input
           ref={input}
           id="foto-produto"
@@ -208,7 +229,7 @@ export default function ProductImageDialog({
             Manter foto
           </button>
           <button
-            className="ops-button ops-button-primary"
+            className="ops-button ops-button-danger"
             type="button"
             onClick={() => update(true)}
           >
@@ -237,7 +258,7 @@ export default function ProductImageDialog({
           <>
             {product.imagem_url && (
               <button
-                className="ops-button ops-button-outline"
+                className="ops-button ops-button-danger-outline ops-photo-remove"
                 type="button"
                 disabled={busy}
                 onClick={() => {
@@ -259,6 +280,9 @@ export default function ProductImageDialog({
           </>
         )}
       </div>
+      {!file && !busy && phase !== 'unknown' && (
+        <p className="ops-photo-hint">Escolha uma foto para poder salvar.</p>
+      )}
     </Dialog>
   )
 }

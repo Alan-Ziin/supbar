@@ -1,7 +1,12 @@
 import { useRef, useState } from 'react'
 import Dialog from '../Dialog'
 import Icon from '../Icon'
+import ProductArt from '../ProductArt'
 import OperationNotice from './OperationNotice'
+import './products.css'
+
+const money = (value) =>
+  Number(value).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 
 export default function DeleteProductDialog({
   product,
@@ -82,9 +87,21 @@ export default function DeleteProductDialog({
     >
       <span className="staff-eyebrow">CONFIRME A ALTERAÇÃO</span>
       <h2>Excluir este produto?</h2>
-      <p className="ops-delete-name">
-        <strong>{product.nome}</strong>
-      </p>
+      <div className="ops-delete-name">
+        <span className="ops-delete-thumb" aria-hidden="true">
+          {product.imagem_url ? (
+            <ProductArt item={product} />
+          ) : (
+            <Icon name="bag" size={22} />
+          )}
+        </span>
+        <div>
+          <strong>{product.nome}</strong>
+          <small>
+            {product.tipo} · {money(product.preco)}
+          </small>
+        </div>
+      </div>
       <p>Ele sairá do cardápio. Os pedidos antigos serão preservados.</p>
       {error && <OperationNotice variant="error" title={error} />}
       {busy && (
@@ -118,7 +135,7 @@ export default function DeleteProductDialog({
           </button>
         ) : (
           <button
-            className="ops-button ops-button-primary"
+            className="ops-button ops-button-danger"
             type="button"
             onClick={remove}
             disabled={busy}

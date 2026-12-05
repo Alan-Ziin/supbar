@@ -409,6 +409,22 @@ Os testes automatizados complementam a validação em celulares reais, principal
 
 ## Envio ao Mercado Pago e reserva de estoque
 
+### Dados para a avaliação de qualidade
+
+Nas tentativas novas, o backend envia `items[].quantity` e `items[].unit_price` a partir dos itens salvos no pedido. O preço atual do cardápio não altera esse valor. No cartão, envia também `transactions.payments[].payment_method.statement_descriptor = "SUPBAR"`, conforme a [referência da Orders API](https://www.mercadopago.com.br/developers/pt/reference/online-payments/checkout-api/create-order/post).
+
+O frontend já usa o SDK oficial `https://sdk.mercadopago.com/js/v2` para o Card Payment Brick. Agora ele é inicializado ao carregar o checkout, inclusive no Pix, e a mesma instância é reutilizada no cartão. O valor atual de `MP_DEVICE_SESSION_ID`, quando disponível, é enviado como `device_id` à API do SUPBAR. O backend o repassa no cabeçalho `X-meli-session-id`, seguindo as [recomendações do Mercado Pago](https://www.mercadopago.com.br/developers/pt/docs/checkout-api-orders/payment-management/improve-payment-approval/recommendations). Não é adicionado outro script de segurança, pois o SDK já faz a coleta.
+
+O identificador é opcional para manter compatibilidade com clientes anteriores e permitir Pix quando a coleta estiver indisponível. Não é inventado, gravado no storage do navegador ou incluído na resposta pública. Bloqueios do SDK ou a coleta ainda em andamento podem impedir seu envio.
+
+O frontend só acrescenta `device_id` quando `/pagamentos/config` informa `device_id_enabled: true`. Se o deploy do frontend terminar antes do backend, mantém o contrato anterior até a API atualizada estar disponível.
+
+Os itens, o nome na fatura e o Device ID do primeiro envio são salvos em `tentativas_pagamento.dados_integracao`. Retomadas usam esses mesmos metadados, mesmo após uma edição do produto ou uma mudança de sessão. O token de cartão continua somente em memória. A inicialização do banco acrescenta a coluna JSON sem preencher as tentativas antigas: elas mantêm o corpo anterior na retomada e a chave de idempotência existente.
+
+Depois de publicar backend e frontend, crie **um novo pagamento com cartão de teste** pelo site e avalie o novo Order ID na mesma aplicação do Mercado Pago. A ferramenta pede um pagamento realizado nos últimos sete dias. Os dados enviados em uma cobrança antiga não mudam com o deploy. A nova pontuação e o reconhecimento do SDK precisam dessa avaliação externa; os testes locais não garantem uma nota específica.
+
+Cobertura local: itens e preço salvo, nome na fatura, Device ID válido/inválido/ausente, privacidade da resposta, retomada sem alterar a requisição e migração repetida. No frontend, há testes do carregador do SDK e cenários de checkout para Pix, cartão, SDK bloqueado e retomada com outro Device ID. Nenhum desses testes cobra um pagamento real.
+
 O checkout registra no banco o início do envio, a chamada responsável e a conclusão. Esse registro é confirmado antes do POST ao Mercado Pago. A chamada externa acontece sem manter a trava do pedido ou uma transação aberta; somente a chamada responsável pode salvar seu resultado.
 
 Uma duplicata enquanto o envio está em andamento devolve o estado atual, sem repetir o POST. Após 45 segundos sem conclusão, outra chamada pode retomar com a mesma chave de idempotência, tratando o resultado anterior como incerto. Uma recusa de validação no primeiro envio libera a reserva uma única vez; timeout ou queda de conexão preservam a reserva até confirmar o resultado. Uma confirmação recebida durante o envio não pode ser rebaixada pela resposta atrasada.

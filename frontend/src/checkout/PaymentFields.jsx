@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { carregarMercadoPago } from './sdk'
+import { inicializarMercadoPago } from './sdk'
 
 export default function PaymentFields({
   config,
@@ -21,9 +21,8 @@ export default function PaymentFields({
     let controller
     async function montar() {
       try {
-        const MercadoPago = await carregarMercadoPago()
+        const mp = await inicializarMercadoPago(config.public_key)
         if (cancelled) return
-        const mp = new MercadoPago(config.public_key, { locale: 'pt-BR' })
         if (apple) {
           const wallet = config.apple_pay
           controller = await mp.quickCheckout().create(id, {

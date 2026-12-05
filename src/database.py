@@ -84,6 +84,9 @@ def inicializar_banco():
             )
         )
 
+        conexao.execute(text("ALTER TABLE tentativas_pagamento "
+                            "ADD COLUMN IF NOT EXISTS dados_integracao JSON"))
+
         conexao.execute(
             text(
                 """DO $$ BEGIN

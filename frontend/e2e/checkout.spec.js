@@ -11,6 +11,7 @@ const initial = {
 }
 const configuration = {
   public_key: 'TEST-public-only',
+  device_id_enabled: true,
   apple_pay: { enabled: false },
   google_pay: { enabled: false },
 }
@@ -37,7 +38,11 @@ test.beforeEach(async ({ page }) => {
       contentType: 'application/javascript',
       body: `
     window.MercadoPago = class {
-      constructor(key) { window.testPublicKey = key }
+      constructor(key) {
+        window.testPublicKey = key;
+        window.testSdkInstances = (window.testSdkInstances || 0) + 1;
+        window.MP_DEVICE_SESSION_ID = 'device-sdk-unit';
+      }
       bricks() { return { create: async (type, id, settings) => {
         window.testCardSettings = settings;
         const target = document.getElementById(id);
@@ -388,6 +393,7 @@ test('cartão usa token do SDK e não armazena dados sensíveis', async ({
   ).toBeVisible()
   expect(body).toMatchObject({
     metodo: 'cartao',
+    device_id: 'device-sdk-unit',
     token: 'unit-card-token',
     payment_method_id: 'visa',
     installments: 1,
@@ -396,7 +402,9 @@ test('cartão usa token do SDK e não armazena dados sensíveis', async ({
   const stored = await page.evaluate(() =>
     JSON.stringify({ ...localStorage, ...sessionStorage })
   )
-  expect(stored).not.toMatch(/unit-card-token|12345678909|buyer@example/)
+  expect(stored).not.toMatch(
+    /unit-card-token|12345678909|buyer@example|device-sdk-unit/
+  )
   expect(
     await page.evaluate(() => window.testCardSettings.initialization.amount)
   ).toBe(12.5)
@@ -429,6 +437,10 @@ test('timeout bloqueia outra modalidade e retoma exatamente a mesma tentativa', 
     page.getByRole('heading', { name: 'Aguardando confirmação.' })
   ).toBeVisible()
   await expect(page.getByRole('button', { name: /^Cartão/ })).toHaveCount(0)
+  // Mesmo que o SDK identifique outra sessão, a retomada repete o corpo original.
+  await page.evaluate(() => {
+    window.MP_DEVICE_SESSION_ID = 'other-device-unit'
+  })
   await page.getByRole('button', { name: 'Retomar a mesma tentativa' }).click()
   await expect(page.getByText('Seu Pix está pronto.')).toBeVisible()
   expect(bodies).toHaveLength(2)
@@ -481,6 +493,13 @@ test('SDK indisponível tem recuperação e permite escolher Pix', async ({
   await page.route('https://sdk.mercadopago.com/js/v2', (route) =>
     route.abort()
   )
+  let body
+  await page.route(`${API}/pedido/71/pagamento`, async (route) => {
+    body = route.request().postDataJSON()
+    await route.fulfill({
+      json: { ...initial, status: 'pendente', metodo: 'pix', qr_code: 'PIX-UNIT-ONLY' },
+    })
+  })
   await page.goto('/checkout/71')
   await dados(page)
   await page.getByRole('button', { name: /^Cartão/ }).click()
@@ -488,7 +507,41 @@ test('SDK indisponível tem recuperação e permite escolher Pix', async ({
     page.getByText('Não foi possível carregar este meio de pagamento.')
   ).toBeVisible()
   await page.getByRole('button', { name: /^Pix/ }).click()
-  await expect(page.getByRole('button', { name: /Gerar Pix de/ })).toBeVisible()
+  await page.getByRole('button', { name: /Gerar Pix de/ }).click()
+  await expect(page.getByText('Seu Pix está pronto.')).toBeVisible()
+  expect(body).not.toHaveProperty('device_id')
+})
+
+test('SDK V2 inicia no Pix, é reutilizado pelo cartão e envia o Device ID atual', async ({ page }) => {
+  const scripts = []
+  page.on('request', (req) => {
+    if (req.url() === 'https://sdk.mercadopago.com/js/v2') scripts.push(req.url())
+  })
+  let body
+  await page.route(`${API}/pedido/71/pagamento`, async (route) => {
+    body = route.request().postDataJSON()
+    await route.fulfill({
+      json: { ...initial, status: 'pendente', metodo: 'pix', qr_code: 'PIX-UNIT-ONLY' },
+    })
+  })
+  await page.goto('/checkout/71')
+  await expect.poll(() => page.evaluate(() => window.testSdkInstances)).toBe(1)
+  await dados(page)
+  await page.getByRole('button', { name: /^Cartão/ }).click()
+  await expect(page.getByLabel('Nome no cartão')).toBeVisible()
+  await page.getByRole('button', { name: /^Pix/ }).click()
+  await page.evaluate(() => {
+    window.MP_DEVICE_SESSION_ID = 'device-latest-unit'
+  })
+  await page.getByRole('button', { name: /Gerar Pix de/ }).click()
+  await expect(page.getByText('Seu Pix está pronto.')).toBeVisible()
+  expect(body).toMatchObject({ metodo: 'pix', device_id: 'device-latest-unit' })
+  expect(await page.evaluate(() => window.testSdkInstances)).toBe(1)
+  expect(scripts).toHaveLength(1)
+  const stored = await page.evaluate(() =>
+    JSON.stringify({ ...localStorage, ...sessionStorage })
+  )
+  expect(stored).not.toContain('device-latest-unit')
 })
 
 test('sem Public Key mantém Pix e informa indisponibilidade do cartão', async ({
@@ -501,6 +554,28 @@ test('sem Public Key mantém Pix e informa indisponibilidade do cartão', async 
   await dados(page)
   await expect(page.getByRole('button', { name: /^Cartão/ })).toBeDisabled()
   await expect(page.getByRole('button', { name: /Gerar Pix de/ })).toBeVisible()
+})
+
+test('backend anterior continua recebendo o contrato sem device_id durante o deploy', async ({ page }) => {
+  const anterior = { ...configuration }
+  delete anterior.device_id_enabled
+  await page.route(`${API}/pagamentos/config`, (route) =>
+    route.fulfill({ json: anterior })
+  )
+  let body
+  await page.route(`${API}/pedido/71/pagamento`, async (route) => {
+    body = route.request().postDataJSON()
+    await route.fulfill({
+      json: { ...initial, status: 'pendente', metodo: 'pix', qr_code: 'PIX-UNIT-ONLY' },
+    })
+  })
+  await page.goto('/checkout/71')
+  await expect.poll(() => page.evaluate(() => window.testSdkInstances)).toBe(1)
+  await dados(page)
+  await page.getByRole('button', { name: /Gerar Pix de/ }).click()
+  await expect(page.getByText('Seu Pix está pronto.')).toBeVisible()
+  expect(body).toMatchObject({ metodo: 'pix', uuid_client: uuid })
+  expect(body).not.toHaveProperty('device_id')
 })
 
 test('checkout respeita movimento reduzido e mantém Pix e confirmação visíveis em 320 px', async ({

@@ -147,6 +147,9 @@ class TentativaPagamento(Base):
     envio_iniciado_em = Column(DateTime(timezone=True), nullable=True)
     envio_responsavel = Column(String(36), nullable=True)
     envio_concluido_em = Column(DateTime(timezone=True), nullable=True)
+    # Itens e identificação enviados na primeira chamada; reaproveitados nas retomadas.
+    # Não contém token de cartão. Vazio nas tentativas anteriores à atualização.
+    dados_integracao = Column(JSON, nullable=True)
     # Dados informados no checkout; nunca número de cartão, CVV ou token.
     pagador_email = Column(String(254), nullable=True)
     pagador_documento_tipo = Column(String(4), nullable=True)

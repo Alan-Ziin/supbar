@@ -35,6 +35,8 @@ class NovoPagamento(ConsultarPagamento):
     tentativa_id: UUID
     metodo: Literal["pix", "cartao", "apple_pay"]
     payer: Pagador
+    device_id: str | None = Field(default=None, min_length=1, max_length=256,
+                                  pattern=r"^[\x21-\x7e]+$")
     token: str | None = Field(default=None, min_length=1, max_length=128, pattern=r"^[A-Za-z0-9_-]+$")
     payment_method_id: str | None = Field(default=None, min_length=1, max_length=40, pattern=r"^[a-z0-9_]+$")
     # Operação no balcão: somente à vista nesta primeira versão.

@@ -6,6 +6,7 @@ import { request } from '../api'
 import { moeda } from '../cart'
 import { navigate } from '../navigation'
 import PaymentFields from './PaymentFields'
+import { identificarDispositivo, inicializarMercadoPago } from './sdk'
 import usePixDeadline from './usePixDeadline'
 import './checkout.css'
 import './checkout-redesign.css'
@@ -101,6 +102,14 @@ export default function Checkout({ pedidoId }) {
     }
   }, [pedidoId, client, attempt])
 
+  useEffect(() => {
+    if (config?.public_key && ['novo', 'recusado'].includes(payment?.status)) {
+      // Iniciar a coleta do SDK V2 também para Pix, enquanto a pessoa preenche os dados.
+      // Uma falha no SDK continua sendo tratada na opção de cartão; o Pix permanece disponível.
+      inicializarMercadoPago(config.public_key).catch(() => {})
+    }
+  }, [config?.public_key, payment?.status])
+
   const active = payment && !['novo', 'recusado'].includes(payment.status)
   const appleAvailable = podeApple(config)
   // 1 dados · 2 pagamento · 3 confirmação · 4 concluído
@@ -139,12 +148,15 @@ export default function Checkout({ pedidoId }) {
     if (!repetir && !form.current?.reportValidity()) return
     if (!attemptKey.current || payment?.status === 'recusado')
       attemptKey.current = crypto.randomUUID()
+    const deviceId =
+      config?.device_id_enabled === true ? identificarDispositivo() : undefined
     const body = repetir
       ? retryBody.current
       : {
           uuid_client: client,
           tentativa_id: attemptKey.current,
           metodo: method,
+          ...(deviceId && { device_id: deviceId }),
           payer:
             method === 'cartao' && details.payer
               ? {

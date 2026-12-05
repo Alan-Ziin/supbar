@@ -407,6 +407,16 @@ npm run test:e2e
 
 Os testes automatizados complementam a validação em celulares reais, principalmente para câmera, leitura de QR Code e retorno do pagamento.
 
+## Teste da reserva após recusa de pagamento
+
+`tests/test_checkout_reserva_recusa.py` prepara o cenário exato da pendência de estoque: duas chamadas com o mesmo pedido e `tentativa_id`, com a primeira pausada depois do commit da reserva e antes da segunda transação. O provedor simulado recusa o primeiro envio com 400 ou 422, sem criar cobrança. O esperado é uma única reserva/liberação e as 10 unidades novamente disponíveis. Há controles de recusa sem duplicata, timeout seguido de 400/422 (preserva a reserva) e aprovação após timeout com notificação repetida (uma única baixa).
+
+Esta suíte exige PostgreSQL descartável exclusivo em `127.0.0.1:55446/supbar_reserva_test`, sem substituir por SQLite. Ela cria e remove as tabelas desse banco. Em um ambiente isolado já preparado, execute em processo separado: `CHECKOUT_RESERVA_TEST_POSTGRES=1 python -m unittest discover -s tests -p test_checkout_reserva_recusa.py -v`. Sem a flag, os 7 casos são pulados; isso não valida a pendência.
+
+Para reproduzir a auditoria, o executor deve bloquear a rede externa, permitir somente loopback isolado para o PostgreSQL, iniciar com ambiente mínimo e dados fictícios, manter fonte e ferramentas somente leitura, restringir escrita a scratch (incluindo banco, HOME e temporários) e limitar CPU, memória, processos, arquivos, disco e tempo. Os mocks de HTTP complementam esse isolamento. Nenhuma credencial de produção é necessária.
+
+**Estado desta entrega:** sintaxe conferida por análise estática; suíte ainda não executada, porque o ambiente de desenvolvimento não dispõe do isolamento exigido. Os dois casos de duplicata são regressões com o resultado correto esperado, não testes marcados para aceitar o defeito. A execução pode revelar a retenção descrita na auditoria; até a reprodução e os controles serem verificados, a pendência permanece em validação. A resposta simulada não comprova a semântica de todos os erros 400/422 reais do provedor. Esta entrega não altera a lógica do checkout.
+
 ## Cuidados de operação
 
 - Mantenha backups do PostgreSQL e valide a restauração.

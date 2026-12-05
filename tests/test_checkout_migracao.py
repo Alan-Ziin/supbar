@@ -83,6 +83,33 @@ class CheckoutMigracaoTests(unittest.TestCase):
         self.assertEqual(self.estados(), {estado: estado for estado in
                          ("preparado", "incerto", "pendente", "pago", "recusado")})
 
+    def test_migracao_dos_metadados_mantem_tentativas_antigas_sem_alterar_reservas(self):
+        self.preparar()
+        with self.db.engine.begin() as conexao:
+            conexao.execute(text("ALTER TABLE tentativas_pagamento DROP COLUMN dados_integracao"))
+        self.db.inicializar_banco()
+        self.db.inicializar_banco()
+        with self.db.Session() as session:
+            self.assertTrue(all(t.dados_integracao is None for t in session.query(TentativaPagamento)))
+            produto = session.get(Cardapio, self.produto_id)
+            self.assertEqual((produto.estoque_quantidade, produto.estoque_reservado), (10, 2))
+        self.assertEqual(self.estados(), {estado: estado for estado in
+                         ("preparado", "incerto", "pendente", "pago", "recusado")})
+
+    def test_reinicializacao_preserva_metadados_da_primeira_chamada(self):
+        self.preparar()
+        dados = {"items": [{"title": "Água", "quantity": 2, "unit_price": "2.50"}],
+                 "statement_descriptor": "SUPBAR", "device_id": "device-unit"}
+        with self.db.Session() as session:
+            tentativa = session.query(TentativaPagamento).filter_by(estado="incerto").one()
+            tentativa.dados_integracao = dados
+            session.commit()
+            tentativa_id = tentativa.id
+        self.db.inicializar_banco()
+        self.db.inicializar_banco()
+        with self.db.Session() as session:
+            self.assertEqual(session.get(TentativaPagamento, tentativa_id).dados_integracao, dados)
+
 
 if __name__ == "__main__":
     unittest.main()

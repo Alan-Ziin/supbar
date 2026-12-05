@@ -30,6 +30,7 @@ def configuracao_publica():
                  and config.MP_APPLE_MERCHANT_ID and config.MP_APPLE_CERTIFICATE_HASH)
     return {
         "public_key": config.MP_PUBLIC_KEY or None,
+        "device_id_enabled": True,
         "apple_pay": {
             "enabled": apple,
             "merchant_id": config.MP_APPLE_MERCHANT_ID if apple else None,
@@ -130,6 +131,17 @@ def resposta_publica(pedido, tentativa=None):
     return resposta
 
 
+def dados_integracao(pedido, corpo):
+    # Preço e quantidade vêm do pedido salvo, nunca do navegador ou do preço atual do cardápio.
+    return {
+        "items": [{"title": linha.produto.nome, "external_code": str(linha.item_cardapio),
+                   "quantity": linha.quantidade, "unit_price": f"{linha.preco_unitario:.2f}"}
+                  for linha in sorted(pedido.itens, key=lambda linha: linha.id)],
+        "statement_descriptor": "SUPBAR",
+        "device_id": corpo.device_id,
+    }
+
+
 def _criar_no_mp(pedido, tentativa, corpo):
     valor = f"{pedido.total:.2f}"
     metodo = {"id": "pix", "type": "bank_transfer"} if corpo.metodo == "pix" else {
@@ -142,13 +154,22 @@ def _criar_no_mp(pedido, tentativa, corpo):
     payer = corpo.payer.model_dump()
     if config.MP_MODO_TESTE and corpo.metodo == "pix":
         payer["first_name"] = "APRO"
+    dados = {"type": "online", "processing_mode": "automatic",
+             "total_amount": valor, "external_reference": referencia(tentativa),
+             "payer": payer, "transactions": {"payments": [pagamento]}}
+    headers = {"Authorization": f"Bearer {config.MP_ACCESS_TOKEN}",
+               "X-Idempotency-Key": tentativa.id}
+    # Não acrescentar campos às retomadas antigas: a mesma chave precisa repetir o mesmo pedido.
+    integracao = tentativa.dados_integracao
+    if integracao is not None:
+        dados["items"] = integracao["items"]
+        if corpo.metodo != "pix":
+            metodo["statement_descriptor"] = integracao["statement_descriptor"]
+        if integracao["device_id"]:
+            headers["X-meli-session-id"] = integracao["device_id"]
     return requests.post(
         "https://api.mercadopago.com/v1/orders",
-        json={"type": "online", "processing_mode": "automatic",
-              "total_amount": valor, "external_reference": referencia(tentativa),
-              "payer": payer, "transactions": {"payments": [pagamento]}},
-        headers={"Authorization": f"Bearer {config.MP_ACCESS_TOKEN}",
-                 "X-Idempotency-Key": tentativa.id}, timeout=15,
+        json=dados, headers=headers, timeout=15,
     )
 
 
@@ -182,7 +203,8 @@ def criar_pagamento(pedido_id, corpo):
     if corpo.metodo == "apple_pay" and not configuracao_publica()["apple_pay"]["enabled"]:
         raise HTTPException(409, "Apple Pay ainda não foi habilitado.")
     fingerprint = hashlib.sha256(json.dumps(
-        corpo.model_dump(mode="json", exclude={"uuid_client", "tentativa_id"}),
+        # Device ID é metadado: mudar de sessão não invalida uma tentativa já existente.
+        corpo.model_dump(mode="json", exclude={"uuid_client", "tentativa_id", "device_id"}),
         sort_keys=True, separators=(",", ":"),
     ).encode()).hexdigest()
     tentativa_id = str(corpo.tentativa_id)
@@ -211,6 +233,7 @@ def criar_pagamento(pedido_id, corpo):
             tentativa = TentativaPagamento(id=tentativa_id, pedido_id=pedido.id,
                                           metodo=corpo.metodo, fingerprint=fingerprint,
                                           estado="preparado",
+                                          dados_integracao=dados_integracao(pedido, corpo),
                                           pagador_email=corpo.payer.email,
                                           pagador_documento_tipo=corpo.payer.identification.type,
                                           pagador_documento=corpo.payer.identification.number)
@@ -239,7 +262,8 @@ def criar_pagamento(pedido_id, corpo):
         era_incerto = (tentativa.envio_iniciado_em is not None or tentativa.estado == "incerto"
                        or tentativa.order_id is not None)
         pedido_envio = SimpleNamespace(id=pedido.id, total=pedido.total)
-        tentativa_envio = SimpleNamespace(id=tentativa.id, pedido_id=tentativa.pedido_id)
+        tentativa_envio = SimpleNamespace(id=tentativa.id, pedido_id=tentativa.pedido_id,
+                                         dados_integracao=tentativa.dados_integracao)
         tentativa.envio_iniciado_em = agora
         tentativa.envio_responsavel = chamada_id
         tentativa.envio_concluido_em = None

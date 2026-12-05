@@ -1,4 +1,23 @@
 let sdkPromise
+let instancia
+let chavePublica
+
+export async function inicializarMercadoPago(publicKey) {
+  const MercadoPago = await carregarMercadoPago()
+  if (!instancia || chavePublica !== publicKey) {
+    instancia = new MercadoPago(publicKey, { locale: 'pt-BR' })
+    chavePublica = publicKey
+  }
+  return instancia
+}
+
+export function identificarDispositivo() {
+  const id = window.MP_DEVICE_SESSION_ID
+  // O SDK pode estar bloqueado ou ainda coletando. Nunca inventar um identificador.
+  if (typeof id !== 'string' || !id || id.length > 256 || /[^\x21-\x7e]/.test(id))
+    return undefined
+  return id
+}
 
 export function carregarMercadoPago() {
   if (window.MercadoPago) return Promise.resolve(window.MercadoPago)

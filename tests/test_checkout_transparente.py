@@ -123,7 +123,8 @@ class CheckoutTests(unittest.TestCase):
             self.assertEqual(pedido.status_pagamento, "pago")
 
     def test_total_tampering_boleto_google_and_raw_card_fields_rejected(self):
-        for extra in [{"total": "0.01"}, {"metodo": "boleto"}, {"metodo": "google_pay"},
+        for extra in [{"total": "0.01"}, {"items": []}, {"statement_descriptor": "outro"},
+                      {"metodo": "boleto"}, {"metodo": "google_pay"},
                       {"card_number": "1111111111111111"}, {"payer": {"email": "x", "identification": {"type": "CPF", "number": "abc"}}}]:
             with self.subTest(extra=extra):
                 self.assertEqual(self.pay(**extra).status_code, 422)
@@ -162,6 +163,84 @@ class CheckoutTests(unittest.TestCase):
         body["token"] = "other-token"
         self.assertEqual(self.client.post(f"/pedido/{self.pedido_id}/pagamento", json=body).status_code, 409)
         self.assertEqual(self.post.call_count, 1)
+
+    def test_itens_quantidade_e_preco_unitario_vem_do_pedido_salvo(self):
+        self.com_estoque()
+        with self.Session() as session:
+            # O dono mudou o preço depois da criação do pedido.
+            session.get(Cardapio, self.produto_id).preco = Decimal("99.99")
+            session.commit()
+        resposta = self.pay(device_id="device-unit-01")
+        self.assertEqual(resposta.status_code, 200, resposta.text)
+        enviado = self.post.call_args.kwargs
+        self.assertEqual(enviado["json"]["items"], [{"title": "Água",
+                         "external_code": str(self.produto_id), "quantity": 2, "unit_price": "6.25"}])
+        self.assertEqual(sum(Decimal(i["unit_price"]) * i["quantity"]
+                             for i in enviado["json"]["items"]), Decimal(enviado["json"]["total_amount"]))
+        self.assertEqual(enviado["headers"]["X-meli-session-id"], "device-unit-01")
+        self.assertNotIn("statement_descriptor", enviado["json"]["transactions"]["payments"][0]["payment_method"])
+        self.assertNotIn("device-unit-01", resposta.text)
+        self.assertNotIn("dados_integracao", resposta.json())
+
+    def test_cartao_envia_nome_na_fatura_e_device_id_sem_persistir_token(self):
+        resposta = self.pay(metodo="cartao", token="token-unit", payment_method_id="visa",
+                            device_id="device-card-unit")
+        self.assertEqual(resposta.status_code, 200, resposta.text)
+        enviado = self.post.call_args.kwargs
+        self.assertEqual(enviado["json"]["transactions"]["payments"][0]["payment_method"],
+                         {"id": "visa", "type": "credit_card", "token": "token-unit",
+                          "installments": 1, "statement_descriptor": "SUPBAR"})
+        self.assertNotIn("statement_descriptor", enviado["json"])
+        self.assertEqual(enviado["headers"]["X-meli-session-id"], "device-card-unit")
+        self.assertNotIn("token-unit", json.dumps(self.tentativa().dados_integracao))
+        self.assertNotIn("device-card-unit", resposta.text)
+
+    def test_device_id_invalido_e_rejeitado_antes_de_enviar_ao_provedor(self):
+        for device in ("", "a" * 257, "abc\r\nX-Test: injetado", "abc\n", "com espaço", "acentuação", 123):
+            with self.subTest(device=device):
+                self.assertEqual(self.pay(device_id=device).status_code, 422)
+        self.post.assert_not_called()
+
+    def test_retomada_preserva_itens_e_device_id_mesmo_apos_editar_o_cardapio(self):
+        self.com_estoque()
+        self.post.side_effect = self.service.requests.Timeout()
+        self.assertEqual(self.pay(device_id="device-first-unit").json()["status"], "incerto")
+        primeiro = self.post.call_args.kwargs
+        with self.Session() as session:
+            produto = session.get(Cardapio, self.produto_id)
+            produto.nome, produto.preco = "Água nova", Decimal("99.99")
+            session.commit()
+        self.post.side_effect = lambda *a, **k: Mock(status_code=201, json=lambda: self.order())
+        self.assertEqual(self.pay(device_id="device-other-session").json()["status"], "pago")
+        self.assertEqual(self.post.call_args.kwargs, primeiro)
+        self.assertEqual(self.tentativa().dados_integracao["device_id"], "device-first-unit")
+
+    def test_sem_device_id_nao_inventa_header_nem_o_acrescenta_na_retomada(self):
+        self.post.side_effect = self.service.requests.Timeout()
+        self.assertEqual(self.pay().json()["status"], "incerto")
+        primeiro = self.post.call_args.kwargs
+        self.assertNotIn("X-meli-session-id", primeiro["headers"])
+        self.post.side_effect = lambda *a, **k: Mock(status_code=201, json=lambda: self.order())
+        self.assertEqual(self.pay(device_id="device-arrived-later").json()["status"], "pago")
+        self.assertEqual(self.post.call_args.kwargs, primeiro)
+
+    def test_tentativa_anterior_a_atualizacao_preserva_corpo_e_fingerprint_antigos(self):
+        self.post.side_effect = self.service.requests.Timeout()
+        self.pay(metodo="cartao", token="token-unit", payment_method_id="visa")
+        # Simula uma tentativa enviada pela versão anterior, sem os novos metadados.
+        self.alterar_tentativa(dados_integracao=None)
+        antigo = self.post.call_args.kwargs
+        del antigo["json"]["items"]
+        del antigo["json"]["transactions"]["payments"][0]["payment_method"]["statement_descriptor"]
+        corpo_antigo = self.body(metodo="cartao", token="token-unit", payment_method_id="visa", installments=1)
+        del corpo_antigo["uuid_client"], corpo_antigo["tentativa_id"]
+        fingerprint = hashlib.sha256(json.dumps(corpo_antigo, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        self.assertEqual(self.tentativa().fingerprint, fingerprint)
+        self.post.side_effect = lambda *a, **k: Mock(status_code=201, json=lambda: self.order())
+        self.assertEqual(self.pay(metodo="cartao", token="token-unit", payment_method_id="visa",
+                                 device_id="new-device-unit").json()["status"], "pago")
+        self.assertEqual(self.post.call_args.kwargs, antigo)
+        self.assertIsNone(self.tentativa().dados_integracao)
 
     def test_mismatched_amount_reference_or_nan_never_marks_paid(self):
         for changes in [{"total_amount": "0.01"}, {"total_amount": "NaN"}, {"external_reference": "foreign"}]:
@@ -227,6 +306,7 @@ class CheckoutTests(unittest.TestCase):
     def test_public_config_has_no_secrets_and_apple_needs_configuration(self):
         response = self.client.get('/pagamentos/config')
         self.assertEqual(response.headers['cache-control'], 'no-store')
+        self.assertTrue(response.json()['device_id_enabled'])
         self.assertNotIn('unit-only', response.text)
         self.assertFalse(response.json()['apple_pay']['enabled'])
         self.assertFalse(response.json()['google_pay']['enabled'])

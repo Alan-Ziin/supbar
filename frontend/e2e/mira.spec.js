@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './fixtures'
 import { ownerSessionResponse } from './helpers/ownerSession'
 
 const API = 'https://supbar.onrender.com'

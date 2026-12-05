@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './fixtures'
 
 const API = 'https://supbar.onrender.com'
 const uuid = '22222222-2222-4222-8222-222222222222'
@@ -531,6 +531,9 @@ test('SDK V2 inicia no Pix, é reutilizado pelo cartão e envia o Device ID atua
   })
   await page.goto('/checkout/71')
   await expect.poll(() => page.evaluate(() => window.testSdkInstances)).toBe(1)
+  await expect(page.locator('script#mercadopago-sdk')).toHaveAttribute('src', 'https://sdk.mercadopago.com/js/v2')
+  await expect(page.locator('script#mercadopago-sdk')).toHaveAttribute('data-estado', 'pronto')
+  await expect(page.locator('script[src="https://sdk.mercadopago.com/js/v2"]')).toHaveCount(1)
   await expect.poll(() => page.evaluate(() => window.MP_DEVICE_SESSION_ID)).toBe('device-collector-unit')
   await dados(page)
   await page.getByRole('button', { name: /^Cartão/ }).click()

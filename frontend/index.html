@@ -21,6 +21,13 @@
   </head>
   <body>
     <div id="root"></div>
+    <script
+      id="mercadopago-sdk"
+      src="https://sdk.mercadopago.com/js/v2"
+      async
+      onload="this.dataset.estado = 'pronto'"
+      onerror="this.dataset.estado = 'falhou'"
+    ></script>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

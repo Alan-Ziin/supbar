@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './fixtures'
 import { OWNER_TEST_TOKEN, ownerSessionResponse } from './helpers/ownerSession'
 import { Buffer } from 'node:buffer'
 

@@ -16,11 +16,20 @@ async function ambiente(t) {
       assert.equal(tag, 'script')
       return {
         attributes: {},
+        dataset: {},
+        listeners: { load: new Set(), error: new Set() },
         setAttribute(name, value) {
           this.attributes[name] = value
         },
         addEventListener(name, callback) {
-          this[`on${name}`] = callback
+          this.listeners[name].add(callback)
+        },
+        removeEventListener(name, callback) {
+          this.listeners[name].delete(callback)
+        },
+        emitir(name) {
+          this[`on${name}`]?.()
+          for (const callback of [...this.listeners[name]]) callback()
         },
         remove() {
           this.removed = true
@@ -45,7 +54,7 @@ test('pacote oficial mantém recuperação e compartilha o SDK entre Pix e cart�
     )
     assert.equal(scripts.length, 1)
     assert.equal(scripts[0].src, 'https://sdk.mercadopago.com/js/v2')
-    scripts[0].onload()
+    scripts[0].emitir('load')
     await falha
     assert.equal(scripts[0].removed, true)
   })
@@ -56,7 +65,7 @@ test('pacote oficial mantém recuperação e compartilha o SDK entre Pix e cart�
       /Não foi possível carregar/
     )
     assert.equal(scripts.length, 2)
-    scripts[1].onerror()
+    scripts[1].emitir('error')
     await falha
     assert.equal(scripts[1].removed, true)
   })
@@ -68,7 +77,7 @@ test('pacote oficial mantém recuperação e compartilha o SDK entre Pix e cart�
     subteste.mock.timers.tick(20000)
     await falha
     assert.equal(script.removed, true)
-    script.onload() // Um evento tardio não altera o resultado já encerrado.
+    script.emitir('load') // Um evento tardio não altera o resultado já encerrado.
   })
 
   await t.test('erro ao inserir o SDK não deixa uma Promise rejeitada em cache', async (subteste) => {
@@ -94,7 +103,7 @@ test('pacote oficial mantém recuperação e compartilha o SDK entre Pix e cart�
         chamadas++
       }
     }
-    script.onload()
+    script.emitir('load')
     assert.equal(await primeiro, await segundo)
     assert.equal(
       await sdk.inicializarMercadoPago('TEST-public-unit'),
@@ -102,6 +111,82 @@ test('pacote oficial mantém recuperação e compartilha o SDK entre Pix e cart�
     )
     assert.equal(chamadas, 1)
   })
+})
+
+function scriptDoHtml() {
+  const script = document.createElement('script')
+  script.src = 'https://sdk.mercadopago.com/js/v2'
+  document.head.appendChild(script)
+  return script
+}
+
+test('SDK do HTML já carregado é reutilizado com uma única instância', async (t) => {
+  const { sdk, scripts } = await ambiente(t)
+  const script = scriptDoHtml()
+  script.dataset.estado = 'pronto'
+  let chamadas = 0
+  globalThis.window.MercadoPago = class { constructor() { chamadas++ } }
+  const primeira = await sdk.inicializarMercadoPago('TEST-public-unit')
+  assert.equal(await sdk.inicializarMercadoPago('TEST-public-unit'), primeira)
+  assert.equal(chamadas, 1)
+  assert.equal(scripts.length, 1)
+})
+
+test('SDK do HTML em andamento compartilha a espera sem inserir outra tag', async (t) => {
+  const { sdk, scripts } = await ambiente(t)
+  const script = scriptDoHtml()
+  const primeira = sdk.carregarMercadoPago()
+  assert.equal(sdk.carregarMercadoPago(), primeira)
+  assert.equal(scripts.length, 1)
+  assert.equal(script.listeners.load.size, 1)
+  assert.equal(script.listeners.error.size, 1)
+  globalThis.window.MercadoPago = class {}
+  script.dataset.estado = 'pronto'
+  script.emitir('load')
+  assert.equal(await primeira, globalThis.window.MercadoPago)
+  assert.equal(script.listeners.load.size, 0)
+  assert.equal(script.listeners.error.size, 0)
+})
+
+test('falha do SDK antes do React é reconhecida e permite recuperação', async (t) => {
+  const { sdk, scripts } = await ambiente(t)
+  const script = scriptDoHtml()
+  script.dataset.estado = 'falhou'
+  await assert.rejects(sdk.carregarMercadoPago(), /Não foi possível carregar/)
+  assert.equal(script.removed, true)
+  const recuperada = sdk.carregarMercadoPago()
+  assert.equal(scripts.length, 2)
+  globalThis.window.MercadoPago = class {}
+  scripts[1].emitir('load')
+  assert.equal(await recuperada, globalThis.window.MercadoPago)
+})
+
+test('HTML carregado sem construtor não aguarda um evento que já terminou', async (t) => {
+  const { sdk } = await ambiente(t)
+  const script = scriptDoHtml()
+  script.dataset.estado = 'pronto'
+  await assert.rejects(sdk.carregarMercadoPago(), /Não foi possível carregar/)
+  assert.equal(script.removed, true)
+})
+
+test('erro e timeout do SDK do HTML removem os listeners e liberam nova tentativa', async (t) => {
+  const { sdk } = await ambiente(t)
+  let script = scriptDoHtml()
+  const falha = assert.rejects(sdk.carregarMercadoPago(), /Não foi possível carregar/)
+  script.emitir('error')
+  await falha
+  assert.equal(script.removed, true)
+  assert.equal(script.listeners.load.size, 0)
+  assert.equal(script.listeners.error.size, 0)
+
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  script = scriptDoHtml()
+  const prazo = assert.rejects(sdk.carregarMercadoPago(), /Não foi possível carregar/)
+  t.mock.timers.tick(20000)
+  await prazo
+  assert.equal(script.removed, true)
+  assert.equal(script.listeners.load.size, 0)
+  assert.equal(script.listeners.error.size, 0)
 })
 
 test('Device ID usa o valor global atual e descarta valores ausentes ou inválidos', async (t) => {

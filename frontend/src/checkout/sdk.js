@@ -77,6 +77,8 @@ export function carregarMercadoPago() {
       if (concluido) return
       concluido = true
       clearTimeout(timer)
+      script?.removeEventListener('load', carregou)
+      script?.removeEventListener('error', falhou)
       script?.remove()
       recuperarSdk = true
       reject(
@@ -88,10 +90,21 @@ export function carregarMercadoPago() {
       if (!window.MercadoPago) return falhou()
       concluido = true
       clearTimeout(timer)
+      script?.removeEventListener('load', carregou)
+      script?.removeEventListener('error', falhou)
       resolve(window.MercadoPago)
     }
     try {
-      if (!recuperarSdk) {
+      script = document.querySelector('script[src="https://sdk.mercadopago.com/js/v2"]')
+      if (script) {
+        // O script do HTML pode ter terminado antes de o React iniciar.
+        if (script.dataset.estado === 'falhou' || script.dataset.estado === 'pronto') {
+          falhou()
+          return
+        }
+        script.addEventListener('load', carregou)
+        script.addEventListener('error', falhou)
+      } else if (!recuperarSdk) {
         const carregamento = loadMercadoPago()
         script = document.querySelector('script[src="https://sdk.mercadopago.com/js/v2"]')
         carregamento.then(carregou, falhou)

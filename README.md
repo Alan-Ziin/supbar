@@ -415,7 +415,16 @@ Esta suíte exige PostgreSQL descartável exclusivo em `127.0.0.1:55446/supbar_r
 
 Para reproduzir a auditoria, o executor deve bloquear a rede externa, permitir somente loopback isolado para o PostgreSQL, iniciar com ambiente mínimo e dados fictícios, manter fonte e ferramentas somente leitura, restringir escrita a scratch (incluindo banco, HOME e temporários) e limitar CPU, memória, processos, arquivos, disco e tempo. Os mocks de HTTP complementam esse isolamento. Nenhuma credencial de produção é necessária.
 
-**Estado desta entrega:** sintaxe conferida por análise estática; suíte ainda não executada. A preparação do ambiente isolado foi autorizada: WSL instalado e Virtual Machine Platform habilitado, mas o instalador exige reinício do Windows antes de prosseguir com o Ubuntu e a configuração do isolamento. Os dois casos de duplicata são regressões com o resultado correto esperado, não testes marcados para aceitar o defeito. A execução pode revelar a retenção descrita na auditoria; até a reprodução e os controles serem verificados, a pendência permanece em validação. A resposta simulada não comprova a semântica de todos os erros 400/422 reais do provedor. Esta entrega não altera a lógica do checkout.
+**Resultado da execução isolada:** Ubuntu no WSL 2, Python 3.14 e PostgreSQL 18. Fonte e ferramentas montadas somente para leitura, rede restrita a um namespace com apenas loopback, UID sem privilégios, ambiente permitido explicitamente e escrita em scratch de até 256 MiB. Limites: memória de 768 MiB, 1 CPU, 96 tarefas, arquivos de até 32 MiB e 90 segundos por execução. Banco e arquivos de cada execução são descartados ao terminar.
+
+| Cenário | Resultado dos 7 testes |
+| --- | --- |
+| Código atual, sem o patch | 5 aprovados e 2 falhas: nas duplicatas com 400/422, a tentativa fica `incerto`, com 2 unidades reservadas e 8 disponíveis. |
+| Cópia descartável com `envio-mercadopago.patch` | 7 aprovados: recusa libera uma vez; timeout mantém a reserva; aprovação repetida baixa uma vez. |
+
+Na cópia com o patch, também passaram os 28 testes de checkout (incluindo os novos casos do patch) e os 35 de estoque, com concorrência PostgreSQL habilitada. A suíte de estoque passou também sem patch. O banco dessas regressões usa locale `C.UTF-8`, necessário para conferir a busca por acentos. Avisos de depreciação de dependências não impediram a execução.
+
+O patch avaliado tem SHA-256 `205cd6b2f7df961ed38a10ccb561b8456973b298f2016dc43d9f0662d41c8760`. As quebras de linha dos arquivos da cópia Linux foram normalizadas para aplicar o diff, e o nome de um produto fictício nos testes recebidos foi substituído por Água. A comparação valida o cenário simulado; ainda é necessário tratar conservadoramente tentativas antigas em `preparado`, cujos novos campos de envio ficarão vazios na migração. Os mocks não comprovam a semântica de todo erro 400/422 real do provedor. **Esta entrega contém somente testes e documentação; o patch não foi integrado ao checkout do repositório nem publicado em produção.**
 
 ## Cuidados de operação
 

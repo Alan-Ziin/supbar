@@ -15,6 +15,10 @@ async function ambiente(t) {
     createElement(tag) {
       assert.equal(tag, 'script')
       return {
+        attributes: {},
+        setAttribute(name, value) {
+          this.attributes[name] = value
+        },
         remove() {
           this.removed = true
         },
@@ -77,7 +81,7 @@ test('script sem MercadoPago V2 é tratado como falha', async (t) => {
   assert.equal(scripts[0].removed, true)
 })
 
-test('Device ID usa o valor atual do SDK e descarta valores ausentes ou inválidos', async (t) => {
+test('Device ID usa o valor global atual e descarta valores ausentes ou inválidos', async (t) => {
   const { sdk } = await ambiente(t)
   for (const id of [
     undefined, null, '', 123, {}, 'a'.repeat(257),
@@ -90,4 +94,68 @@ test('Device ID usa o valor atual do SDK e descarta valores ausentes ou inválid
   assert.equal(sdk.identificarDispositivo(), 'device-first-unit')
   globalThis.window.MP_DEVICE_SESSION_ID = 'device-latest-unit'
   assert.equal(sdk.identificarDispositivo(), 'device-latest-unit')
+})
+
+test('identificador já disponível é reaproveitado sem carregar outro coletor', async (t) => {
+  const { sdk, scripts } = await ambiente(t)
+  globalThis.window.MP_DEVICE_SESSION_ID = 'device-existing-unit'
+  assert.equal(await sdk.prepararDispositivo(), 'device-existing-unit')
+  assert.equal(scripts.length, 0)
+})
+
+test('SDK sem variável global usa um só coletor e aguarda o ID depois do onload', async (t) => {
+  const { sdk, scripts } = await ambiente(t)
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
+  globalThis.window.MercadoPago = class {}
+  const primeiro = sdk.prepararDispositivo()
+  const segundo = sdk.prepararDispositivo()
+  assert.equal(primeiro, segundo)
+  assert.equal(scripts.length, 1)
+  assert.equal(scripts[0].src, 'https://www.mercadopago.com/v2/security.js')
+  assert.equal(scripts[0].attributes.view, 'checkout')
+  let terminou = false
+  primeiro.then(() => { terminou = true })
+  scripts[0].onload()
+  t.mock.timers.tick(100)
+  await Promise.resolve()
+  assert.equal(terminou, false)
+  globalThis.window.MP_DEVICE_SESSION_ID = 'device-after-load-unit'
+  t.mock.timers.tick(50)
+  assert.equal(await primeiro, 'device-after-load-unit')
+  assert.equal(await segundo, 'device-after-load-unit')
+  assert.equal(scripts[0].onload, null)
+  assert.equal(scripts[0].onerror, null)
+})
+
+test('coletor bloqueado não impede pagamento e permite nova coleta posterior', async (t) => {
+  const { sdk, scripts } = await ambiente(t)
+  const primeira = sdk.prepararDispositivo()
+  scripts[0].onerror()
+  assert.equal(await primeira, undefined)
+  assert.equal(scripts[0].removed, true)
+  const segunda = sdk.prepararDispositivo()
+  assert.equal(scripts.length, 2)
+  globalThis.window.MP_DEVICE_SESSION_ID = 'device-recovered-unit'
+  scripts[1].onload()
+  assert.equal(await segunda, 'device-recovered-unit')
+})
+
+test('coleta lenta termina após oito segundos e libera timers e script', async (t) => {
+  const { sdk, scripts } = await ambiente(t)
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
+  const resultado = sdk.prepararDispositivo()
+  t.mock.timers.tick(8000)
+  assert.equal(await resultado, undefined)
+  assert.equal(scripts[0].removed, true)
+  assert.equal(scripts[0].onload, null)
+  assert.equal(scripts[0].onerror, null)
+})
+
+test('falha ao inserir o script termina a coleta sem rejeição não tratada', async (t) => {
+  const { sdk, scripts } = await ambiente(t)
+  t.mock.method(globalThis.document.head, 'appendChild', () => {
+    throw new Error('Inserção bloqueada')
+  })
+  assert.equal(await sdk.prepararDispositivo(), undefined)
+  assert.equal(scripts.length, 0)
 })

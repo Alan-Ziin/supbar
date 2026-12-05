@@ -19,66 +19,89 @@ async function ambiente(t) {
         setAttribute(name, value) {
           this.attributes[name] = value
         },
+        addEventListener(name, callback) {
+          this[`on${name}`] = callback
+        },
         remove() {
           this.removed = true
         },
       }
     },
     head: { appendChild: (script) => scripts.push(script) },
+    querySelectorAll: () => scripts.filter((script) => !script.removed),
+    querySelector: () => scripts.find((script) => !script.removed) || null,
   }
   const sdk = await import(`../src/checkout/sdk.js?test=${crypto.randomUUID()}`)
   return { sdk, scripts }
 }
 
-test('SDK V2 carrega uma vez e compartilha a instância entre Pix e cartão', async (t) => {
+test('pacote oficial mantém recuperação e compartilha o SDK entre Pix e cartão', async (t) => {
   const { sdk, scripts } = await ambiente(t)
-  const primeiro = sdk.inicializarMercadoPago('TEST-public-unit')
-  const segundo = sdk.inicializarMercadoPago('TEST-public-unit')
-  assert.equal(scripts.length, 1)
-  assert.equal(scripts[0].src, 'https://sdk.mercadopago.com/js/v2')
-  assert.equal(scripts[0].async, true)
-  let chamadas = 0
-  globalThis.window.MercadoPago = class {
-    constructor(key, options) {
-      assert.equal(key, 'TEST-public-unit')
-      assert.deepEqual(options, { locale: 'pt-BR' })
-      chamadas++
+
+  await t.test('script oficial sem MercadoPago V2 é tratado como falha', async () => {
+    const falha = assert.rejects(
+      sdk.carregarMercadoPago(),
+      /Não foi possível carregar/
+    )
+    assert.equal(scripts.length, 1)
+    assert.equal(scripts[0].src, 'https://sdk.mercadopago.com/js/v2')
+    scripts[0].onload()
+    await falha
+    assert.equal(scripts[0].removed, true)
+  })
+
+  await t.test('falha ao recarregar remove o script e permite nova tentativa', async () => {
+    const falha = assert.rejects(
+      sdk.inicializarMercadoPago('TEST-public-unit'),
+      /Não foi possível carregar/
+    )
+    assert.equal(scripts.length, 2)
+    scripts[1].onerror()
+    await falha
+    assert.equal(scripts[1].removed, true)
+  })
+
+  await t.test('SDK lento termina em vinte segundos e permite tentar novamente', async (subteste) => {
+    subteste.mock.timers.enable({ apis: ['setTimeout'] })
+    const falha = assert.rejects(sdk.carregarMercadoPago(), /Não foi possível carregar/)
+    const script = scripts.at(-1)
+    subteste.mock.timers.tick(20000)
+    await falha
+    assert.equal(script.removed, true)
+    script.onload() // Um evento tardio não altera o resultado já encerrado.
+  })
+
+  await t.test('erro ao inserir o SDK não deixa uma Promise rejeitada em cache', async (subteste) => {
+    subteste.mock.method(globalThis.document.head, 'appendChild', () => {
+      throw new Error('Inserção bloqueada')
+    })
+    await assert.rejects(sdk.carregarMercadoPago(), /Não foi possível carregar/)
+  })
+
+  await t.test('SDK recuperado carrega uma vez e compartilha a instância', async () => {
+    const quantidadeAnterior = scripts.length
+    const primeiro = sdk.inicializarMercadoPago('TEST-public-unit')
+    const segundo = sdk.inicializarMercadoPago('TEST-public-unit')
+    const script = scripts.at(-1)
+    assert.equal(scripts.length, quantidadeAnterior + 1)
+    assert.equal(script.src, 'https://sdk.mercadopago.com/js/v2')
+    assert.equal(script.async, true)
+    let chamadas = 0
+    globalThis.window.MercadoPago = class {
+      constructor(key, options) {
+        assert.equal(key, 'TEST-public-unit')
+        assert.deepEqual(options, { locale: 'pt-BR' })
+        chamadas++
+      }
     }
-  }
-  scripts[0].onload()
-  assert.equal(await primeiro, await segundo)
-  assert.equal(
-    await sdk.inicializarMercadoPago('TEST-public-unit'),
-    await primeiro
-  )
-  assert.equal(chamadas, 1)
-})
-
-test('falha no SDK remove o script e permite tentar novamente', async (t) => {
-  const { sdk, scripts } = await ambiente(t)
-  const falha = assert.rejects(
-    sdk.inicializarMercadoPago('TEST-public-unit'),
-    /Não foi possível carregar/
-  )
-  scripts[0].onerror()
-  await falha
-  assert.equal(scripts[0].removed, true)
-  const nova = sdk.inicializarMercadoPago('TEST-public-unit')
-  assert.equal(scripts.length, 2)
-  globalThis.window.MercadoPago = class {}
-  scripts[1].onload()
-  assert.ok(await nova)
-})
-
-test('script sem MercadoPago V2 é tratado como falha', async (t) => {
-  const { sdk, scripts } = await ambiente(t)
-  const falha = assert.rejects(
-    sdk.carregarMercadoPago(),
-    /Não foi possível carregar/
-  )
-  scripts[0].onload()
-  await falha
-  assert.equal(scripts[0].removed, true)
+    script.onload()
+    assert.equal(await primeiro, await segundo)
+    assert.equal(
+      await sdk.inicializarMercadoPago('TEST-public-unit'),
+      await primeiro
+    )
+    assert.equal(chamadas, 1)
+  })
 })
 
 test('Device ID usa o valor global atual e descarta valores ausentes ou inválidos', async (t) => {

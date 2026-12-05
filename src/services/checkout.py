@@ -133,13 +133,17 @@ def resposta_publica(pedido, tentativa=None):
 
 def dados_integracao(pedido, corpo):
     # Preço e quantidade vêm do pedido salvo, nunca do navegador ou do preço atual do cardápio.
-    return {
+    dados = {
         "items": [{"title": linha.produto.nome, "external_code": str(linha.item_cardapio),
                    "quantity": linha.quantidade, "unit_price": f"{linha.preco_unitario:.2f}"}
                   for linha in sorted(pedido.itens, key=lambda linha: linha.id)],
         "statement_descriptor": "SUPBAR",
         "device_id": corpo.device_id,
     }
+    if corpo.metodo == "pix":
+        # Só tentativas novas recebem o campo: Pix antigos precisam repetir o corpo original.
+        dados["descriptor_pix"] = True
+    return dados
 
 
 def _criar_no_mp(pedido, tentativa, corpo):
@@ -163,7 +167,7 @@ def _criar_no_mp(pedido, tentativa, corpo):
     integracao = tentativa.dados_integracao
     if integracao is not None:
         dados["items"] = integracao["items"]
-        if corpo.metodo != "pix":
+        if corpo.metodo != "pix" or integracao.get("descriptor_pix") is True:
             metodo["statement_descriptor"] = integracao["statement_descriptor"]
         if integracao["device_id"]:
             headers["X-meli-session-id"] = integracao["device_id"]

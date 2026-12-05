@@ -153,10 +153,16 @@ export default function Checkout({ pedidoId }) {
     try {
       if (!attemptKey.current || payment?.status === 'recusado')
         attemptKey.current = crypto.randomUUID()
-      const deviceId =
+      // SDK e dispositivo carregam em paralelo. Se o SDK falhar, o Pix
+      // continua disponível; retomadas usam somente o corpo anterior.
+      const [deviceId] = await Promise.all([
         !repetir && config?.device_id_enabled === true
-          ? await prepararDispositivo()
-          : undefined
+          ? prepararDispositivo()
+          : undefined,
+        !repetir && method === 'pix' && config?.public_key
+          ? inicializarMercadoPago(config.public_key).catch(() => {})
+          : undefined,
+      ])
       if (!mounted.current) return
       const body = repetir
         ? retryBody.current

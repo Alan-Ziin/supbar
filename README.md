@@ -407,6 +407,37 @@ npm run test:e2e
 
 Os testes automatizados complementam a validação em celulares reais, principalmente para câmera, leitura de QR Code e retorno do pagamento.
 
+## Envio ao Mercado Pago e reserva de estoque
+
+O checkout registra no banco o início do envio, a chamada responsável e a conclusão. Esse registro é confirmado antes do POST ao Mercado Pago. A chamada externa acontece sem manter a trava do pedido ou uma transação aberta; somente a chamada responsável pode salvar seu resultado.
+
+Uma duplicata enquanto o envio está em andamento devolve o estado atual, sem repetir o POST. Após 45 segundos sem conclusão, outra chamada pode retomar com a mesma chave de idempotência, tratando o resultado anterior como incerto. Uma recusa de validação no primeiro envio libera a reserva uma única vez; timeout ou queda de conexão preservam a reserva até confirmar o resultado. Uma confirmação recebida durante o envio não pode ser rebaixada pela resposta atrasada.
+
+A inicialização adiciona automaticamente `envio_iniciado_em`, `envio_responsavel` e `envio_concluido_em`, sem novas variáveis de ambiente. Na primeira migração de uma tabela antiga, tentativas em `preparado` passam a `incerto`, pois a versão anterior não registrava se houve envio. A migração preserva pedidos, reservas e demais estados. Reiniciar a versão nova não altera tentativas novas ainda não enviadas. Nenhuma limpeza do banco é executada pelo código.
+
+### Verificações
+
+`tests/test_checkout_reserva_recusa.py` prepara o cenário exato da pendência de estoque: duas chamadas com o mesmo pedido e `tentativa_id`, com a primeira pausada depois do commit da reserva e antes da segunda transação. O provedor simulado recusa o primeiro envio com 400 ou 422, sem criar cobrança. O esperado é uma única reserva/liberação e as 10 unidades novamente disponíveis. Há controles de recusa sem duplicata, timeout seguido de 400/422 (preserva a reserva) e aprovação após timeout com notificação repetida (uma única baixa).
+
+Esta suíte exige PostgreSQL descartável exclusivo em `127.0.0.1:55446/supbar_reserva_test`, sem substituir por SQLite. Ela cria e remove as tabelas desse banco. Em um ambiente isolado já preparado, execute em processo separado: `CHECKOUT_RESERVA_TEST_POSTGRES=1 python -m unittest discover -s tests -p test_checkout_reserva_recusa.py -v`. Sem a flag, os 7 casos são pulados; isso não valida a pendência.
+
+Para reproduzir a auditoria, o executor deve bloquear a rede externa, permitir somente loopback isolado para o PostgreSQL, iniciar com ambiente mínimo e dados fictícios, manter fonte e ferramentas somente leitura, restringir escrita a scratch (incluindo banco, HOME e temporários) e limitar CPU, memória, processos, arquivos, disco e tempo. Os mocks de HTTP complementam esse isolamento. Nenhuma credencial de produção é necessária.
+
+**Resultado da execução isolada:** Ubuntu no WSL 2, Python 3.14 e PostgreSQL 18. Fonte e ferramentas montadas somente para leitura, rede restrita a um namespace com apenas loopback, UID sem privilégios, ambiente permitido explicitamente e escrita em scratch de até 256 MiB. Limites: memória de 768 MiB, 1 CPU, 96 tarefas, arquivos de até 32 MiB e 90 segundos por execução. Banco e arquivos de cada execução são descartados ao terminar.
+
+| Cenário | Resultado dos 7 testes |
+| --- | --- |
+| Versão anterior à correção | 5 aprovados e 2 falhas: nas duplicatas com 400/422, a tentativa ficava `incerto`, com 2 unidades reservadas e 8 disponíveis. |
+| Código integrado nesta branch | 7 aprovados: recusa libera uma vez; timeout mantém a reserva; aprovação repetida baixa uma vez. |
+
+Também passaram 30 testes de checkout, 35 de estoque e 2 de migração, totalizando **74 aprovados nas suítes diretamente relacionadas à correção**, com os testes opcionais PostgreSQL habilitados. Isso inclui queda de conexão em socket local, concorrência real, troca do responsável pelo envio, confirmação durante timeout e inicialização repetida. A migração usa um banco descartável exclusivo em `127.0.0.1:55447/supbar_migracao_test`, com `CHECKOUT_MIGRACAO_TEST_POSTGRES=1`, em processo separado.
+
+A regressão ampliada teve mais 88 aprovados em auditoria, retiradas, sessões da equipe, imagens, festas, inicialização e limites: **162 aprovados no total e 1 teste opcional de Wi-Fi simultâneo pulado**. O banco usa locale `C.UTF-8`, necessário para conferir a busca por acentos. Avisos de depreciação de dependências não impediram essas execuções.
+
+**Limitação já existente:** os 11 casos de `tests/test_pix.py` não executam suas verificações porque ainda acessam `src.main.Session`; a finalização também referencia `src.main.engine`. Esses atributos não existem após a separação dos módulos. O mesmo resultado foi reproduzido na main `4351f106b50b218c3d7b4803b53fc52cb9d7ea6f`, sem esta correção. Essa suíte antiga não está incluída nos 162 aprovados e precisa ser atualizada separadamente.
+
+A implementação parte de `envio-mercadopago.patch` (SHA-256 `205cd6b2f7df961ed38a10ccb561b8456973b298f2016dc43d9f0662d41c8760`), com a proteção adicional da primeira migração e novos testes. Os mocks não comprovam a semântica de todo erro 400/422 real do provedor. As execuções não acessam o Mercado Pago, a API publicada ou o banco hospedado.
+
 ## Cuidados de operação
 
 - Mantenha backups do PostgreSQL e valide a restauração.

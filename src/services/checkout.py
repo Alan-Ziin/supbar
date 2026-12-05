@@ -5,6 +5,7 @@ import re
 import uuid
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
+from types import SimpleNamespace
 
 import requests
 from fastapi import HTTPException
@@ -151,6 +152,28 @@ def _criar_no_mp(pedido, tentativa, corpo):
     )
 
 
+# Uma chamada ao MP expira em ~15 s. Sem conclusão registrada depois deste prazo, a chamada
+# responsável é tratada como perdida (processo morto) e outra pode retomar com a mesma chave.
+ENVIO_PRAZO = timedelta(seconds=45)
+
+
+def _envio_em_andamento(tentativa, agora):
+    iniciado = tentativa.envio_iniciado_em
+    if iniciado is None or not tentativa.envio_responsavel:
+        return False
+    concluido = tentativa.envio_concluido_em
+    if concluido is not None and em_utc(concluido) >= em_utc(iniciado):
+        return False
+    return em_utc(iniciado) + ENVIO_PRAZO > agora
+
+
+def _marcar_incerto(tentativa):
+    # Nunca rebaixa uma tentativa que já avançou (ex.: pendente confirmada por webhook).
+    if tentativa.estado in {"preparado", "incerto"}:
+        tentativa.estado = "incerto"
+    tentativa.atualizado_em = datetime.now(timezone.utc)
+
+
 def criar_pagamento(pedido_id, corpo):
     if not config.MP_ACCESS_TOKEN:
         raise HTTPException(503, "Pagamento indisponível no momento.")
@@ -169,7 +192,6 @@ def criar_pagamento(pedido_id, corpo):
         if pedido.status_pagamento == "pago":
             return resposta_publica(pedido)
         tentativa = session.get(TentativaPagamento, tentativa_id)
-        nova_tentativa = tentativa is None
         ultima = (session.query(TentativaPagamento).filter_by(pedido_id=pedido.id)
                   .order_by(TentativaPagamento.criado_em.desc()).first())
         if tentativa and (tentativa.pedido_id != pedido.id or tentativa.fingerprint != fingerprint):
@@ -198,32 +220,67 @@ def criar_pagamento(pedido_id, corpo):
         elif tentativa.estado in {"pago", "recusado", "pendente"}:
             return resposta_publica(pedido, tentativa)
 
+    # Fase 2a: assumir o envio. O registro é confirmado no banco ANTES do POST, assim
+    # um processo que morre durante a chamada deixa rastro de que o MP pode ter recebido.
+    chamada_id = str(uuid.uuid4())
     with Session() as session:
         pedido = buscar_pedido(session, pedido_id, corpo.uuid_client)
         tentativa = session.get(TentativaPagamento, tentativa_id)
         if pedido.status_pagamento == "pago" or tentativa.estado in {"pago", "recusado", "pendente"}:
             return resposta_publica(pedido, tentativa)
-        # Mantém a mesma chave e os mesmos dados após timeout, inclusive entre processos.
-        era_incerto = not nova_tentativa or tentativa.estado == "incerto"
-        try:
-            resposta = _criar_no_mp(pedido, tentativa, corpo)
-        except requests.RequestException:
-            tentativa.estado = "incerto"
-            tentativa.atualizado_em = datetime.now(timezone.utc)
+        agora = datetime.now(timezone.utc)
+        if _envio_em_andamento(tentativa, agora):
+            # Outra chamada já é responsável por este envio: não duplica a chamada
+            # nem decide o desfecho por ela.
+            return resposta_publica(pedido, tentativa)
+        # Achar a tentativa criada NÃO prova que ela foi enviada: só o registro de envio
+        # (ou estado/order_id de antes desse registro existir) indica que o MP pode ter
+        # recebido o pedido.
+        era_incerto = (tentativa.envio_iniciado_em is not None or tentativa.estado == "incerto"
+                       or tentativa.order_id is not None)
+        pedido_envio = SimpleNamespace(id=pedido.id, total=pedido.total)
+        tentativa_envio = SimpleNamespace(id=tentativa.id, pedido_id=tentativa.pedido_id)
+        tentativa.envio_iniciado_em = agora
+        tentativa.envio_responsavel = chamada_id
+        tentativa.envio_concluido_em = None
+        tentativa.atualizado_em = agora
+        session.commit()
+
+    # Fase 2b: chamada externa sem trava de pedido nem transação aberta.
+    resposta, falha_conexao = None, False
+    try:
+        resposta = _criar_no_mp(pedido_envio, tentativa_envio, corpo)
+    except requests.RequestException:
+        falha_conexao = True
+
+    # Fase 2c: só a chamada responsável registra o desfecho.
+    with Session() as session:
+        pedido = buscar_pedido(session, pedido_id, corpo.uuid_client)
+        tentativa = session.get(TentativaPagamento, tentativa_id)
+        if tentativa.envio_responsavel != chamada_id:
+            return resposta_publica(pedido, tentativa)
+        tentativa.envio_concluido_em = datetime.now(timezone.utc)
+        if pedido.status_pagamento == "pago" or tentativa.estado in {"pago", "recusado"}:
+            # Webhook ou conciliação decidiu enquanto esta chamada esperava o MP.
+            session.commit()
+            return resposta_publica(pedido, tentativa)
+        if falha_conexao:
+            # O pedido pode ter chegado ao MP: reserva preservada até confirmar o resultado.
+            _marcar_incerto(tentativa)
             session.commit()
             return resposta_publica(pedido, tentativa)
         if resposta.status_code not in (200, 201):
             # Erros de validação não criam uma order; conflitos e falhas de rede
-            # continuam incertos.
-            if resposta.status_code in (400, 422) and not era_incerto:
+            # continuam incertos. Só recusa definitiva de um PRIMEIRO envio libera a reserva.
+            if (resposta.status_code in (400, 422) and not era_incerto
+                    and tentativa.estado == "preparado"):
                 tentativa.estado = "recusado"
                 encerrar_reserva(session, tentativa, pago=False)
                 session.commit()
                 raise HTTPException(422, "O pagamento não foi aceito. Confira os dados e tente novamente.")
             # Um conflito pode esconder uma order de uma requisição anterior. Nunca liberar nova
             # cobrança automaticamente sem confirmação de estado terminal da order.
-            tentativa.estado = "incerto"
-            tentativa.atualizado_em = datetime.now(timezone.utc)
+            _marcar_incerto(tentativa)
             session.commit()
             raise HTTPException(502, "Não foi possível confirmar a cobrança. Consulte o pagamento antes de tentar novamente.")
         try:
@@ -233,7 +290,7 @@ def criar_pagamento(pedido_id, corpo):
             with session.begin_nested():
                 aplicar_order(session, pedido, tentativa, dados)
         except (ValueError, HTTPException):
-            tentativa.estado = "incerto"
+            _marcar_incerto(tentativa)
             session.commit()
             raise HTTPException(502, "Não foi possível conferir a cobrança. Aguarde a confirmação.")
         session.commit()

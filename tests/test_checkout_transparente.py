@@ -7,10 +7,13 @@ import hmac
 import importlib
 import json
 import os
+import socket
 import sys
+import threading
 import types
 import unittest
 import uuid
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from unittest.mock import Mock, patch
 
@@ -20,7 +23,10 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from models.models import Base, Client, Pedido, TentativaPagamento
+import requests
+
+from models.models import (Base, Cardapio, Client, ItemPedido, MovimentoEstoque,
+                           Pedido, TentativaPagamento)
 
 
 class CheckoutTests(unittest.TestCase):
@@ -322,6 +328,231 @@ class CheckoutTests(unittest.TestCase):
             results = list(pool.map(lambda body: self.client.post(f"/pedido/{self.pedido_id}/pagamento", json=body).status_code, bodies))
         self.assertEqual(sorted(results), [200, 409])
         self.assertEqual(self.post.call_count, 1)
+
+
+    # ---- Registro do envio ao Mercado Pago e liberação da reserva ----------------
+
+    def com_estoque(self, saldo=5, quantidade=2):
+        """Pedido de 2 x R$ 6,25 (= total de R$ 12,50) sobre um produto com saldo real."""
+        with self.Session() as session:
+            produto = Cardapio(nome="Água", tipo="Bebidas", preco=Decimal("6.25"),
+                               disponivel=True, estoque_quantidade=saldo)
+            session.add(produto)
+            session.flush()
+            session.add(ItemPedido(pedido_id=self.pedido_id, item_cardapio=produto.id,
+                                   quantidade=quantidade, preco_unitario=Decimal("6.25")))
+            session.commit()
+            self.produto_id = produto.id
+
+    def estoque(self):
+        with self.Session() as session:
+            produto = session.get(Cardapio, self.produto_id)
+            motivos = [m.motivo for m in session.query(MovimentoEstoque)
+                       .filter_by(produto_id=self.produto_id).order_by(MovimentoEstoque.id)]
+            tentativa = session.get(TentativaPagamento, self.key)
+            return {"saldo": produto.estoque_quantidade, "reservado": produto.estoque_reservado,
+                    "estado": tentativa.estoque_estado if tentativa else None, "movimentos": motivos}
+
+    def tentativa(self):
+        with self.Session() as session:
+            row = session.get(TentativaPagamento, self.key)
+            session.expunge(row)
+            return row
+
+    def alterar_tentativa(self, **campos):
+        with self.Session() as session:
+            row = session.get(TentativaPagamento, self.key)
+            for nome, valor in campos.items():
+                setattr(row, nome, valor)
+            session.commit()
+
+    def test_envio_e_registrado_no_banco_antes_da_chamada_ao_mp(self):
+        visto = {}
+        def gateway(*a, **kw):
+            visto["antes"] = self.tentativa()
+            return Mock(status_code=201, json=lambda: self.order("created", "waiting_payment"))
+        self.post.side_effect = gateway
+        self.assertEqual(self.pay().status_code, 200)
+        antes = visto["antes"]
+        self.assertIsNotNone(antes.envio_iniciado_em)
+        self.assertIsNotNone(antes.envio_responsavel)
+        self.assertIsNone(antes.envio_concluido_em)
+        depois = self.tentativa()
+        self.assertEqual(depois.envio_responsavel, antes.envio_responsavel)
+        self.assertGreaterEqual(depois.envio_concluido_em, depois.envio_iniciado_em)
+
+    def test_tentativa_criada_mas_nunca_enviada_nao_conta_como_enviada(self):
+        self.com_estoque()
+        self.post.side_effect = self.service.requests.Timeout()
+        self.assertEqual(self.pay().json()["status"], "incerto")
+        # Estado de um processo que morreu depois de criar a tentativa e antes de enviar.
+        self.alterar_tentativa(estado="preparado", envio_iniciado_em=None,
+                               envio_responsavel=None, envio_concluido_em=None)
+        self.post.side_effect = None
+        self.post.return_value = Mock(status_code=400)
+        resposta = self.pay()
+        self.assertEqual(resposta.status_code, 422, resposta.text)
+        self.assertEqual(self.tentativa().estado, "recusado")
+        self.assertEqual(self.estoque(), {"saldo": 5, "reservado": 0, "estado": "liberado",
+                                          "movimentos": ["reserva", "liberacao"]})
+
+    def test_envio_em_andamento_nao_duplica_e_envio_perdido_e_retomado_como_incerto(self):
+        self.com_estoque()
+        self.post.side_effect = self.service.requests.Timeout()
+        self.pay()
+        agora = datetime.now(timezone.utc)
+        self.alterar_tentativa(estado="preparado", envio_responsavel="outra-chamada",
+                               envio_iniciado_em=agora - timedelta(seconds=5), envio_concluido_em=None)
+        resposta = self.pay()
+        self.assertEqual((resposta.status_code, resposta.json()["status"]), (200, "preparado"))
+        self.assertEqual(self.post.call_count, 1)
+        # A chamada responsável sumiu: outra retoma com a mesma chave, mas tratando como incerto.
+        self.alterar_tentativa(envio_iniciado_em=agora - timedelta(minutes=2))
+        self.post.side_effect = None
+        self.post.return_value = Mock(status_code=400)
+        self.assertEqual(self.pay().status_code, 502)
+        self.assertEqual(self.post.call_args.kwargs["headers"]["X-Idempotency-Key"], self.key)
+        self.assertEqual(self.tentativa().estado, "incerto")
+        self.assertEqual(self.estoque()["reservado"], 2)
+        self.assertNotIn("liberacao", self.estoque()["movimentos"])
+
+    def test_chamada_simultanea_durante_recusa_definitiva_libera_a_reserva_uma_vez(self):
+        self.com_estoque()
+        segunda = []
+        def gateway(*a, **kw):
+            # A segunda chamada chega enquanto a primeira ainda espera o MP.
+            with TestClient(self.app, client=(uuid.uuid4().hex, 50000)) as outro:
+                segunda.append(outro.post(f"/pedido/{self.pedido_id}/pagamento", json=self.body()))
+            return Mock(status_code=422)
+        self.post.side_effect = gateway
+        primeira = self.pay()
+        self.assertEqual(primeira.status_code, 422, primeira.text)
+        self.assertEqual((segunda[0].status_code, segunda[0].json()["status"]), (200, "preparado"))
+        self.assertEqual(self.post.call_count, 1)
+        self.assertEqual(self.estoque(), {"saldo": 5, "reservado": 0, "estado": "liberado",
+                                          "movimentos": ["reserva", "liberacao"]})
+        # Repetir depois da recusa não libera de novo nem chama o MP.
+        self.assertEqual(self.pay().json()["status"], "recusado")
+        self.assertEqual(self.post.call_count, 1)
+        self.assertEqual(self.estoque()["movimentos"].count("liberacao"), 1)
+
+    def test_envio_antigo_nao_decide_por_novo_responsavel(self):
+        self.com_estoque()
+        novo_responsavel = str(uuid.uuid4())
+
+        def gateway(*a, **kw):
+            # O envio perdeu o prazo e outra chamada assumiu antes desta resposta.
+            self.alterar_tentativa(envio_responsavel=novo_responsavel,
+                                   envio_iniciado_em=datetime.now(timezone.utc),
+                                   envio_concluido_em=None)
+            return Mock(status_code=422)
+
+        self.post.side_effect = gateway
+        resposta = self.pay()
+        self.assertEqual((resposta.status_code, resposta.json()["status"]), (200, "preparado"))
+        tentativa = self.tentativa()
+        self.assertEqual(tentativa.envio_responsavel, novo_responsavel)
+        self.assertIsNone(tentativa.envio_concluido_em)
+        self.assertEqual(self.estoque()["reservado"], 2)
+        self.assertNotIn("liberacao", self.estoque()["movimentos"])
+
+    def test_aprovacao_durante_envio_nao_e_rebaixada_por_timeout(self):
+        self.com_estoque()
+
+        def gateway(*a, **kw):
+            self.assertTrue(self.service.receber_order_transparente(self.order()))
+            raise requests.Timeout("A resposta chegou depois da confirmação")
+
+        self.post.side_effect = gateway
+        resposta = self.pay()
+        self.assertEqual((resposta.status_code, resposta.json()["status"]), (200, "pago"))
+        self.assertEqual(self.estoque(), {"saldo": 3, "reservado": 0, "estado": "vendido",
+                                          "movimentos": ["reserva", "venda"]})
+        self.assertEqual(self.tentativa().estado, "pago")
+        self.assertIsNotNone(self.tentativa().envio_concluido_em)
+
+    @unittest.skipUnless(os.getenv("CHECKOUT_TEST_POSTGRES") == "1", "Requer PostgreSQL temporário local")
+    def test_postgres_chamadas_simultaneas_com_recusa_definitiva_liberam_a_reserva_uma_vez(self):
+        import time
+        from concurrent.futures import ThreadPoolExecutor
+        self.com_estoque()
+        def recusa(*a, **k):
+            time.sleep(0.3)
+            return Mock(status_code=422)
+        self.post.side_effect = recusa
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            codigos = list(pool.map(lambda _: self.pay().status_code, range(4)))
+        self.assertEqual(sorted(codigos), [200, 200, 200, 422])
+        self.assertEqual(self.post.call_count, 1)
+        self.assertEqual(self.estoque(), {"saldo": 5, "reservado": 0, "estado": "liberado",
+                                          "movimentos": ["reserva", "liberacao"]})
+
+    def servidor_que_recebe_e_derruba(self):
+        """Aceita a conexão, lê o pedido inteiro e fecha sem responder (queda de conexão real)."""
+        recebidos = []
+        servidor = socket.socket()
+        servidor.bind(("127.0.0.1", 0))
+        servidor.listen(5)
+        def atender():
+            while True:
+                try:
+                    conexao, _ = servidor.accept()
+                except OSError:
+                    return
+                dados = b""
+                while b"\r\n\r\n" not in dados:
+                    dados += conexao.recv(4096)
+                cabecalho, _, corpo = dados.partition(b"\r\n\r\n")
+                tamanho = int(next(l.split(b":")[1] for l in cabecalho.split(b"\r\n")
+                                   if l.lower().startswith(b"content-length")))
+                while len(corpo) < tamanho:
+                    corpo += conexao.recv(4096)
+                recebidos.append((cabecalho.decode(), corpo))
+                conexao.close()
+        threading.Thread(target=atender, daemon=True).start()
+        self.addCleanup(servidor.close)
+        return servidor.getsockname()[1], recebidos
+
+    def test_falha_de_conexao_real_preserva_a_reserva_ate_confirmar_o_resultado(self):
+        self.com_estoque()
+        porta, recebidos = self.servidor_que_recebe_e_derruba()
+        # requests.request não é o requests.post mockado: a chamada abaixo usa um socket de verdade.
+        self.post.side_effect = lambda url, **kw: requests.request(
+            "POST", f"http://127.0.0.1:{porta}/v1/orders", **kw)
+
+        resposta = self.pay()
+        self.assertEqual((resposta.status_code, resposta.json()["status"]), (200, "incerto"))
+        # O pedido de fato chegou ao outro lado: a cobrança pode existir no MP.
+        self.assertEqual(len(recebidos), 1)
+        self.assertIn(f"x-idempotency-key: {self.key}".lower(), recebidos[0][0].lower())
+        self.assertEqual(self.estoque(), {"saldo": 5, "reservado": 2, "estado": "reservado",
+                                          "movimentos": ["reserva"]})
+
+        # Passa muito tempo. Tempo sozinho não libera a unidade.
+        antigo = datetime.now(timezone.utc) - timedelta(hours=6)
+        self.alterar_tentativa(criado_em=antigo, atualizado_em=antigo, envio_iniciado_em=antigo,
+                               envio_concluido_em=antigo, pix_limite_em=antigo)
+        conciliacao = importlib.import_module("src.services.conciliacao_estoque")
+        with patch.object(conciliacao, "Session", self.Session), \
+                patch.object(conciliacao, "consultar_order", side_effect=AssertionError("sem order_id")):
+            conciliacao.conciliar_pendentes()
+        self.assertEqual(self.estoque()["reservado"], 2)
+
+        # Nem uma nova resposta de validação do MP libera uma tentativa que pode ter sido enviada.
+        self.post.side_effect = None
+        self.post.return_value = Mock(status_code=400)
+        self.assertEqual(self.pay().status_code, 502)
+        self.assertEqual(self.pay(tentativa_id=str(uuid.uuid4())).status_code, 409)
+        self.assertEqual(self.tentativa().estado, "incerto")
+        self.assertEqual(self.estoque(), {"saldo": 5, "reservado": 2, "estado": "reservado",
+                                          "movimentos": ["reserva"]})
+
+        # O resultado real chega: o pedido já estava pago. A unidade é vendida, nunca liberada.
+        with patch.object(self.legacy, "consultar_order", return_value=self.order()):
+            self.legacy.atualizar_pedido_por_webhook("ORDUNIT01")
+        self.assertEqual(self.estoque(), {"saldo": 3, "reservado": 0, "estado": "vendido",
+                                          "movimentos": ["reserva", "venda"]})
+        self.assertEqual(self.status().json()["status"], "pago")
 
 
 if __name__ == '__main__':

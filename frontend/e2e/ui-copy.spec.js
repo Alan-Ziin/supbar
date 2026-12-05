@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './fixtures'
 
 const API = 'https://supbar.onrender.com'
 test.beforeEach(async ({ page }) => {

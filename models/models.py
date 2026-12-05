@@ -140,6 +140,13 @@ class TentativaPagamento(Base):
     estoque_estado = Column(String(20), nullable=True)
     estoque_revisado_em = Column(DateTime(timezone=True), nullable=True)
     pix_limite_em = Column(DateTime(timezone=True), nullable=True)
+    # Registro durável do envio ao Mercado Pago, gravado e confirmado ANTES do POST.
+    # Em tentativas novas, envio_iniciado_em vazio significa que o envio não começou.
+    # envio_responsavel = chamada que assumiu o envio; só ela decide o desfecho.
+    # envio_concluido_em >= envio_iniciado_em = a chamada responsável terminou.
+    envio_iniciado_em = Column(DateTime(timezone=True), nullable=True)
+    envio_responsavel = Column(String(36), nullable=True)
+    envio_concluido_em = Column(DateTime(timezone=True), nullable=True)
     # Dados informados no checkout; nunca número de cartão, CVV ou token.
     pagador_email = Column(String(254), nullable=True)
     pagador_documento_tipo = Column(String(4), nullable=True)

@@ -407,7 +407,15 @@ npm run test:e2e
 
 Os testes automatizados complementam a validação em celulares reais, principalmente para câmera, leitura de QR Code e retorno do pagamento.
 
-## Teste da reserva após recusa de pagamento
+## Envio ao Mercado Pago e reserva de estoque
+
+O checkout registra no banco o início do envio, a chamada responsável e a conclusão. Esse registro é confirmado antes do POST ao Mercado Pago. A chamada externa acontece sem manter a trava do pedido ou uma transação aberta; somente a chamada responsável pode salvar seu resultado.
+
+Uma duplicata enquanto o envio está em andamento devolve o estado atual, sem repetir o POST. Após 45 segundos sem conclusão, outra chamada pode retomar com a mesma chave de idempotência, tratando o resultado anterior como incerto. Uma recusa de validação no primeiro envio libera a reserva uma única vez; timeout ou queda de conexão preservam a reserva até confirmar o resultado. Uma confirmação recebida durante o envio não pode ser rebaixada pela resposta atrasada.
+
+A inicialização adiciona automaticamente `envio_iniciado_em`, `envio_responsavel` e `envio_concluido_em`, sem novas variáveis de ambiente. Na primeira migração de uma tabela antiga, tentativas em `preparado` passam a `incerto`, pois a versão anterior não registrava se houve envio. A migração preserva pedidos, reservas e demais estados. Reiniciar a versão nova não altera tentativas novas ainda não enviadas. Nenhuma limpeza do banco é executada pelo código.
+
+### Verificações
 
 `tests/test_checkout_reserva_recusa.py` prepara o cenário exato da pendência de estoque: duas chamadas com o mesmo pedido e `tentativa_id`, com a primeira pausada depois do commit da reserva e antes da segunda transação. O provedor simulado recusa o primeiro envio com 400 ou 422, sem criar cobrança. O esperado é uma única reserva/liberação e as 10 unidades novamente disponíveis. Há controles de recusa sem duplicata, timeout seguido de 400/422 (preserva a reserva) e aprovação após timeout com notificação repetida (uma única baixa).
 
@@ -419,12 +427,16 @@ Para reproduzir a auditoria, o executor deve bloquear a rede externa, permitir s
 
 | Cenário | Resultado dos 7 testes |
 | --- | --- |
-| Código atual, sem o patch | 5 aprovados e 2 falhas: nas duplicatas com 400/422, a tentativa fica `incerto`, com 2 unidades reservadas e 8 disponíveis. |
-| Cópia descartável com `envio-mercadopago.patch` | 7 aprovados: recusa libera uma vez; timeout mantém a reserva; aprovação repetida baixa uma vez. |
+| Versão anterior à correção | 5 aprovados e 2 falhas: nas duplicatas com 400/422, a tentativa ficava `incerto`, com 2 unidades reservadas e 8 disponíveis. |
+| Código integrado nesta branch | 7 aprovados: recusa libera uma vez; timeout mantém a reserva; aprovação repetida baixa uma vez. |
 
-Na cópia com o patch, também passaram os 28 testes de checkout (incluindo os novos casos do patch) e os 35 de estoque, com concorrência PostgreSQL habilitada. A suíte de estoque passou também sem patch. O banco dessas regressões usa locale `C.UTF-8`, necessário para conferir a busca por acentos. Avisos de depreciação de dependências não impediram a execução.
+Também passaram 30 testes de checkout, 35 de estoque e 2 de migração, totalizando **74 aprovados nas suítes diretamente relacionadas à correção**, com os testes opcionais PostgreSQL habilitados. Isso inclui queda de conexão em socket local, concorrência real, troca do responsável pelo envio, confirmação durante timeout e inicialização repetida. A migração usa um banco descartável exclusivo em `127.0.0.1:55447/supbar_migracao_test`, com `CHECKOUT_MIGRACAO_TEST_POSTGRES=1`, em processo separado.
 
-O patch avaliado tem SHA-256 `205cd6b2f7df961ed38a10ccb561b8456973b298f2016dc43d9f0662d41c8760`. As quebras de linha dos arquivos da cópia Linux foram normalizadas para aplicar o diff, e o nome de um produto fictício nos testes recebidos foi substituído por Água. A comparação valida o cenário simulado; ainda é necessário tratar conservadoramente tentativas antigas em `preparado`, cujos novos campos de envio ficarão vazios na migração. Os mocks não comprovam a semântica de todo erro 400/422 real do provedor. **Esta entrega contém somente testes e documentação; o patch não foi integrado ao checkout do repositório nem publicado em produção.**
+A regressão ampliada teve mais 88 aprovados em auditoria, retiradas, sessões da equipe, imagens, festas, inicialização e limites: **162 aprovados no total e 1 teste opcional de Wi-Fi simultâneo pulado**. O banco usa locale `C.UTF-8`, necessário para conferir a busca por acentos. Avisos de depreciação de dependências não impediram essas execuções.
+
+**Limitação já existente:** os 11 casos de `tests/test_pix.py` não executam suas verificações porque ainda acessam `src.main.Session`; a finalização também referencia `src.main.engine`. Esses atributos não existem após a separação dos módulos. O mesmo resultado foi reproduzido na main `4351f106b50b218c3d7b4803b53fc52cb9d7ea6f`, sem esta correção. Essa suíte antiga não está incluída nos 162 aprovados e precisa ser atualizada separadamente.
+
+A implementação parte de `envio-mercadopago.patch` (SHA-256 `205cd6b2f7df961ed38a10ccb561b8456973b298f2016dc43d9f0662d41c8760`), com a proteção adicional da primeira migração e novos testes. Os mocks não comprovam a semântica de todo erro 400/422 real do provedor. As execuções não acessam o Mercado Pago, a API publicada ou o banco hospedado.
 
 ## Cuidados de operação
 

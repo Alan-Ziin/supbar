@@ -83,3 +83,24 @@ def inicializar_banco():
                 "ADD COLUMN IF NOT EXISTS pagador_documento VARCHAR(14)"
             )
         )
+
+        conexao.execute(
+            text(
+                """DO $$ BEGIN
+                    -- Sem o registro antigo, não dá para afirmar que não houve envio.
+                    -- Executa só na migração; reiniciar não altera tentativas novas.
+                    IF NOT EXISTS (
+                        SELECT 1 FROM pg_attribute
+                        WHERE attrelid = 'tentativas_pagamento'::regclass
+                        AND attname = 'envio_iniciado_em' AND NOT attisdropped
+                    ) THEN
+                        UPDATE tentativas_pagamento SET estado = 'incerto'
+                        WHERE estado = 'preparado';
+                    END IF;
+                    ALTER TABLE tentativas_pagamento
+                    ADD COLUMN IF NOT EXISTS envio_iniciado_em TIMESTAMPTZ,
+                    ADD COLUMN IF NOT EXISTS envio_responsavel VARCHAR(36),
+                    ADD COLUMN IF NOT EXISTS envio_concluido_em TIMESTAMPTZ;
+                END $$"""
+            )
+        )

@@ -550,6 +550,83 @@ test('SDK V2 inicia no Pix, é reutilizado pelo cartão e envia o Device ID atua
   expect(stored).not.toContain('device-latest-unit')
 })
 
+test('Pix aguarda o SDK oficial inicializar antes do POST sem duplicar o pedido', async ({ page }) => {
+  let sdkPendente
+  await page.route('https://sdk.mercadopago.com/js/v2', (route) => { sdkPendente = route })
+  const envios = []
+  await page.route(`${API}/pedido/71/pagamento`, async (route) => {
+    envios.push(route.request().postDataJSON())
+    expect(await page.evaluate(() => window.testSdkInstances)).toBe(1)
+    await route.fulfill({
+      json: { ...initial, status: 'pendente', metodo: 'pix', qr_code: 'PIX-UNIT-ONLY' },
+    })
+  })
+  await page.goto('/checkout/71', { waitUntil: 'domcontentloaded' })
+  await expect.poll(() => Boolean(sdkPendente)).toBe(true)
+  await dados(page)
+  await page.getByRole('button', { name: /Gerar Pix de/ }).evaluate((button) => {
+    button.click()
+    button.click()
+  })
+  await expect(page.getByRole('button', { name: 'Gerando Pix…' })).toBeDisabled()
+  expect(envios).toHaveLength(0)
+  await sdkPendente.fulfill({
+    contentType: 'application/javascript',
+    body: `window.MercadoPago = class {
+      constructor() { window.testSdkInstances = (window.testSdkInstances || 0) + 1 }
+    }`,
+  })
+  await expect(page.getByText('Seu Pix está pronto.')).toBeVisible()
+  expect(envios).toHaveLength(1)
+  expect(envios[0]).toMatchObject({ metodo: 'pix', device_id: 'device-collector-unit' })
+})
+
+test('SDK e coletor lentos têm prazo em paralelo e mantêm o Pix disponível', async ({ page }) => {
+  await page.clock.install()
+  let sdkPendente
+  await page.route('https://sdk.mercadopago.com/js/v2', (route) => { sdkPendente = route })
+  let coletas = 0
+  await page.route('https://www.mercadopago.com/v2/security.js', (route) => {
+    coletas++
+    return route.fulfill({ contentType: 'application/javascript', body: '/* sem identificador */' })
+  })
+  let envios = 0
+  await page.route(`${API}/pedido/71/pagamento`, async (route) => {
+    envios++
+    await route.fulfill({
+      json: { ...initial, status: 'pendente', metodo: 'pix', qr_code: 'PIX-UNIT-ONLY' },
+    })
+  })
+  await page.goto('/checkout/71', { waitUntil: 'domcontentloaded' })
+  await expect.poll(() => Boolean(sdkPendente)).toBe(true)
+  await dados(page)
+  await page.getByRole('button', { name: /Gerar Pix de/ }).click()
+  await expect(page.getByRole('button', { name: 'Gerando Pix…' })).toBeDisabled()
+  expect(envios).toBe(0)
+  await page.clock.runFor(20100)
+  await expect(page.getByText('Seu Pix está pronto.')).toBeVisible()
+  expect(envios).toBe(1)
+  expect(coletas).toBe(1)
+  await sdkPendente.abort()
+})
+
+test('botão recarregar formulário recupera cartão após falha do SDK oficial', async ({ page }) => {
+  let downloads = 0
+  await page.route('https://sdk.mercadopago.com/js/v2', (route) => {
+    downloads++
+    return downloads <= 2 ? route.abort() : route.fallback()
+  })
+  await page.goto('/checkout/71')
+  await expect.poll(() => downloads).toBe(1)
+  await dados(page)
+  await page.getByRole('button', { name: /^Cartão/ }).click()
+  await expect(page.getByText('Não foi possível carregar este meio de pagamento.')).toBeVisible()
+  await page.getByRole('button', { name: 'Recarregar formulário' }).click()
+  await expect(page.getByLabel('Nome no cartão')).toBeVisible()
+  expect(downloads).toBe(3)
+  expect(await page.evaluate(() => window.testSdkInstances)).toBe(1)
+})
+
 test('Device ID aguarda coleta após onload e bloqueia cliques repetidos', async ({ page }) => {
   let coletas = 0
   await page.route('https://www.mercadopago.com/v2/security.js', (route) => {

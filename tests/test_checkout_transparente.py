@@ -178,9 +178,21 @@ class CheckoutTests(unittest.TestCase):
         self.assertEqual(sum(Decimal(i["unit_price"]) * i["quantity"]
                              for i in enviado["json"]["items"]), Decimal(enviado["json"]["total_amount"]))
         self.assertEqual(enviado["headers"]["X-meli-session-id"], "device-unit-01")
-        self.assertNotIn("statement_descriptor", enviado["json"]["transactions"]["payments"][0]["payment_method"])
+        self.assertEqual(enviado["json"]["transactions"]["payments"][0]["payment_method"]["statement_descriptor"],
+                         "SUPBAR")
         self.assertNotIn("device-unit-01", resposta.text)
         self.assertNotIn("dados_integracao", resposta.json())
+
+    def test_pix_novo_envia_nome_no_meio_de_pagamento_e_persiste_a_escolha(self):
+        resposta = self.pay()
+        self.assertEqual(resposta.status_code, 200, resposta.text)
+        enviado = self.post.call_args.kwargs
+        self.assertEqual(enviado["json"]["transactions"]["payments"][0]["payment_method"],
+                         {"id": "pix", "type": "bank_transfer", "statement_descriptor": "SUPBAR"})
+        self.assertNotIn("statement_descriptor", enviado["json"])
+        self.assertNotIn("descriptor_pix", enviado["json"])
+        self.assertEqual(self.tentativa().dados_integracao["statement_descriptor"], "SUPBAR")
+        self.assertIs(self.tentativa().dados_integracao["descriptor_pix"], True)
 
     def test_cartao_envia_nome_na_fatura_e_device_id_sem_persistir_token(self):
         resposta = self.pay(metodo="cartao", token="token-unit", payment_method_id="visa",
@@ -192,6 +204,7 @@ class CheckoutTests(unittest.TestCase):
                           "installments": 1, "statement_descriptor": "SUPBAR"})
         self.assertNotIn("statement_descriptor", enviado["json"])
         self.assertEqual(enviado["headers"]["X-meli-session-id"], "device-card-unit")
+        self.assertNotIn("descriptor_pix", self.tentativa().dados_integracao)
         self.assertNotIn("token-unit", json.dumps(self.tentativa().dados_integracao))
         self.assertNotIn("device-card-unit", resposta.text)
 
@@ -241,6 +254,49 @@ class CheckoutTests(unittest.TestCase):
                                  device_id="new-device-unit").json()["status"], "pago")
         self.assertEqual(self.post.call_args.kwargs, antigo)
         self.assertIsNone(self.tentativa().dados_integracao)
+
+    def test_pix_anterior_sem_marcador_repete_corpo_original_apos_timeout(self):
+        self.com_estoque()
+        preparar_dados = self.service.dados_integracao
+
+        def dados_anteriores(pedido, corpo):
+            dados = preparar_dados(pedido, corpo)
+            dados.pop("descriptor_pix")
+            return dados
+
+        self.post.side_effect = self.service.requests.Timeout()
+        # A versão anterior salvava o texto, mas ainda não o enviava no Pix.
+        with patch.object(self.service, "dados_integracao", side_effect=dados_anteriores):
+            self.assertEqual(self.pay(device_id="device-first-unit").json()["status"], "incerto")
+        primeiro = self.post.call_args.kwargs
+        self.assertNotIn("statement_descriptor", primeiro["json"]["transactions"]["payments"][0]["payment_method"])
+        snapshot = self.tentativa().dados_integracao
+        self.assertEqual(snapshot["statement_descriptor"], "SUPBAR")
+        self.assertNotIn("descriptor_pix", snapshot)
+        corpo_original = json.dumps(primeiro["json"]).encode()
+        self.post.side_effect = lambda *a, **k: Mock(status_code=201, json=lambda: self.order())
+        self.assertEqual(self.pay(device_id="device-new-session").json()["status"], "pago")
+        self.assertEqual(self.post.call_args.kwargs, primeiro)
+        self.assertEqual(json.dumps(self.post.call_args.kwargs["json"]).encode(), corpo_original)
+        self.assertEqual(self.tentativa().dados_integracao, snapshot)
+        self.assertEqual(self.post.call_count, 2)
+
+    def test_pix_antigo_com_snapshot_nulo_repete_corpo_original_apos_timeout(self):
+        self.com_estoque()
+        self.post.side_effect = self.service.requests.Timeout()
+        with patch.object(self.service, "dados_integracao", return_value=None):
+            self.assertEqual(self.pay().json()["status"], "incerto")
+        primeiro = self.post.call_args.kwargs
+        self.assertNotIn("items", primeiro["json"])
+        self.assertNotIn("statement_descriptor", primeiro["json"]["transactions"]["payments"][0]["payment_method"])
+        self.assertNotIn("X-meli-session-id", primeiro["headers"])
+        corpo_original = json.dumps(primeiro["json"]).encode()
+        self.post.side_effect = lambda *a, **k: Mock(status_code=201, json=lambda: self.order())
+        self.assertEqual(self.pay(device_id="device-new-session").json()["status"], "pago")
+        self.assertEqual(self.post.call_args.kwargs, primeiro)
+        self.assertEqual(json.dumps(self.post.call_args.kwargs["json"]).encode(), corpo_original)
+        self.assertIsNone(self.tentativa().dados_integracao)
+        self.assertEqual(self.post.call_count, 2)
 
     def test_mismatched_amount_reference_or_nan_never_marks_paid(self):
         for changes in [{"total_amount": "0.01"}, {"total_amount": "NaN"}, {"external_reference": "foreign"}]:

@@ -1,7 +1,10 @@
+import { loadMercadoPago } from '@mercadopago/sdk-js'
+
 let sdkPromise
 let instancia
 let chavePublica
 let dispositivoPromise
+let recuperarSdk = false
 
 export function prepararDispositivo() {
   const atual = identificarDispositivo()
@@ -67,25 +70,47 @@ export function carregarMercadoPago() {
   if (window.MercadoPago) return Promise.resolve(window.MercadoPago)
   if (sdkPromise) return sdkPromise
   sdkPromise = new Promise((resolve, reject) => {
-    const script = document.createElement('script')
-    script.src = 'https://sdk.mercadopago.com/js/v2'
-    script.async = true
+    let script
+    let concluido = false
     const timer = setTimeout(falhou, 20000)
     function falhou() {
+      if (concluido) return
+      concluido = true
       clearTimeout(timer)
-      script.remove()
-      sdkPromise = null
+      script?.remove()
+      recuperarSdk = true
       reject(
         new Error('Não foi possível carregar o pagamento. Tente novamente.')
       )
     }
-    script.onload = () => {
+    function carregou() {
+      if (concluido) return
+      if (!window.MercadoPago) return falhou()
+      concluido = true
       clearTimeout(timer)
-      if (window.MercadoPago) resolve(window.MercadoPago)
-      else falhou()
+      resolve(window.MercadoPago)
     }
-    script.onerror = falhou
-    document.head.appendChild(script)
+    try {
+      if (!recuperarSdk) {
+        const carregamento = loadMercadoPago()
+        script = document.querySelector('script[src="https://sdk.mercadopago.com/js/v2"]')
+        carregamento.then(carregou, falhou)
+      } else {
+        // O pacote 0.0.3 guarda a Promise rejeitada. Uma tentativa manual após
+        // falha recarrega o mesmo SDK para manter o botão de recuperação útil.
+        script = document.createElement('script')
+        script.src = 'https://sdk.mercadopago.com/js/v2'
+        script.async = true
+        script.onload = carregou
+        script.onerror = falhou
+        document.head.appendChild(script)
+      }
+    } catch {
+      falhou()
+    }
+  }).catch((erro) => {
+    sdkPromise = null
+    throw erro
   })
   return sdkPromise
 }

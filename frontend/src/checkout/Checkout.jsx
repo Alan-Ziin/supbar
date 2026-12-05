@@ -6,7 +6,7 @@ import { request } from '../api'
 import { moeda } from '../cart'
 import { navigate } from '../navigation'
 import PaymentFields from './PaymentFields'
-import { identificarDispositivo, inicializarMercadoPago } from './sdk'
+import { inicializarMercadoPago, prepararDispositivo } from './sdk'
 import usePixDeadline from './usePixDeadline'
 import './checkout.css'
 import './checkout-redesign.css'
@@ -103,12 +103,13 @@ export default function Checkout({ pedidoId }) {
   }, [pedidoId, client, attempt])
 
   useEffect(() => {
-    if (config?.public_key && ['novo', 'recusado'].includes(payment?.status)) {
-      // Iniciar a coleta do SDK V2 também para Pix, enquanto a pessoa preenche os dados.
-      // Uma falha no SDK continua sendo tratada na opção de cartão; o Pix permanece disponível.
+    if (!['novo', 'recusado'].includes(payment?.status)) return
+    if (config?.public_key) {
       inicializarMercadoPago(config.public_key).catch(() => {})
     }
-  }, [config?.public_key, payment?.status])
+    // Começa durante o preenchimento, sem depender do formulário de cartão.
+    if (config?.device_id_enabled === true) prepararDispositivo()
+  }, [config?.public_key, config?.device_id_enabled, payment?.status])
 
   const active = payment && !['novo', 'recusado'].includes(payment.status)
   const appleAvailable = podeApple(config)
@@ -146,43 +147,46 @@ export default function Checkout({ pedidoId }) {
   async function enviar(details = {}, repetir = false) {
     if (busyRef.current) return
     if (!repetir && !form.current?.reportValidity()) return
-    if (!attemptKey.current || payment?.status === 'recusado')
-      attemptKey.current = crypto.randomUUID()
-    const deviceId =
-      config?.device_id_enabled === true ? identificarDispositivo() : undefined
-    const body = repetir
-      ? retryBody.current
-      : {
-          uuid_client: client,
-          tentativa_id: attemptKey.current,
-          metodo: method,
-          ...(deviceId && { device_id: deviceId }),
-          payer:
-            method === 'cartao' && details.payer
-              ? {
-                  email: details.payer.email || email.trim(),
-                  identification: details.payer.identification || {
-                    type: 'CPF',
-                    number: documento,
-                  },
-                }
-              : {
-                  email: email.trim(),
-                  identification: { type: 'CPF', number: documento },
-                },
-          ...(method !== 'pix' && {
-            token: details.token,
-            payment_method_id: details.payment_method_id,
-            installments: 1,
-          }),
-        }
-    if (!body) return
-    setCanRetry(true)
-    retryBody.current = body // Apenas em memória. Nunca salvar token, CPF ou e-mail no storage.
     busyRef.current = true
     setBusy(true)
     setError('')
     try {
+      if (!attemptKey.current || payment?.status === 'recusado')
+        attemptKey.current = crypto.randomUUID()
+      const deviceId =
+        !repetir && config?.device_id_enabled === true
+          ? await prepararDispositivo()
+          : undefined
+      if (!mounted.current) return
+      const body = repetir
+        ? retryBody.current
+        : {
+            uuid_client: client,
+            tentativa_id: attemptKey.current,
+            metodo: method,
+            ...(deviceId && { device_id: deviceId }),
+            payer:
+              method === 'cartao' && details.payer
+                ? {
+                    email: details.payer.email || email.trim(),
+                    identification: details.payer.identification || {
+                      type: 'CPF',
+                      number: documento,
+                    },
+                  }
+                : {
+                    email: email.trim(),
+                    identification: { type: 'CPF', number: documento },
+                  },
+            ...(method !== 'pix' && {
+              token: details.token,
+              payment_method_id: details.payment_method_id,
+              installments: 1,
+            }),
+          }
+      if (!body) return
+      setCanRetry(true)
+      retryBody.current = body // Apenas em memória. Nunca salvar token, CPF ou e-mail no storage.
       const status = await request(`/pedido/${pedidoId}/pagamento`, {
         method: 'POST',
         body,

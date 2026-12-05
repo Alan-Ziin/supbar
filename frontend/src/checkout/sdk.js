@@ -1,6 +1,50 @@
 let sdkPromise
 let instancia
 let chavePublica
+let dispositivoPromise
+
+export function prepararDispositivo() {
+  const atual = identificarDispositivo()
+  if (atual) return Promise.resolve(atual)
+  if (dispositivoPromise) return dispositivoPromise
+  dispositivoPromise = new Promise((resolve) => {
+    const script = document.createElement('script')
+    let intervalo
+    let prazo
+    let concluido = false
+    function concluir(id) {
+      if (concluido) return
+      concluido = true
+      clearInterval(intervalo)
+      clearTimeout(prazo)
+      script.onload = null
+      script.onerror = null
+      if (!id) script.remove()
+      resolve(id)
+    }
+    function conferir() {
+      const id = identificarDispositivo()
+      if (id) concluir(id)
+    }
+    try {
+      // O SDK atual usa um perfil interno. Este coletor documentado disponibiliza
+      // o identificador para o cabeçalho enviado pelo nosso backend.
+      script.src = 'https://www.mercadopago.com/v2/security.js'
+      script.async = true
+      script.setAttribute('view', 'checkout')
+      script.onload = conferir // O identificador pode aparecer depois do onload.
+      script.onerror = () => concluir(undefined)
+      intervalo = setInterval(conferir, 50)
+      prazo = setTimeout(() => concluir(identificarDispositivo()), 8000)
+      document.head.appendChild(script)
+    } catch {
+      concluir(undefined)
+    }
+  }).finally(() => {
+    dispositivoPromise = null
+  })
+  return dispositivoPromise
+}
 
 export async function inicializarMercadoPago(publicKey) {
   const MercadoPago = await carregarMercadoPago()

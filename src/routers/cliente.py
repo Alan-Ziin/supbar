@@ -3,7 +3,7 @@ import uuid
 from datetime import datetime, timezone
 from decimal import Decimal
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 from sqlalchemy.orm import selectinload
 
@@ -15,7 +15,7 @@ from models.models import (
     Pedido,
 )
 from src.database import Session
-from src.limites import limiter
+from src.limites import chave_cliente, limiter
 from src.services.checkout import impedir_fluxo_legado
 from src.services.estoque import travar, necessidades, catalogo, sinal_publico
 from src.pagamento_mp import (
@@ -28,7 +28,7 @@ from src.pagamento_mp import (
 router = APIRouter()
 
 @router.post("/clientes")
-@limiter.limit("20/minute")
+@limiter.limit("120/minute")  # Vários celulares no mesmo Wi-Fi compartilham o IP.
 def criar_cliente(request: Request):
     my_uuid = str(uuid.uuid4())
 
@@ -50,8 +50,14 @@ def consultar_uuid(uuid_client):
         else:
             raise HTTPException(status_code=404, detail="UUID não encontrado")
 
-@router.post("/pedido")
-@limiter.limit("20/minute")
+def identificar_cliente_do_pedido(pedido: ListaPedido, request: Request):
+    # Usa o mesmo corpo já validado, sem mudar o JSON enviado pelo frontend.
+    request.state.uuid_cliente = pedido.uuid_client
+
+
+@router.post("/pedido", dependencies=[Depends(identificar_cliente_do_pedido)])
+@limiter.limit("120/minute")  # Limite total para quem compartilha o IP.
+@limiter.limit("20/minute", key_func=chave_cliente)  # Limite individual do cliente.
 def criar_pedido(pedido: ListaPedido, request: Request):
     with Session() as session:
         travar(session)

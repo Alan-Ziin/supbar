@@ -418,6 +418,16 @@ Os testes automatizados complementam a validação em celulares reais, principal
 
 A identificação do cliente fica no navegador. Limpar os dados do site ou trocar de navegador pode impedir o acesso aos pedidos associados à identificação anterior.
 
+### Limites em uma rede compartilhada
+
+`POST /clientes` aceita até 120 identificações por minuto por IP. `POST /pedido` aceita até 120 pedidos por minuto por IP e até 20 por cliente, usando o `uuid_client` que já vem no corpo. Os contadores das duas rotas são separados. Ao atingir um limite, a resposta continua sendo `429`.
+
+Isso permite que vários celulares no mesmo Wi-Fi façam pedidos sem dividir o antigo limite de 20. O UUID identifica o navegador; não é uma conta autenticada. O limite total por IP continua necessário, e os demais limites, incluindo login e pagamento, permanecem iguais. A mudança não altera o limite de 10 unidades por pedido.
+
+O SlowAPI mantém os contadores na memória de cada processo; reiniciar o servidor os zera e processos diferentes não os compartilham. A identificação do IP continua sendo a já fornecida pelo servidor, sem ler manualmente cabeçalhos de proxy enviados pelo cliente. O teste de 30 clientes valida esse cenário localmente; não mede a capacidade do Render nem a velocidade do Mercado Pago.
+
+Os testes estão em `tests/test_limites_wifi.py`, com SQLite por padrão e uma opção para 30 clientes simultâneos em PostgreSQL descartável local. Não há novas variáveis de produção, dependências ou migrações.
+
 ## Estado atual e evolução
 
 O projeto atende atualmente a operação de um estabelecimento, com cardápio, pedidos, pagamento e retirada.
